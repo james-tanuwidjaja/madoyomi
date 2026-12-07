@@ -43,7 +43,12 @@ const visibleCount = computed(() => preferences.data.value?.filter((p) => p.visi
 </script>
 
 <template>
-  <PageLayout :title="source?.name ?? 'Source settings'" :subtitle="subtitle">
+  <PageLayout
+    :title="source?.name ?? 'Source settings'"
+    :subtitle="subtitle"
+    narrow
+    back="/settings"
+  >
     <template #actions>
       <RouterLink v-if="usable" :to="`/browse/${id}`" class="btn" data-action="browse-source">
         Browse this source

@@ -153,7 +153,7 @@ const subtitle = computed(() => {
 </script>
 
 <template>
-  <PageLayout :title="source?.name ?? 'Source'" :subtitle="subtitle" fill>
+  <PageLayout :title="source?.name ?? 'Source'" :subtitle="subtitle" fill back="/browse">
     <template #actions>
       <RouterLink
         v-if="usable && source?.isConfigurable === true"

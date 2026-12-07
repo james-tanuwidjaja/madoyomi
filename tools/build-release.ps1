@@ -13,7 +13,7 @@
   2. tools\jlink.ps1: the runtime in app\src-tauri\resources\jre.
   3. tools\fetch-binaries.ps1: mpv, ffmpeg and yt-dlp (tools\binaries.json) in app\src-tauri\resources, each
      with its license texts (pinned too).
-  4. mpv's config (player\mpv.conf, player\input.conf) is bundled from the repo as it is.
+  4. mpv's config (player\mpv.conf, player\input.conf, player\scripts\madoyomi-window.lua) is bundled from the repo as it is.
   5. `pnpm tauri build --config src-tauri/tauri.release.conf.json` in app\: the release exe with the resources
      beside it (app\src-tauri\target\release) and the installers (target\release\bundle): NSIS per-user and the
      MSI (the installer settings, which need no binaries, are in tauri.conf.json). The resources (with LICENSE,

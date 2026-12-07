@@ -42,7 +42,7 @@ const notStored = computed(
 </script>
 
 <template>
-  <PageLayout :title="entry ? undefined : 'Manga'" fill>
+  <PageLayout :title="entry ? undefined : 'Manga'" fill back="/library">
     <div v-if="notStored" class="notice" data-testid="not-stored">
       <p>This manga isn't stored. Open it from a source in Browse.</p>
       <RouterLink to="/browse">Browse your manga sources</RouterLink>

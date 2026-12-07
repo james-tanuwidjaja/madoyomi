@@ -406,7 +406,6 @@ function finishedText(item: DownloadItem) {
 .section {
   display: grid;
   gap: var(--space-2);
-  max-width: 980px;
 }
 
 .queue {

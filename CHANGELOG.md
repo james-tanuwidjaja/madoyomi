@@ -6,6 +6,10 @@ While pull requests come in, each change a user would notice gets a line under *
 
 ## Unreleased
 
+- Leaving fullscreen in the player now works when its window was maximized (before, the window stayed covering the whole screen).
+- A Back button: at the top left beside "Madoyomi" on every page, and on details, source, Repos and source settings pages. The mouse's back button and Alt+Left go back too.
+- Pages now use the whole width of a maximized window: the library, lists and details pages stretch, while Settings and descriptions stay easy to read.
+
 ## 0.1.3
 
 - Export logs now uses an updated zip library with security fixes.

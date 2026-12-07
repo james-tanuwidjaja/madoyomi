@@ -9,17 +9,20 @@ import { useMediaKindStore } from "../stores/mediaKind";
 import { useUpdateMarks } from "../composables/useLibraryUpdates";
 import { useDownloadQueue } from "../composables/useDownloads";
 import { queueCounts } from "../utils/downloads";
+import { useBack } from "../composables/useBack";
 import NavIcon from "./NavIcon.vue";
 import ShellFooter from "./ShellFooter.vue";
 import AppUpdateDialog from "./AppUpdateDialog.vue";
 
 /**
- * The app shell: a Fluent-like navigation pane with the anime/manga switch, and the page (the slot)
+ * The app shell: a Fluent-like navigation pane with the Back button, the anime/manga switch, and the page (the slot)
  * on a raised content layer. The window keeps its native Windows title bar, which is the drag region.
  */
 const route = useRoute();
 const router = useRouter();
 const mediaKind = useMediaKindStore();
+// Back to the page before, as Windows 11 apps have it beside their name; off on the first page
+const nav = useBack();
 
 const items: { id: NavItem; label: string; to: string }[] = [
   { id: "library", label: "Library", to: "/library" },
@@ -83,7 +86,32 @@ watch(
   <div class="shell">
     <nav class="pane" aria-label="Main">
       <div class="pane-top">
-        <p class="brand">Madoyomi</p>
+        <div class="brand-row">
+          <button
+            type="button"
+            class="shell-back"
+            data-action="shell-back"
+            aria-label="Back"
+            title="Back (Alt+Left)"
+            :disabled="!nav.canGoBack.value"
+            @click="nav.back()"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M13 8H3M7.5 3.5L3 8l4.5 4.5" />
+            </svg>
+          </button>
+          <p class="brand">Madoyomi</p>
+        </div>
         <ToggleGroupRoot
           type="single"
           class="kind-switch"
@@ -164,6 +192,42 @@ watch(
   display: grid;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-3) var(--space-4);
+}
+
+.brand-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* The button's own padding lines its arrow up with the items below */
+  margin-left: calc(-1 * var(--space-2));
+}
+
+.shell-back {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--easing-standard);
+}
+
+.shell-back:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+}
+
+.shell-back:active:not(:disabled) {
+  background: var(--color-surface-pressed);
+}
+
+.shell-back:disabled {
+  cursor: default;
+  opacity: 0.4;
 }
 
 .brand {

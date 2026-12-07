@@ -468,7 +468,7 @@ const unknown = computed(
 </script>
 
 <template>
-  <PageLayout title="Settings">
+  <PageLayout title="Settings" narrow>
     <section class="group" aria-labelledby="settings-general">
       <h2 id="settings-general">General</h2>
       <div class="card">
