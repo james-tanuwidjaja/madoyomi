@@ -13,6 +13,8 @@ import madoyomi.core.player.MpvLocator
 import madoyomi.core.player.PlayerLanguages
 import madoyomi.core.player.PlayerSettings
 import madoyomi.core.player.PlayerSettingsStore
+import madoyomi.core.player.PlayerWindow
+import madoyomi.core.player.PlayerWindowHost
 import madoyomi.core.player.QualityPreference
 import suwayomi.tachidesk.graphql.directives.RequireAuth
 import suwayomi.tachidesk.server.JavalinSetup.future
@@ -33,6 +35,10 @@ data class PlayerSettingsType(
     val audioLanguage: String,
     @GraphQLDescription("The mpv executable to use first; empty: MADOYOMI_MPV, then mpv on PATH")
     val mpvPath: String,
+    @GraphQLDescription("Where episodes play: APP (the Madoyomi window) or SEPARATE (mpv's own window)")
+    val window: PlayerWindow,
+    @GraphQLDescription("mpv's volume at the start of each episode, 0 to 130: the last one set")
+    val volume: Int,
 ) {
     constructor(s: PlayerSettings) : this(
         watchedThreshold = s.watchedThreshold,
@@ -41,8 +47,18 @@ data class PlayerSettingsType(
         subtitleLanguage = s.subtitleLanguage,
         audioLanguage = s.audioLanguage,
         mpvPath = s.mpvPath,
+        window = s.window,
+        volume = s.volume,
     )
 }
+
+@GraphQLDescription("Whether episodes can play in the Madoyomi window here")
+data class PlayerWindowSupportType(
+    @GraphQLDescription("The app gave the backend its video window")
+    val available: Boolean,
+    @GraphQLDescription("Why not, when not")
+    val message: String?,
+)
 
 @GraphQLDescription("A language the subtitle and audio preferences can name")
 data class PlayerLanguageType(
@@ -72,6 +88,13 @@ class PlayerSettingsQuery {
     @RequireAuth
     @GraphQLDescription("The player settings")
     fun playerSettings(): PlayerSettingsType = PlayerSettingsType(PlayerSettingsStore.current())
+
+    @RequireAuth
+    @GraphQLDescription("Whether the Madoyomi window can show video here (else the APP setting plays in a separate window)")
+    fun playerWindowSupport(): PlayerWindowSupportType {
+        val available = PlayerWindowHost.handle() != null
+        return PlayerWindowSupportType(available, if (available) null else PlayerWindowHost.NO_HOST)
+    }
 
     @RequireAuth
     @GraphQLDescription("The languages the subtitle and audio preferences can name, by name")
@@ -108,6 +131,9 @@ class PlayerSettingsMutation {
         val subtitleLanguage: String? = null,
         val audioLanguage: String? = null,
         val mpvPath: String? = null,
+        val window: PlayerWindow? = null,
+        @GraphQLDescription("0 to 130")
+        val volume: Int? = null,
     )
 
     data class SetPlayerSettingsInput(
@@ -136,6 +162,8 @@ class PlayerSettingsMutation {
                     subtitleLanguage = p.subtitleLanguage,
                     audioLanguage = p.audioLanguage,
                     mpvPath = p.mpvPath,
+                    window = p.window,
+                    volume = p.volume,
                 ),
             )
         return SetPlayerSettingsPayload(input.clientMutationId, PlayerSettingsType(settings))

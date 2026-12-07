@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import { RouterLink, useRoute, useRouter } from "vue-router";
+import { computed, ref } from "vue";
+import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
+import { movePlayback } from "../api/operations";
+import { usePlayerWindowSupport } from "../composables/usePlayerSettings";
+import { usePlaybackStore } from "../stores/playback";
 import { isApiError } from "../api/client";
 import { useBackendStore } from "../stores/backend";
 import type { EntrySummary } from "../api/types";
@@ -21,6 +24,10 @@ import VirtualGrid from "../components/VirtualGrid.vue";
  *
  * `?play=<episodeId>` (History's Resume) opens that episode's picker once the list has it, and is then
  * dropped from the URL so a reload doesn't open it again.
+ *
+ * The player view (`/anime/:id/watch`, episodes in the Madoyomi window) is its child route, drawn over it: this page
+ * stays mounted under it with the episode list's next-episode offer and video picker. While an episode of this anime
+ * plays in a separate mpv window, "Watch in Madoyomi" continues it in the app's window from where it is.
  */
 const props = defineProps<{ id: number }>();
 const backend = useBackendStore();
@@ -49,6 +56,33 @@ function onPlayOpened() {
   const query = { ...route.query };
   delete query.play;
   void router.replace({ query });
+}
+
+// An episode of this anime playing in a separate mpv window can continue in the Madoyomi window
+const playback = usePlaybackStore();
+const windowSupport = usePlayerWindowSupport();
+const separateSession = computed(() => {
+  const s = playback.session;
+  return s &&
+    s.animeId === props.id &&
+    s.window === "SEPARATE" &&
+    s.state === "RUNNING" &&
+    windowSupport.data.value?.available
+    ? s
+    : null;
+});
+const moving = ref(false);
+async function watchInApp() {
+  const s = separateSession.value;
+  if (!s || moving.value) return;
+  moving.value = true;
+  try {
+    playback.started(await movePlayback(s.id, "APP"));
+  } catch (e) {
+    console.warn("watch in Madoyomi:", e);
+  } finally {
+    moving.value = false;
+  }
 }
 
 const notStored = computed(
@@ -115,6 +149,17 @@ const seasonCards = computed<EntrySummary[]>(() =>
             @click="page.refreshNow()"
           >
             {{ page.refreshing.value ? "Refreshing…" : "Refresh" }}
+          </button>
+          <button
+            v-if="separateSession"
+            type="button"
+            class="btn"
+            :disabled="moving"
+            data-action="watch-in-app"
+            title="Continue this episode in the Madoyomi window, from where it is"
+            @click="watchInApp()"
+          >
+            {{ moving ? "Moving…" : "Watch in Madoyomi" }}
           </button>
           <span v-if="entry.inLibrary" class="badge ok" data-testid="in-library">In library</span>
         </template>
@@ -219,6 +264,8 @@ const seasonCards = computed<EntrySummary[]>(() =>
       </section>
     </template>
   </PageLayout>
+  <!-- the player view (/anime/:id/watch): over this page, which stays mounted under it -->
+  <RouterView />
 </template>
 
 <style scoped>

@@ -57,6 +57,12 @@ const emit = defineEmits<{ play: []; cancel: [] }>();
   box-shadow: var(--shadow-flyout);
 }
 
+/* above the player view (episodes in the Madoyomi window), where the page under it is hidden */
+.toast.over-player {
+  z-index: 70;
+  visibility: visible;
+}
+
 .text {
   display: grid;
   gap: var(--space-1);

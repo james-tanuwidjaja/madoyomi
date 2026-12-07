@@ -32,7 +32,8 @@
 //! On Windows every child is put into one Job Object with `KILL_ON_JOB_CLOSE`, so the JVM is killed even when this
 //! process crashes or is killed from Task Manager. The backend owns mpv: mpv is the JVM's child, so it is
 //! in the same job and dies with the app too. The shell only tells the backend where mpv and its config dir are
-//! (`MADOYOMI_MPV`, `MADOYOMI_PLAYER_DIR`; see [`resolve_player`]).
+//! (`MADOYOMI_MPV`, `MADOYOMI_PLAYER_DIR`; see [`resolve_player`]), and which window mpv may draw into when
+//! episodes play in the Madoyomi window (`MADOYOMI_VIDEO_WID`, the handle of src/video_host.rs's window).
 
 use serde::Serialize;
 use std::fs::{self, File, OpenOptions};
@@ -140,8 +141,11 @@ pub struct Backend {
 
 impl Backend {
     /// Starts the supervisor. Never panics: failures show up as a `failed` status.
-    pub fn start(app: &AppHandle) -> Self {
-        let launch = resolve_launch(app);
+    pub fn start(app: &AppHandle, video_wid: Option<String>) -> Self {
+        let launch = Launch {
+            video_wid,
+            ..resolve_launch(app)
+        };
         let log = Arc::new(SidecarLog::open(&launch.log_dir));
         let shared = Arc::new(Shared {
             app: app.clone(),
@@ -675,6 +679,9 @@ fn run_once(
     if let Some(yt_dlp) = &player.yt_dlp {
         cmd.env("MADOYOMI_YTDLP", yt_dlp);
     }
+    if let Some(wid) = &launch.video_wid {
+        cmd.env("MADOYOMI_VIDEO_WID", wid);
+    }
     shared.log.shell(&format!(
         "start attempt {attempt}: {} -jar {} --data-dir {}",
         java.display(),
@@ -1089,6 +1096,8 @@ struct Launch {
     resources: Option<PathBuf>,
     data_dir: PathBuf,
     log_dir: PathBuf,
+    /// `MADOYOMI_VIDEO_WID`: the video window's handle (src/video_host.rs), when the app has one.
+    video_wid: Option<String>,
 }
 
 fn resolve_launch(app: &AppHandle) -> Launch {
@@ -1107,6 +1116,7 @@ fn resolve_launch(app: &AppHandle) -> Launch {
         resources,
         log_dir: data_dir.join("logs"),
         data_dir,
+        video_wid: None,
     }
 }
 

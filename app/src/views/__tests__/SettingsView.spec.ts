@@ -33,6 +33,7 @@ const ops = vi.hoisted(() => ({
   fetchSources: vi.fn(),
   fetchPlayerSettings: vi.fn(),
   fetchPlayerLanguages: vi.fn(),
+  fetchPlayerWindowSupport: vi.fn(),
   setPlayerSettings: vi.fn(),
   checkMpv: vi.fn(),
   fetchReaderSettings: vi.fn(),
@@ -137,6 +138,7 @@ beforeEach(() => {
   ops.fetchSources.mockImplementation(async () => sources);
   player = { ...DEFAULT_PLAYER_SETTINGS };
   ops.fetchPlayerSettings.mockImplementation(async () => player);
+  ops.fetchPlayerWindowSupport.mockResolvedValue({ available: true, message: null });
   ops.fetchPlayerLanguages.mockResolvedValue([
     { code: "en", name: "English" },
     { code: "ja", name: "Japanese" },
@@ -336,6 +338,35 @@ describe("SettingsView: Player", () => {
     await select.setValue(value);
     await flushPromises();
   }
+
+  it("chooses where episodes play, and says when the Madoyomi window can't show video here", async () => {
+    player = { ...player, window: "SEPARATE" };
+    await mountSettings();
+    const app = el<HTMLInputElement>("window-app");
+    const separate = el<HTMLInputElement>("window-separate");
+    expect(app.checked).toBe(false);
+    expect(separate.checked).toBe(true);
+    expect(wrapper.find('[data-testid="window-choice"]').text()).toContain(
+      "In the Madoyomi window",
+    );
+    expect(wrapper.find('[data-testid="window-choice"]').text()).toContain(
+      "In a separate mpv window",
+    );
+    expect(wrapper.find('[data-testid="window-summary"]').text()).toContain(
+      "next episode you play",
+    );
+
+    await wrapper.find('[data-testid="window-app"]').setValue(true);
+    await flushPromises();
+    expect(ops.setPlayerSettings).toHaveBeenLastCalledWith({ window: "APP" });
+    expect(el<HTMLInputElement>("window-app").checked).toBe(true);
+
+    wrapper.unmount();
+    ops.fetchPlayerWindowSupport.mockResolvedValue({ available: false, message: "Not here." });
+    queryClient = createQueryClient();
+    await mountSettings();
+    expect(wrapper.find('[data-testid="window-summary"]').text()).toContain("Not here.");
+  });
 
   it("shows the backend's settings and saves each change at once", async () => {
     player = {

@@ -10,7 +10,7 @@ import type { PickerFailure } from "../../composables/useNextEpisode";
 import { DEFAULT_PLAYER_SETTINGS } from "../../composables/usePlayerSettings";
 import { usePlaybackStore } from "../../stores/playback";
 import { VIDEO_CHOICES_KEY, useVideoChoicesStore } from "../../stores/videoChoices";
-import { makeEpisodes } from "../../test/fixtures";
+import { makeEpisodes, PLAYBACK_MEDIA_DEFAULTS } from "../../test/fixtures";
 import { mountView, setBackendReady } from "../../test/mountView";
 
 const ops = vi.hoisted(() => ({
@@ -63,6 +63,7 @@ function hoster(index: number, over: Partial<HosterChoice> = {}): HosterChoice {
 
 function session(over: Partial<PlaybackSession> = {}): PlaybackSession {
   return {
+    ...PLAYBACK_MEDIA_DEFAULTS,
     id: "s1",
     episodeId: 1001,
     animeId: 12,

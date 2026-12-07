@@ -1,6 +1,11 @@
 import { computed } from "vue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
-import { fetchPlayerLanguages, fetchPlayerSettings, setPlayerSettings } from "../api/operations";
+import {
+  fetchPlayerLanguages,
+  fetchPlayerSettings,
+  fetchPlayerWindowSupport,
+  setPlayerSettings,
+} from "../api/operations";
 import type { PlayerSettings, PlayerSettingsPatch } from "../api/types";
 import { useBackendStore } from "../stores/backend";
 import { WATCHED_THRESHOLD } from "../utils/progress";
@@ -20,6 +25,8 @@ export const DEFAULT_PLAYER_SETTINGS: PlayerSettings = {
   subtitleLanguage: "",
   audioLanguage: "",
   mpvPath: "",
+  window: "APP",
+  volume: 100,
 };
 
 export function usePlayerSettings() {
@@ -36,6 +43,17 @@ export function usePlayerSettings() {
 export function useWatchedThreshold() {
   const settings = usePlayerSettings();
   return computed(() => settings.data.value?.watchedThreshold ?? WATCHED_THRESHOLD);
+}
+
+/** Whether the Madoyomi window can show video here (the app gave the backend its video window). It doesn't change. */
+export function usePlayerWindowSupport() {
+  const backend = useBackendStore();
+  return useQuery({
+    queryKey: queryKeys.playerWindowSupport(),
+    queryFn: ({ signal }) => fetchPlayerWindowSupport(signal),
+    enabled: computed(() => backend.ready),
+    staleTime: Infinity,
+  });
 }
 
 /** The languages the subtitle and audio preferences can match (the backend's table). They don't change. */
