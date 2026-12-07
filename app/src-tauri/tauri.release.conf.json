@@ -9,6 +9,7 @@
       "resources/yt-dlp/": "yt-dlp/",
       "../../player/mpv.conf": "player/mpv.conf",
       "../../player/input.conf": "player/input.conf",
+      "../../player/scripts/madoyomi-window.lua": "player/scripts/madoyomi-window.lua",
       "../../LICENSE": "LICENSE",
       "../../NOTICE": "NOTICE",
       "../../THIRD_PARTY.md": "THIRD_PARTY.md"

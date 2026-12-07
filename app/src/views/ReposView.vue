@@ -127,7 +127,11 @@ function describe(e: RealtimeEvent): string {
 </script>
 
 <template>
-  <PageLayout title="Repos" subtitle="Where extensions come from. Madoyomi ships with none.">
+  <PageLayout
+    title="Repos"
+    subtitle="Where extensions come from. Madoyomi ships with none."
+    back="/extensions"
+  >
     <template #actions>
       <RouterLink to="/extensions" class="btn">Extensions</RouterLink>
       <button

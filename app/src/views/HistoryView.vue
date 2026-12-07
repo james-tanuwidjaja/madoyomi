@@ -127,7 +127,6 @@ const changeError = computed(() => remove.error.value ?? clear.error.value);
 .days {
   display: grid;
   gap: var(--space-4);
-  max-width: 900px;
 }
 
 .day {

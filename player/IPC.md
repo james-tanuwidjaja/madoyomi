@@ -20,6 +20,11 @@ missing mpv is the error `PLAYER_NOT_FOUND` (its `details.origin` says which of 
 `ENV`, …); a launch that fails is `PLAYER_FAILED`. The settings' check (`mpvCheck`) runs `<mpv> --version` and wants a
 line starting with "mpv ".
 
+The config dir holds `mpv.conf`, `input.conf` and `scripts/madoyomi-window.lua`, which mpv loads by itself (a
+source's `mpvArgs` can't turn scripts off, see below). The script works around mpv 0.41 on Windows putting a maximized
+window back at the wrong size when it leaves fullscreen (the title bar above the screen, the taskbar covered): it
+un-maximizes the window as it goes fullscreen and maximizes it again when it comes back. It sends nothing over IPC.
+
 ## The command line
 
 Only the backend's own values are on the command line:

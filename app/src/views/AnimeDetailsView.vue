@@ -67,7 +67,7 @@ const seasonCards = computed<EntrySummary[]>(() =>
 </script>
 
 <template>
-  <PageLayout :title="entry ? undefined : 'Anime'" fill>
+  <PageLayout :title="entry ? undefined : 'Anime'" fill back="/library">
     <div v-if="notStored" class="notice" data-testid="not-stored">
       <p>This anime isn't stored. Open it from a source in Browse.</p>
       <RouterLink to="/browse">Browse your anime sources</RouterLink>

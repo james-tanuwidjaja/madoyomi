@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia, type Pinia } from "pinia";
 import { flushPromises, type VueWrapper } from "@vue/test-utils";
+import { createRouter, createWebHistory } from "vue-router";
 import type { QueryClient } from "@tanstack/vue-query";
 
 import { createQueryClient } from "../../api/realtime";
@@ -84,5 +85,31 @@ describe("AppShell", () => {
     useMediaKindStore().set("manga");
     await flushPromises();
     expect(wrapper.find('[data-testid="nav-badge-downloads"]').text()).toBe("2");
+  });
+
+  it("has a Back button beside its name, off until there is a page to go back to", async () => {
+    window.history.replaceState(null, "", "/");
+    const router = createRouter({
+      history: createWebHistory(),
+      routes: [{ path: "/:any(.*)*", component: { render: () => null } }],
+    });
+    await router.replace("/browse");
+    await router.isReady();
+    wrapper = mountView(AppShell, { pinia, queryClient, router });
+    await flushPromises();
+
+    const back = () => wrapper.find('[data-action="shell-back"]');
+    expect(back().attributes("aria-label")).toBe("Back");
+    expect(back().attributes("disabled")).toBeDefined();
+
+    await router.push("/browse/5");
+    await flushPromises();
+    expect(back().attributes("disabled")).toBeUndefined();
+
+    await back().trigger("click");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await flushPromises();
+    expect(router.currentRoute.value.fullPath).toBe("/browse");
+    expect(back().attributes("disabled")).toBeDefined();
   });
 });

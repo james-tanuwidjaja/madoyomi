@@ -4,3 +4,5 @@
 !mpv.conf
 !input.conf
 !IPC.md
+!scripts/
+!scripts/madoyomi-window.lua
