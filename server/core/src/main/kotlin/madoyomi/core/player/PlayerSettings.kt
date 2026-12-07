@@ -8,6 +8,7 @@ package madoyomi.core.player
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import madoyomi.core.error.ErrorCode
 import madoyomi.core.error.MadoyomiException
 import suwayomi.tachidesk.server.ApplicationDirs
@@ -36,7 +37,8 @@ enum class QualityPreference(
  * The player settings (Settings → Player). They are the backend's, kept in its data dir
  * (`player-settings.json`), because the backend applies them: the watched mark ([watchedThreshold]), the order of an
  * episode's videos ([preferredQuality], [preferredServer]; [VideoPreferences]), the subtitle and audio tracks it selects
- * over IPC ([subtitleLanguage], [audioLanguage]; [TrackSelection]), and which mpv it starts ([mpvPath]; [MpvLocator]).
+ * over IPC ([subtitleLanguage], [audioLanguage]; [TrackSelection]), which mpv it starts ([mpvPath]; [MpvLocator]),
+ * where the episode plays ([window]; [PlayerWindowHost]) and at which volume ([volume]).
  * Each change is used from the next play; the threshold also by the session that plays.
  */
 @Serializable
@@ -52,6 +54,14 @@ data class PlayerSettings(
     val audioLanguage: String = "",
     /** The mpv executable to use first; "" for `MADOYOMI_MPV`, then PATH. */
     val mpvPath: String = "",
+    /**
+     * Where episodes play: in the Madoyomi window or in mpv's own. A file without it (0.1.x) gets one once, by
+     * [PlayerSettingsStore.existingInstall]: a separate window for a data dir that was in use, the app's window for a
+     * new one.
+     */
+    val window: PlayerWindow = PlayerWindow.APP,
+    /** mpv's volume, 0 to [MAX_VOLUME]: the last one set in either window, so it doesn't reset each episode. */
+    val volume: Int = DEFAULT_VOLUME,
 ) {
     /** Only the fields that aren't null change ([PlayerSettingsStore.update]). */
     data class Patch(
@@ -61,6 +71,8 @@ data class PlayerSettings(
         val subtitleLanguage: String? = null,
         val audioLanguage: String? = null,
         val mpvPath: String? = null,
+        val window: PlayerWindow? = null,
+        val volume: Int? = null,
     )
 
     /** Whether a preferred server or quality reorders the videos. */
@@ -73,13 +85,18 @@ data class PlayerSettings(
         const val SUBTITLES_OFF = "off"
         const val MAX_SERVER_LENGTH = 100
         const val MAX_PATH_LENGTH = 1024
+        const val DEFAULT_VOLUME = 100
+
+        /** mpv's own `volume-max`. */
+        const val MAX_VOLUME = 130
     }
 }
 
 /**
  * Where the [PlayerSettings] live: `<data dir>/player-settings.json`, read once per data dir and written on every
  * change (to a temporary file, then moved over). A missing file is the defaults; one that can't be read is logged and
- * the defaults used (it stays as it is until the next change). Unknown keys are ignored, missing ones are defaults.
+ * the defaults used (it stays as it is until the next change). Unknown keys are ignored, missing ones are defaults,
+ * except `window`: a file (or no file) without it gets the one for [existingInstall], written at once so it stays.
  */
 object PlayerSettingsStore {
     private val logger = KotlinLogging.logger {}
@@ -99,6 +116,14 @@ object PlayerSettingsStore {
     var fileOverride: File? = null
 
     private var loaded: Pair<File, PlayerSettings>? = null
+
+    /**
+     * Whether the data dir was in use before this backend started (its database was there): set at startup, before
+     * the database is opened. Decides the `window` of a file that has none: an update from 0.1.x keeps the separate
+     * window it knew, a new install plays in the app's window.
+     */
+    @Volatile
+    var existingInstall: Boolean = false
 
     fun file(): File = fileOverride ?: File(applicationDirs.dataRoot, FILE_NAME)
 
@@ -124,6 +149,8 @@ object PlayerSettingsStore {
                 subtitleLanguage = patch.subtitleLanguage?.let { language(it, subtitles = true) } ?: now.subtitleLanguage,
                 audioLanguage = patch.audioLanguage?.let { language(it, subtitles = false) } ?: now.audioLanguage,
                 mpvPath = patch.mpvPath?.let(::path) ?: now.mpvPath,
+                window = patch.window ?: now.window,
+                volume = patch.volume?.let(::volume) ?: now.volume,
             )
         if (next == now) return now
         write(file().absoluteFile, next)
@@ -139,10 +166,27 @@ object PlayerSettingsStore {
     }
 
     private fun read(file: File): PlayerSettings {
-        if (!file.isFile) return PlayerSettings()
-        return runCatching { sanitized(json.decodeFromString(PlayerSettings.serializer(), file.readText(Charsets.UTF_8))) }
-            .onFailure { logger.warn(it) { "could not read ${file.path}; using the default player settings" } }
-            .getOrDefault(PlayerSettings())
+        val text = if (file.isFile) runCatching { file.readText(Charsets.UTF_8) }.getOrNull() else null
+        val parsed =
+            text?.let {
+                runCatching {
+                    val tree = json.parseToJsonElement(it).jsonObject
+                    sanitized(json.decodeFromJsonElement(PlayerSettings.serializer(), tree)) to ("window" in tree)
+                }.onFailure { e -> logger.warn(e) { "could not read ${file.path}; using the default player settings" } }
+                    .getOrNull()
+            }
+        val window = if (existingInstall) PlayerWindow.SEPARATE else PlayerWindow.APP
+        // unreadable: the defaults, and the file left as it is until the next change
+        if (file.isFile && parsed == null) return PlayerSettings(window = window)
+        val (settings, hasWindow) = parsed ?: (PlayerSettings() to false)
+        if (hasWindow) return settings
+        // decided once, and written so a later start (whose database exists by then) doesn't decide again
+        val decided = settings.copy(window = window)
+        val why = if (existingInstall) "a data dir in use before" else "a new data dir"
+        runCatching { write(file, decided) }
+            .onSuccess { logger.info { "player settings: window=$window ($why)" } }
+            .onFailure { logger.warn(it) { "could not write ${file.path}" } }
+        return decided
     }
 
     /** A file edited by hand: values out of range are put back to what [update] would accept, or the default. */
@@ -155,6 +199,8 @@ object PlayerSettingsStore {
             subtitleLanguage = runCatching { language(s.subtitleLanguage, subtitles = true) }.getOrDefault(""),
             audioLanguage = runCatching { language(s.audioLanguage, subtitles = false) }.getOrDefault(""),
             mpvPath = runCatching { path(s.mpvPath) }.getOrDefault(""),
+            window = s.window,
+            volume = runCatching { volume(s.volume) }.getOrDefault(defaults.volume),
         )
     }
 
@@ -206,6 +252,11 @@ object PlayerSettingsStore {
         return t
     }
 
+    private fun volume(v: Int): Int {
+        if (v !in 0..PlayerSettings.MAX_VOLUME) bad("volume", "must be 0 to ${PlayerSettings.MAX_VOLUME}", v)
+        return v
+    }
+
     /** Trimmed, surrounding quotes taken off (Explorer's "Copy as path" adds them). */
     private fun path(v: String): String {
         val t = v.trim().removeSurrounding("\"").trim()
@@ -225,5 +276,7 @@ object PlayerSettingsStore {
             "subtitleLanguage='${b.subtitleLanguage}'".takeIf { a.subtitleLanguage != b.subtitleLanguage },
             "audioLanguage='${b.audioLanguage}'".takeIf { a.audioLanguage != b.audioLanguage },
             "mpvPath='${b.mpvPath}'".takeIf { a.mpvPath != b.mpvPath },
+            "window=${b.window}".takeIf { a.window != b.window },
+            "volume=${b.volume}".takeIf { a.volume != b.volume },
         ).joinToString(", ")
 }

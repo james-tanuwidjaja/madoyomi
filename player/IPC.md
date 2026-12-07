@@ -1,10 +1,12 @@
 # Player contract: how the backend drives mpv
 
-Madoyomi plays episodes in **mpv, in its own window**, and the **backend owns the process**. The UI asks
-the backend to play (`playEpisode`) and the backend does the rest. This file is the contract between the backend
-(`server/core/src/main/kotlin/madoyomi/core/player/`) and mpv: the command line and include file, then the
-IPC pipe, what is observed and when progress is saved, what happens when mpv can't open the video
-(with "never played"), and which tracks it plays.
+Madoyomi plays episodes in **mpv**, **in the Madoyomi window** (mpv draws into a window of the app, under its page,
+and the app draws the controls) or **in mpv's own window**, as Settings → Player's "Play episodes" says. The
+**backend owns the process** either way. The UI asks the backend to play (`playEpisode`) and the backend does the
+rest. This file is the contract between the backend (`server/core/src/main/kotlin/madoyomi/core/player/`) and mpv:
+the window, the command line and include file, then the IPC pipe, what is observed and when progress is saved, the
+app's controls, moving a session to the other window, what happens when mpv can't open the video (with "never
+played"), and which tracks it plays.
 
 ## Finding mpv and its config
 
@@ -20,20 +22,57 @@ missing mpv is the error `PLAYER_NOT_FOUND` (its `details.origin` says which of 
 `ENV`, …); a launch that fails is `PLAYER_FAILED`. The settings' check (`mpvCheck`) runs `<mpv> --version` and wants a
 line starting with "mpv ".
 
-The config dir holds `mpv.conf`, `input.conf` and `scripts/madoyomi-window.lua`, which mpv loads by itself (a
+The config dir holds `mpv.conf`, `input.conf` and `scripts/madoyomi-window.lua`, which mpv loads by itself (in both
+windows) (a
 source's `mpvArgs` can't turn scripts off, see below). The script works around mpv 0.41 on Windows putting a maximized
 window back at the wrong size when it leaves fullscreen (the title bar above the screen, the taskbar covered): it
 un-maximizes the window as it goes fullscreen and maximizes it again when it comes back. It sends nothing over IPC.
 
+## The window
+
+The player settings (`<data dir>/player-settings.json`, `window`: `APP` or `SEPARATE`) say where episodes play; the
+backend reads them at every launch, so every way of playing follows them (Play, History's Resume, Updates, Downloads,
+the next episode, a retry). A change applies from the next episode; one that is playing keeps its window. A file
+without `window` gets one once, written at once: `SEPARATE` when the data dir's database was there before the backend
+started (an update from 0.1.x), else `APP` (a new install).
+
+**The video window.** The Tauri shell makes one child window of its main window at startup
+(`app/src-tauri/src/video_host.rs`): below the webview, disabled (it never takes the keyboard or the mouse), with no
+background brush (a window that paints a background, even black, hides mpv's picture under the transparent page;
+found in the embedding spike), kept at the window's client size. It passes its handle to the backend as
+`MADOYOMI_VIDEO_WID` (decimal) when it starts the JVM, so a backend it restarts gets the same one. The player view
+shows it and makes the webview's background transparent while it is open (`set_video_host`).
+
+| Settings | `MADOYOMI_VIDEO_WID` | The session plays |
+| --- | --- | --- |
+| `APP` | a handle | in the app's window: `--wid=<handle>` and the embedded options below |
+| `APP` | none (the backend run on its own, not Windows) | in a separate window; `windowFallback` says why |
+| `SEPARATE` | any | in a separate window, with the command line it always had |
+
+The session says which (`PlaybackSessionType.window`: `APP` or `SEPARATE`, and `windowFallback`). The app opens its
+player view for every session in its window, wherever the episode was started.
+
 ## The command line
 
-Only the backend's own values are on the command line:
+Only the backend's own values are on the command line. In a separate window:
 
 ```
 mpv.exe --config-dir=<player dir> --include=<data dir>\cache\player\<session>.conf
         --input-ipc-server=\\.\pipe\madoyomi-mpv-<session> --ytdl=no --idle=no --force-window=immediate
-        --msg-level=all=warn [--start=<seconds>] -- <video URL>
+        --msg-level=all=warn [--volume=<n>] [--speed=<x>] [--sub-delay=<s>] [--start=<seconds>] -- <video URL>
 ```
+
+In the Madoyomi window, the same with these after `--msg-level` (after the include file, so a source's `mpvArgs`
+can't turn mpv's own controller or keys back on):
+
+```
+        --wid=<video window> --osc=no --input-default-bindings=no --input-vo-keyboard=no --input-cursor=no
+        --cursor-autohide=no
+```
+
+- `--volume` is the player settings' `volume` (0 to 130), the last one set in either window, so it doesn't reset each
+  episode; it is left out at 100 (mpv's own). `--speed` and `--sub-delay` only for a session moved to the other window
+  (below), which keeps them.
 
 - `<session>` is a random UUID, so a pipe name is never reused (a stale mpv can't clash).
 - `--ytdl=no` always: otherwise mpv's ytdl hook retries a failed URL through yt-dlp with a browser User-Agent, which
@@ -63,8 +102,8 @@ Left out (and logged as a warning): a header with an invalid name or a line brea
 URL, and an `mpvArgs` option that would take control away from Madoyomi: the IPC options, `config`, `config-dir`,
 `include`, `profile`, `ytdl*`, `script*`, `load-scripts`, `input-conf`/`input-file`/`input-commands`, `log-file`,
 encoding outputs (`o`, `of`, `oac`, `ovc` and their options), `stream-record`, `record-file`, `screenshot-*`,
-`watch-later-*`, `save-position-on-quit`, `idle`, `playlist`, `start` and `force-media-title`, with any list suffix
-(`-append`, `-add`, …).
+`watch-later-*`, `save-position-on-quit`, `idle`, `playlist`, `start`, `force-media-title` and `wid` (the window mpv
+draws into is Madoyomi's to give, in both windows), with any list suffix (`-append`, `-add`, …).
 
 Why a file rather than arguments: Java's `ProcessBuilder` on Windows doesn't escape a `"` inside an argument, so a
 header such as `sec-ch-ua: "Chromium";v="130"` would be cut, and a crafted value could add options. Other processes
@@ -72,12 +111,16 @@ can also read a command line, and headers may carry cookies.
 
 ## The process
 
-- One session at a time: `playEpisode` stops the running mpv first (`stopPlayback` stops it on its own).
+- One session at a time, in either window: `playEpisode` stops the running mpv first (`stopPlayback` stops it on its
+  own; with a `sessionId`, only that session, which is how the player view stops its own when it is left).
 - mpv is a child of the JVM, so it is in the Tauri shell's Job Object: when the app dies, mpv dies. A normal backend
   exit stops it from a shutdown hook.
 - Each session writes `<data dir>/cache/player/<session>.session` (pid, executable, start time). When the backend
   starts, it ends a process that still matches one of these records (a backend that crashed left it playing), and
   clears the directory. The pid, the executable and the start time must all match, so a reused pid is never hit.
+- All of this holds in both windows: mpv drawing into the app's video window is still the JVM's child. Its window
+  is a child of the app's window (in another process), so it goes when the app's window does; the Job Object ends
+  mpv itself.
 
 ## IPC
 
@@ -97,7 +140,7 @@ accepts several clients, so a script can read properties while the backend is co
   `seek`, `playback-restart`, `end-file` (`reason`: `eof`, `quit`, `error` with `file_error`, `stop`), …
 - When mpv exits, the pipe closes: the client closes, and commands still waiting fail.
 
-**Observed** (`observe_property`, ids 1–5; mpv sends the current value at once, then each change):
+**Observed** (`observe_property`, ids 1–15; mpv sends the current value at once, then each change):
 
 | id | Property | Used for |
 | --- | --- | --- |
@@ -105,7 +148,16 @@ accepts several clients, so a script can read properties while the backend is co
 | 2 | `duration` | the threshold and the saved duration (`null`/0 while unknown: no threshold) |
 | 3 | `pause` | a save at once on pause; progress events on pause and resume |
 | 4 | `eof-reached` | the end of the file (with `end-file` `eof`; `keep-open=no` makes mpv exit right after) |
-| 5 | `track-list` | a non-empty list means the file is open already (the pipe connected after `file-loaded`) |
+| 5 | `track-list` | a non-empty list means the file is open already (the pipe connected after `file-loaded`); the tracks for the app's menus |
+| 6 | `volume` | the app's volume; a change after mpv's first value is saved as the settings' `volume` (a second after the last one) |
+| 7–11 | `mute`, `speed`, `sub-delay`, `sid`, `aid` | the app's controls (`sid`/`aid`: a track id, or `false` for none) |
+| 12, 13 | `chapter`, `chapter-list` | the app's chapter marks and menu |
+| 14 | `paused-for-cache` | the app's buffering spinner |
+| 15 | `vo-configured` | in the app's window, whether mpv shows a picture (below) |
+
+These go out as the session's media state (`PlaybackSessionType`: `volume`, `muted`, `speed`, `subtitleDelay`,
+`subtitleTrackId`, `audioTrackId`, `chapter`, `chapters`, `tracks`, `buffering`), in a STATE event (one for a burst
+of changes, 100 ms). Also read: the `client-message` event (a `script-message` from mpv's input, below).
 
 **Commands sent.**
 - `observe_property` (above), right after connecting.
@@ -116,6 +168,13 @@ accepts several clients, so a script can read properties while the backend is co
 - Once they have all answered (at most 30 s), `get_property track-list`, then `set_property sid <id|"no">` and
   `set_property aid <id>`: the tracks the player settings choose (below). Without external tracks this only
   happens when a language or "subtitles off" is set.
+- The app's controls (`playbackControl`), one command per field given, in this order: `set_property pause <bool>`,
+  `seek <s> absolute`, `seek <s> relative`, `set_property volume <0–130>`, `set_property mute <bool>`,
+  `set_property speed <0.25–4>`, `set_property sid <id>` (or `"no"`), `set_property aid <id>`,
+  `set_property sub-delay <±600>`, `set_property chapter <n>`, `add chapter <1|-1>`. Every value is checked first
+  (`BAD_REQUEST`, nothing sent). Only these typed changes reach mpv, never a command of the caller's choosing: mpv's
+  `run`, `subprocess` and `load-script` would start programs.
+- `show-text` when mpv's "watch in Madoyomi" key can't be done (no video window).
 - `quit` to stop a session (`stopPlayback`, a new `playEpisode`, the backend's shutdown). mpv then exits with code 0.
   Only if it is still running 3 s later (or the pipe never connected) is the process killed (TerminateProcess, code 1).
 
@@ -140,11 +199,12 @@ episode the user unmarks while it plays isn't marked again by that session.
 | --- | --- |
 | `STARTED` | the pipe is connected |
 | `PROGRESS` | the position moved (at most once a second), or mpv paused, resumed or seeked |
+| `STATE` | the media state changed (volume, mute, speed, subtitle delay, tracks, chapters, buffering) |
 | `WATCHED` | the episode was marked watched (once per session) |
 | `ENDED` | the end of the file (`reason: eof`), or the user quit past the threshold (`reason: quit`); `nextEpisodeId` is the next episode in the source's order (`source_order` + 1 and up), if any |
 | `RETRYING` | mpv couldn't open the video and the backend fetches the episode's videos again (below): `message`, `httpStatus`, `failedVideo`. The session's `CLOSED` follows once the retry is decided |
 | `ERROR` | mpv ended early: `end-file` with `error` (`message`: "mpv could not play the video: <file_error>", plus " (HTTP <status>)" when mpv's log has one), or a non-zero exit code. `retried` once the videos were fetched again; `nextVideo` is the video to offer instead |
-| `CLOSED` | the session is over (always its last event), with its final state |
+| `CLOSED` | the session is over (always its last event), with its final state; `reason: moved` when the episode plays on in a new session (below) |
 
 A stop by Madoyomi gives no ENDED or ERROR, only CLOSED. Each event carries the session with `positionSeconds`,
 `durationSeconds` and `paused`.
@@ -153,6 +213,32 @@ A stop by Madoyomi gives no ENDED or ERROR, only CLOSED. Each event carries the 
 below the watched threshold of the stored duration, and plays with `startSeconds = lastSecondSeen / 1000` (the
 `--start` of the command line). A watched episode starts at 0. Marking an episode unwatched (`updateEpisodes`) sets
 `last_second_seen` back to 0.
+
+## Moving to the other window
+
+`movePlayback(sessionId, window)` plays the running session on in the other window: its last position is saved,
+the session ends (`CLOSED` with `reason: moved`, no ENDED or ERROR), and a new one plays the same resolved video
+from that position (`--start`), with its speed and subtitle delay (`--speed`, `--sub-delay`) and its subtitle and
+audio tracks (found again in the new mpv's `track-list` by the file's own track index or the external track's file,
+then `sid`/`aid`; subtitles off stay off). To the app's window without a video window it is `PLAYER_FAILED`, and
+the session plays on. The app's player has "Pop out"; the details page has "Watch in Madoyomi" while a separate
+window plays; in mpv's own window, `Ctrl+ENTER` sends `script-message madoyomi-watch-in-app` (input.conf), which the
+backend reads as a `client-message` and moves the session into the app's window (with no video window, mpv shows a
+message instead). A URL that expired meanwhile goes through the retry below.
+
+## When the app's window can't show the video
+
+The settings stay as they are; the episode plays in a separate window instead, from where it was, and the new
+session's `windowFallback` says why (the app shows it):
+
+- the shell gave no video window (`MADOYOMI_VIDEO_WID` unset or not a positive number);
+- mpv ended early in the app's window with its video output failing in its log ("Error opening/initializing the
+  selected video_out", "Failed initializing any suitable GPU context", "Video output gpu-next not available");
+- mpv plays in the app's window but shows no picture: 2 s of playback past its first position with a video track
+  selected (not a cover picture) and `vo-configured` still not true (mpv plays the audio alone when its video output
+  fails).
+
+The first session ends with `CLOSED` (`reason: moved`). A retry of a session that fell back stays in a separate window.
 
 ## When the video doesn't play
 

@@ -8,7 +8,7 @@ import { ApiError } from "../client";
 import { useBackendStore } from "../../stores/backend";
 import { useEventsStore } from "../../stores/events";
 import { usePlaybackStore } from "../../stores/playback";
-import { makeEpisodes } from "../../test/fixtures";
+import { makeEpisodes, PLAYBACK_MEDIA_DEFAULTS } from "../../test/fixtures";
 import type { Episode, PlaybackSession } from "../types";
 import { queryKeys } from "../../composables/queryKeys";
 import { backendStatus, healthyStatus } from "../../test/backendStatus";
@@ -339,6 +339,7 @@ describe("realtime", () => {
 
   describe("playback events", () => {
     const session: PlaybackSession = {
+      ...PLAYBACK_MEDIA_DEFAULTS,
       id: "s1",
       episodeId: 1001,
       animeId: 12,

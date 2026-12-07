@@ -1,5 +1,5 @@
 import { api } from "../client";
-import type { HosterChoice, PlaybackSession } from "../types";
+import type { HosterChoice, PlaybackControl, PlaybackSession, PlayerWindow } from "../types";
 
 /*
  * Playback: the episode's videos (`fetchEpisodeVideos`, one hoster with `fetchHosterVideos`), and the backend's mpv session (`playEpisode`,
@@ -21,6 +21,28 @@ export const PLAYBACK_SESSION_FIELDS = /* GraphQL */ `
     positionSeconds
     durationSeconds
     paused
+    window
+    windowFallback
+    volume
+    muted
+    speed
+    subtitleDelay
+    subtitleTrackId
+    audioTrackId
+    chapter
+    chapters {
+      title
+      timeSeconds
+    }
+    tracks {
+      id
+      type
+      title
+      lang
+      selected
+      external
+    }
+    buffering
   }
 `;
 
@@ -100,8 +122,60 @@ export const PLAY_EPISODE_MUTATION = /* GraphQL */ `
 `;
 
 export const STOP_PLAYBACK_MUTATION = /* GraphQL */ `
-  mutation StopPlayback {
-    stopPlayback(input: {}) {
+  mutation StopPlayback($sessionId: String) {
+    stopPlayback(input: { sessionId: $sessionId }) {
+      session {
+        ...PlaybackSessionFields
+      }
+    }
+  }
+  ${PLAYBACK_SESSION_FIELDS}
+`;
+
+export const PLAYBACK_CONTROL_MUTATION = /* GraphQL */ `
+  mutation PlaybackControl(
+    $sessionId: String!
+    $pause: Boolean
+    $seekTo: Float
+    $seekBy: Float
+    $volume: Float
+    $mute: Boolean
+    $speed: Float
+    $subtitleTrack: Int
+    $subtitlesOff: Boolean
+    $audioTrack: Int
+    $subtitleDelay: Float
+    $chapter: Int
+    $chapterStep: Int
+  ) {
+    playbackControl(
+      input: {
+        sessionId: $sessionId
+        pause: $pause
+        seekTo: $seekTo
+        seekBy: $seekBy
+        volume: $volume
+        mute: $mute
+        speed: $speed
+        subtitleTrack: $subtitleTrack
+        subtitlesOff: $subtitlesOff
+        audioTrack: $audioTrack
+        subtitleDelay: $subtitleDelay
+        chapter: $chapter
+        chapterStep: $chapterStep
+      }
+    ) {
+      session {
+        ...PlaybackSessionFields
+      }
+    }
+  }
+  ${PLAYBACK_SESSION_FIELDS}
+`;
+
+export const MOVE_PLAYBACK_MUTATION = /* GraphQL */ `
+  mutation MovePlayback($sessionId: String!, $window: PlayerWindow!) {
+    movePlayback(input: { sessionId: $sessionId, window: $window }) {
       session {
         ...PlaybackSessionFields
       }
@@ -159,11 +233,42 @@ export async function playEpisode(request: PlayRequest): Promise<PlaybackSession
   ).playEpisode.session;
 }
 
-/** Closes mpv; returns the session that was stopped, or null if nothing was playing. */
-export async function stopPlayback(): Promise<PlaybackSession | null> {
+/**
+ * Closes mpv; returns the session that was stopped, or null if nothing was playing. With `sessionId`, only if that
+ * session is the one playing (the player view stops its own session, never one that replaced it).
+ */
+export async function stopPlayback(sessionId?: string | null): Promise<PlaybackSession | null> {
   return (
-    await api.gql<{ stopPlayback: { session: PlaybackSession | null } }>(STOP_PLAYBACK_MUTATION)
+    await api.gql<{ stopPlayback: { session: PlaybackSession | null } }>(STOP_PLAYBACK_MUTATION, {
+      sessionId: sessionId ?? null,
+    })
   ).stopPlayback.session;
+}
+
+/** The player's controls: typed changes for the running session's mpv (the backend sends them over IPC). */
+export async function playbackControl(
+  sessionId: string,
+  control: PlaybackControl,
+): Promise<PlaybackSession> {
+  return (
+    await api.gql<{ playbackControl: { session: PlaybackSession } }>(PLAYBACK_CONTROL_MUTATION, {
+      sessionId,
+      ...control,
+    })
+  ).playbackControl.session;
+}
+
+/** Plays the running session on in the other window, from its position; returns the new session. */
+export async function movePlayback(
+  sessionId: string,
+  window: PlayerWindow,
+): Promise<PlaybackSession> {
+  return (
+    await api.gql<{ movePlayback: { session: PlaybackSession } }>(MOVE_PLAYBACK_MUTATION, {
+      sessionId,
+      window,
+    })
+  ).movePlayback.session;
 }
 
 /** The session that is playing, else the last one, else null. */

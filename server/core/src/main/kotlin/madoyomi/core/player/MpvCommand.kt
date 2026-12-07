@@ -15,7 +15,7 @@ import java.util.Locale
  * Everything that comes from the source (headers, the title, subtitle and audio URLs, the video's own `mpvArgs`) goes
  * into a per-session config file that mpv reads with `--include`, written with mpv's fixed-length quoting
  * (`option=%<bytes>%value`), so any character arrives verbatim. Only our own values are on the command line: the
- * config dir, the include file, the IPC pipe, the start time and the URL after `--`. The reasons:
+ * config dir, the include file, the IPC pipe, the start time, the volume, the window and the URL after `--`. The reasons:
  * - Java's `ProcessBuilder` on Windows doesn't escape a `"` inside an argument, so a header value such as
  *   `sec-ch-ua: "Chromium";v="130"` would be cut, and a crafted one could add options;
  * - other processes can read a process's command line, and headers may carry cookies.
@@ -28,6 +28,11 @@ import java.util.Locale
  * A header with an invalid name or a line break, and an `mpvArgs` option that would take control away from Madoyomi
  * ([DENIED_OPTIONS]: the IPC pipe, config and script loading, files it would write) are left out and listed in
  * [Built.dropped].
+ *
+ * The window ([Options.window]): in a window of its own the command line is the one Madoyomi always had; in the app's
+ * window ([LaunchWindow.Embedded]) mpv draws into the shell's video window (`--wid`) as a picture only: no on-screen
+ * controller, no key or mouse bindings of its own (the app draws the controls and drives mpv over IPC). These come
+ * after the include file, so a source's `mpvArgs` can't turn them back on; `wid` itself is reserved in both windows.
  */
 object MpvCommand {
     data class Options(
@@ -41,6 +46,12 @@ object MpvCommand {
         /** Where the session's config file ([Built.include]) is written. */
         val includeFile: File,
         val windows: Boolean = MpvLocator.isWindows,
+        val window: LaunchWindow = LaunchWindow.Separate(),
+        /** mpv's volume (the player settings'); 100, mpv's own, isn't written. */
+        val volume: Int = PlayerSettings.DEFAULT_VOLUME,
+        /** A session moved to the other window keeps its speed and subtitle delay; null leaves mpv's own. */
+        val speed: Double? = null,
+        val subtitleDelay: Double? = null,
     )
 
     data class Built(
@@ -148,12 +159,33 @@ object MpvCommand {
                 add("--idle=no")
                 add("--force-window=immediate")
                 add("--msg-level=all=warn")
+                if (options.volume != PlayerSettings.DEFAULT_VOLUME) {
+                    add("--volume=${options.volume.coerceIn(0, PlayerSettings.MAX_VOLUME)}")
+                }
+                (options.window as? LaunchWindow.Embedded)?.let { addAll(embedded(it.wid)) }
+                options.speed?.takeIf { it.isFinite() && it != 1.0 }?.let { add("--speed=${seconds(it)}") }
+                options.subtitleDelay?.takeIf { it.isFinite() && it != 0.0 }?.let { add("--sub-delay=${seconds(it)}") }
                 options.startSeconds?.takeIf { it > 0 }?.let { add("--start=${seconds(it)}") }
                 add("--")
                 add(url)
             }
         return Built(args, include.toString(), dropped, tracks)
     }
+
+    /**
+     * The app's window: mpv draws into [wid] and does nothing else there. The window is disabled and below the app's
+     * page, so it never gets the keyboard or the mouse; mpv's own bindings and controller are off as well, so nothing
+     * it draws or does competes with the app's controls.
+     */
+    fun embedded(wid: Long): List<String> =
+        listOf(
+            "--wid=$wid",
+            "--osc=no",
+            "--input-default-bindings=no",
+            "--input-vo-keyboard=no",
+            "--input-cursor=no",
+            "--cursor-autohide=no",
+        )
 
     /**
      * The URL as one safe argument: no line breaks or NUL, and `"` percent-encoded (Java doesn't escape it on Windows;
@@ -208,6 +240,8 @@ object MpvCommand {
             "playlist",
             "start",
             "force-media-title",
+            // the app's window is Madoyomi's to give (the shell's video window), never a source's
+            "wid",
         )
 
     private fun denied(name: String): Boolean {
@@ -218,7 +252,7 @@ object MpvCommand {
 
     private fun hasLineBreak(value: String) = value.any { it == '\n' || it == '\r' }
 
-    private fun seconds(value: Double): String =
+    internal fun seconds(value: Double): String =
         String
             .format(Locale.ROOT, "%.3f", value)
             .trimEnd('0')

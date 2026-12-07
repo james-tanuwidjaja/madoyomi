@@ -8,7 +8,7 @@ import ChapterList from "../ChapterList.vue";
 import EpisodeList from "../EpisodeList.vue";
 import { ITEM_SORT_KEY, useItemListStore } from "../../stores/itemList";
 import { usePlaybackStore } from "../../stores/playback";
-import { makeChapters, makeEpisodes } from "../../test/fixtures";
+import { makeChapters, makeEpisodes, PLAYBACK_MEDIA_DEFAULTS } from "../../test/fixtures";
 import { createTestRouter } from "../../test/mountView";
 import type { Episode, PlaybackSession } from "../../api/types";
 
@@ -190,6 +190,7 @@ describe("EpisodeList / ChapterList", () => {
     await mountEpisodes(makeEpisodes(2));
     const playback = usePlaybackStore();
     const live: PlaybackSession = {
+      ...PLAYBACK_MEDIA_DEFAULTS,
       id: "s1",
       episodeId: 1001,
       animeId: 12,

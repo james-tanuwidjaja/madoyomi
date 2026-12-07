@@ -30,6 +30,7 @@ class PlayerSettingsTest {
 
     @AfterTest
     fun cleanUp() {
+        PlayerSettingsStore.existingInstall = false
         PlayerSettingsStore.fileOverride = null
         PlayerSettingsStore.reload()
         dir.deleteRecursively()
@@ -40,7 +41,54 @@ class PlayerSettingsTest {
         assertEquals(PlayerSettings(), PlayerSettingsStore.current())
         assertEquals(0.85, PlayerSettingsStore.current().watchedThreshold)
         assertFalse(PlayerSettings().sortsVideos)
-        assertFalse(file.exists())
+        assertEquals(PlayerWindow.APP, PlayerSettingsStore.current().window)
+        assertEquals(100, PlayerSettingsStore.current().volume)
+    }
+
+    @Test
+    fun `a new data dir plays in the app's window, one from 0_1_x in a separate window, decided once and written`() {
+        // new install: no file
+        PlayerSettingsStore.existingInstall = false
+        PlayerSettingsStore.reload()
+        assertEquals(PlayerWindow.APP, PlayerSettingsStore.current().window)
+        assertTrue("\"window\": \"APP\"" in file.readText())
+        // the next start sees a database, but the file says it already
+        PlayerSettingsStore.existingInstall = true
+        PlayerSettingsStore.reload()
+        assertEquals(PlayerWindow.APP, PlayerSettingsStore.current().window)
+
+        // an update from 0.1.x: a file without window, and a database from before
+        file.writeText("""{"watchedThreshold": 0.9, "mpvPath": "C:/mpv/mpv.exe"}""")
+        PlayerSettingsStore.reload()
+        assertEquals(
+            PlayerSettings(watchedThreshold = 0.9, mpvPath = "C:/mpv/mpv.exe", window = PlayerWindow.SEPARATE),
+            PlayerSettingsStore.current(),
+        )
+        assertTrue("\"window\": \"SEPARATE\"" in file.readText())
+        assertTrue("\"mpvPath\": \"C:/mpv/mpv.exe\"" in file.readText())
+
+        // an update from 0.1.x that never changed a player setting
+        file.delete()
+        PlayerSettingsStore.reload()
+        assertEquals(PlayerWindow.SEPARATE, PlayerSettingsStore.current().window)
+
+        // the user's choice stays
+        PlayerSettingsStore.update(PlayerSettings.Patch(window = PlayerWindow.APP))
+        PlayerSettingsStore.reload()
+        assertEquals(PlayerWindow.APP, PlayerSettingsStore.current().window)
+    }
+
+    @Test
+    fun `the volume is 0 to 130, and one edited out of range is the default`() {
+        assertEquals(64, PlayerSettingsStore.update(PlayerSettings.Patch(volume = 64)).volume)
+        assertEquals(130, PlayerSettingsStore.update(PlayerSettings.Patch(volume = 130)).volume)
+        assertEquals(0, PlayerSettingsStore.update(PlayerSettings.Patch(volume = 0)).volume)
+        val e = assertFailsWith<MadoyomiException> { PlayerSettingsStore.update(PlayerSettings.Patch(volume = 131)) }
+        assertEquals(ErrorCode.BAD_REQUEST, e.code)
+        assertEquals(0, PlayerSettingsStore.current().volume)
+        file.writeText("""{"window": "APP", "volume": -5}""")
+        PlayerSettingsStore.reload()
+        assertEquals(100, PlayerSettingsStore.current().volume)
     }
 
     @Test
@@ -92,7 +140,8 @@ class PlayerSettingsTest {
         assertFailsWith<MadoyomiException> { PlayerSettingsStore.update(PlayerSettings.Patch(mpvPath = "C:\\mpv\r\n.exe")) }
         assertFailsWith<MadoyomiException> { PlayerSettingsStore.update(PlayerSettings.Patch(preferredServer = "x".repeat(101))) }
         assertEquals(PlayerSettings(), PlayerSettingsStore.current())
-        assertFalse(file.exists())
+        // only the window decided for a new data dir was written
+        assertFalse("0.6" in file.readText() || "xx" in file.readText())
     }
 
     @Test

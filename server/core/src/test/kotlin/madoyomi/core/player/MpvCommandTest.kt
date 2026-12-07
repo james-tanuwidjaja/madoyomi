@@ -207,6 +207,62 @@ class MpvCommandTest {
     }
 
     @Test
+    fun `in the app's window - mpv draws into the shell's window, without controls or keys of its own, after the include`() {
+        val built =
+            MpvCommand.build(
+                video(mpvArgs = listOf("osc" to "yes", "wid" to "1", "wid-append" to "2", "input-default-bindings" to "yes")),
+                options.copy(window = LaunchWindow.Embedded(132_456), startSeconds = 10.0),
+            )
+        assertEquals(
+            listOf(
+                "--config-dir=${File("C:/Madoyomi/player").absolutePath}",
+                "--include=${File("C:/data/cache/player/test.conf").absolutePath}",
+                """--input-ipc-server=\\.\pipe\madoyomi-mpv-test""",
+                "--ytdl=no",
+                "--idle=no",
+                "--force-window=immediate",
+                "--msg-level=all=warn",
+                "--wid=132456",
+                "--osc=no",
+                "--input-default-bindings=no",
+                "--input-vo-keyboard=no",
+                "--input-cursor=no",
+                "--cursor-autohide=no",
+                "--start=10",
+                "--",
+                "https://cdn.example.org/ep1.m3u8",
+            ),
+            built.args,
+        )
+        // the source's osc and bindings are in the include, and lose to ours after it; its wid never gets anywhere
+        assertEquals(listOf("osc" to "yes", "input-default-bindings" to "yes"), decode(built.include).drop(1))
+        assertEquals(listOf("mpv option wid (reserved)", "mpv option wid-append (reserved)"), built.dropped)
+    }
+
+    @Test
+    fun `in a separate window the command line is the one it always was, and wid stays reserved`() {
+        val separate = MpvCommand.build(video(mpvArgs = listOf("wid" to "99")), options.copy(window = LaunchWindow.Separate("why")))
+        val default = MpvCommand.build(video(mpvArgs = listOf("wid" to "99")), options)
+        assertEquals(default.args, separate.args)
+        assertFalse(separate.args.any { it.startsWith("--wid") || it.startsWith("--osc") || (it.startsWith("--input-") && "ipc" !in it) })
+        assertEquals(listOf("mpv option wid (reserved)"), separate.dropped)
+    }
+
+    @Test
+    fun `the remembered volume, and a moved session's speed and subtitle delay, are Madoyomi's own options`() {
+        val plain = MpvCommand.build(video(), options)
+        assertFalse(plain.args.any { it.startsWith("--volume") || it.startsWith("--speed") || it.startsWith("--sub-delay") })
+        val built =
+            MpvCommand.build(video(), options.copy(volume = 64, speed = 1.5, subtitleDelay = -0.25, startSeconds = 5.0))
+        assertEquals(
+            listOf("--volume=64", "--speed=1.5", "--sub-delay=-0.25", "--start=5", "--"),
+            built.args.dropWhile { !it.startsWith("--volume") }.dropLast(1),
+        )
+        assertTrue("--volume=130" in MpvCommand.build(video(), options.copy(volume = 500)).args)
+        assertFalse(MpvCommand.build(video(), options.copy(speed = 1.0, subtitleDelay = 0.0)).args.any { it.startsWith("--speed") })
+    }
+
+    @Test
     fun `no start time starts at the beginning, and whole seconds have no decimals`() {
         assertFalse(MpvCommand.build(video(), options).args.any { it.startsWith("--start") })
         assertFalse(MpvCommand.build(video(), options.copy(startSeconds = 0.0)).args.any { it.startsWith("--start") })
