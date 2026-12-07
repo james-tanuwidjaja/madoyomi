@@ -9,6 +9,7 @@ import {
   type PlayRequest,
 } from "../api/operations";
 import type { HosterChoice, PlaybackSession } from "../api/types";
+import { usePlaybackStore } from "../stores/playback";
 import { useVideoChoicesStore } from "../stores/videoChoices";
 import type { RememberedChoice } from "../utils/videos";
 
@@ -123,10 +124,14 @@ export interface PlayChoice extends PlayRequest {
  */
 export function usePlayEpisode() {
   const choices = useVideoChoicesStore();
+  const playback = usePlaybackStore();
   return useMutation<PlaybackSession, Error, PlayChoice>({
     mutationFn: ({ episodeId, hosterIndex, videoIndex, startSeconds }) =>
       playEpisode({ episodeId, hosterIndex, videoIndex, startSeconds }),
-    onSuccess: (_session, choice) => choices.remember(choice.sourceId, choice.remember),
+    onSuccess: (session, choice) => {
+      playback.started(session);
+      choices.remember(choice.sourceId, choice.remember);
+    },
   });
 }
 
@@ -135,6 +140,7 @@ export function usePlayEpisode() {
  * `playEpisode` (progress, the watched mark, the next episode), with nothing asked of the source, so it plays offline.
  */
 export function usePlayDownloadedEpisode() {
+  const playback = usePlaybackStore();
   return useMutation<
     PlaybackSession,
     Error,
@@ -142,5 +148,6 @@ export function usePlayDownloadedEpisode() {
   >({
     mutationFn: ({ episodeId, startSeconds, resume }) =>
       playDownloadedEpisode(episodeId, startSeconds, resume ?? false),
+    onSuccess: (session) => playback.started(session),
   });
 }

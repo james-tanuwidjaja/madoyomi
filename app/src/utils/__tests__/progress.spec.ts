@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlaybackSession } from "../../api/types";
+import { PLAYBACK_MEDIA_DEFAULTS } from "../../test/fixtures";
 import {
   WATCHED_THRESHOLD,
   episodeProgress,
@@ -19,6 +20,7 @@ const episode = (lastSecondSeen: string, totalSeconds: string) => ({
 
 function live(over: Partial<PlaybackSession> = {}): PlaybackSession {
   return {
+    ...PLAYBACK_MEDIA_DEFAULTS,
     id: "s1",
     episodeId: 7,
     animeId: 1,

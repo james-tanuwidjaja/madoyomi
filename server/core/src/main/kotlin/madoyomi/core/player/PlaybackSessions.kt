@@ -29,11 +29,15 @@ import java.time.Instant
 import java.util.Properties
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.roundToInt
 
 /**
- * The backend owns mpv: one playback session at a time, in mpv's own window.
+ * The backend owns mpv: one playback session at a time, in the Madoyomi window (drawn into the shell's video window,
+ * [PlayerWindowHost]) or in mpv's own window, as the player settings' `window` says.
  *
  * - [play] resolves the video right before the launch (URLs expire), builds the command ([MpvCommand]), stops the
  *   current session and starts mpv. mpv's output goes to `<data dir>/logs/mpv.log`, one file per session: the
@@ -57,6 +61,15 @@ import java.util.concurrent.atomic.AtomicBoolean
  *   plays it from where the failed session was (RETRYING, then the new session). If that fails too, ERROR names the
  *   video to offer instead ([VideoChoices.next]).
  *
+ * - In the app's window the app draws the controls: [control] sends them over IPC as typed changes only, and
+ *   [PlaybackMedia] (volume, tracks, chapters, …) comes back as STATE events. A session that can't show its picture
+ *   there (mpv's video output failed, or it never showed a frame while playing) plays again in a separate window from
+ *   where it was, with [Session.windowFallback] saying why; the setting stays as it is.
+ * - [move] plays the running session on in the other window from its position, with its tracks, speed and subtitle
+ *   delay; a key in mpv's own window (`script-message madoyomi-watch-in-app`, input.conf) asks for the same.
+ * - The volume is remembered in the player settings (the last one set in either window), so it doesn't reset each
+ *   episode.
+ *
  * A session is RUNNING until mpv exits (EXITED) or Madoyomi stops it (STOPPED).
  */
 object PlaybackSessions {
@@ -64,6 +77,28 @@ object PlaybackSessions {
 
     /** mpv's logs kept: this session's `mpv.log` and the nine before it. */
     const val MPV_LOGS_KEPT = 10
+
+    /** CLOSED's reason for a session that plays on in another one ([move], the embedded fallback). */
+    const val MOVED = "moved"
+
+    /** The `script-message` of mpv's key that asks to watch in the Madoyomi window (player/input.conf). */
+    const val WATCH_IN_APP_MESSAGE = "madoyomi-watch-in-app"
+
+    /**
+     * Seconds of playback after which a session in the app's window must show a picture (mpv's `vo-configured`) if it
+     * has a video track; otherwise it plays again in a separate window.
+     */
+    const val PICTURE_CHECK_SECONDS = 2.0
+
+    private const val STATE_EVENT_MILLIS = 100L
+    private const val VOLUME_SAVE_MILLIS = 1_000L
+    private const val CONTROL_TIMEOUT_SECONDS = 5L
+
+    private val scheduler =
+        Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "playback-scheduler").apply { isDaemon = true } }
+
+    @Volatile
+    private var volumeSave: ScheduledFuture<*>? = null
     private val applicationDirs: ApplicationDirs by injectLazy()
 
     enum class State { RUNNING, EXITED, STOPPED }
@@ -88,6 +123,11 @@ object PlaybackSessions {
         val positionSeconds: Double? = null,
         val durationSeconds: Double? = null,
         val paused: Boolean = false,
+        /** Where it plays. */
+        val window: PlayerWindow = PlayerWindow.SEPARATE,
+        /** Why it plays in a separate window although the settings ask for the app's; null otherwise. */
+        val windowFallback: String? = null,
+        val media: PlaybackMedia = PlaybackMedia(),
     )
 
     enum class EventType {
@@ -96,6 +136,9 @@ object PlaybackSessions {
 
         /** The position moved (at most once a second), or mpv paused, resumed or seeked. */
         PROGRESS,
+
+        /** The media state changed: volume, mute, speed, subtitle delay, tracks, chapters, buffering. */
+        STATE,
 
         /** The episode was marked watched (the threshold was reached; once per session). */
         WATCHED,
@@ -124,7 +167,7 @@ object PlaybackSessions {
         val type: EventType,
         val session: Session,
         val nextEpisodeId: Int? = null,
-        /** For ENDED: mpv's end-file reason (`eof`, `quit`). */
+        /** For ENDED: mpv's end-file reason (`eof`, `quit`). For CLOSED: [MOVED] when it plays on in another session. */
         val reason: String? = null,
         val message: String? = null,
         /** RETRYING, ERROR: the last `HTTP error` status in mpv's log, if any. */
@@ -137,6 +180,16 @@ object PlaybackSessions {
         val nextVideo: VideoRef? = null,
     )
 
+    /** What a session moved to the other window keeps: its tracks (by [PlaybackMedia.MediaTrack.key]), speed, delay. */
+    internal data class Keep(
+        val speed: Double?,
+        val subtitleDelay: Double?,
+        /** The subtitle track's key; null with [subtitlesOff] for none, else mpv's choice. */
+        val subtitleKey: String?,
+        val subtitlesOff: Boolean,
+        val audioKey: String?,
+    )
+
     private class Live(
         @Volatile var session: Session,
         val process: Process,
@@ -147,6 +200,10 @@ object PlaybackSessions {
         /** 0 for a play, 1 for the relaunch after the videos were fetched again (no second retry). */
         val attempt: Int,
         val startSeconds: Double?,
+        /** The resolved video, to play it on in the other window ([move]). */
+        val video: EpisodeVideo,
+        val window: LaunchWindow,
+        val keep: Keep?,
     ) {
         lateinit var tracker: PlaybackTracker
         val client = CompletableFuture<MpvIpcClient>()
@@ -154,9 +211,27 @@ object PlaybackSessions {
         @Volatile
         var finished = false
 
+        /** Ended to play on in another session ([move], the embedded fallback): its CLOSED says [MOVED]. */
+        @Volatile
+        var moving = false
+
+        /** The first position mpv reported, and whether the picture check of the app's window was done. */
+        @Volatile
+        var firstPosition: Double? = null
+
+        @Volatile
+        var pictureChecked = false
+
+        val statePending = AtomicBoolean(false)
+
         fun snapshot(): Session =
             tracker.snapshot().let {
-                session.copy(positionSeconds = it.positionSeconds, durationSeconds = it.durationSeconds, paused = it.paused)
+                session.copy(
+                    positionSeconds = it.positionSeconds,
+                    durationSeconds = it.durationSeconds,
+                    paused = it.paused,
+                    media = it.media,
+                )
             }
 
         fun clientNow(): MpvIpcClient? = client.getNow(null)
@@ -231,6 +306,9 @@ object PlaybackSessions {
         startSeconds: Double?,
         ref: VideoRef? = null,
         attempt: Int = 0,
+        /** The window to use instead of the settings' ([move], the fallback); null: the settings'. */
+        window: LaunchWindow? = null,
+        keep: Keep? = null,
     ): Session {
         if (video.videoUrl.isBlank()) {
             throw MadoyomiException(ErrorCode.SOURCE_FAILED, "The video has no URL", mapOf("episodeId" to episodeId))
@@ -242,7 +320,23 @@ object PlaybackSessions {
         val include = File(dirs.sessions, "$id.conf")
         val record = File(dirs.sessions, "$id.session")
         val pipeName = "madoyomi-mpv-$id"
-        val built = MpvCommand.build(video, MpvCommand.Options(title, startSeconds, pipeName, dirs.config, include))
+        val settings = PlayerSettingsStore.current()
+        val target = window ?: PlayerWindowHost.decide(settings.window, PlayerWindowHost.handle())
+        val built =
+            MpvCommand.build(
+                video,
+                MpvCommand.Options(
+                    title,
+                    startSeconds,
+                    pipeName,
+                    dirs.config,
+                    include,
+                    window = target,
+                    volume = settings.volume,
+                    speed = keep?.speed,
+                    subtitleDelay = keep?.subtitleDelay,
+                ),
+            )
         built.dropped.forEach { logger.warn { "playback $id: left out $it" } }
 
         synchronized(lock) {
@@ -284,15 +378,24 @@ object PlaybackSessions {
                     state = State.RUNNING,
                     exitCode = null,
                     endedAt = null,
+                    window = target.kind,
+                    windowFallback = (target as? LaunchWindow.Separate)?.fallback,
                 )
-            val entry = Live(session, process, listOf(include, record), built.tracks, ref, attempt, startSeconds)
+            val entry =
+                Live(session, process, listOf(include, record), built.tracks, ref, attempt, startSeconds, video, target, keep)
             entry.tracker = PlaybackTracker(hooks(entry), { watchedThreshold })
             live = entry
             last = session
             process.onExit().thenAccept { onExit(entry) }
             addShutdownHook()
             connectIpc(entry)
-            logger.info { "playback $id: episode $episodeId, ${video.videoTitle} from ${hostOf(video.videoUrl)}, mpv pid ${process.pid()}" }
+            logger.info {
+                "playback $id: episode $episodeId, ${video.videoTitle} from ${hostOf(video.videoUrl)}, mpv pid ${process.pid()}, " +
+                    when (target) {
+                        is LaunchWindow.Embedded -> "in the app's window"
+                        is LaunchWindow.Separate -> "in a separate window" + (target.fallback?.let { " ($it)" } ?: "")
+                    }
+            }
             return session
         }
     }
@@ -302,12 +405,125 @@ object PlaybackSessions {
         env.keys.removeIf { it.equals("MADOYOMI_TOKEN", ignoreCase = true) }
     }
 
-    /** Stops the current session (or a pending retry); returns it, or null if none was running. */
-    fun stop(): Session? =
+    /**
+     * Stops the current session (or a pending retry); returns it, or null if none was running. With [sessionId], only
+     * if that is the one running (the app's player leaving stops its own session, never one that replaced it).
+     */
+    fun stop(sessionId: String? = null): Session? =
         synchronized(lock) {
+            if (sessionId != null && live?.session?.id != sessionId && pendingRetry?.session?.id != sessionId) return null
             cancelRetryLocked()
             stopLocked()
         }
+
+    /** The running session [sessionId], else NOT_FOUND. */
+    private fun running(sessionId: String): Live =
+        live?.takeIf { it.session.id == sessionId && !it.finished }
+            ?: throw MadoyomiException(
+                ErrorCode.NOT_FOUND,
+                "That playback session isn't running",
+                mapOf("sessionId" to sessionId),
+            )
+
+    /**
+     * Sends the app's controls to the running session [sessionId] ([PlaybackControl.commands]: checked first, then one
+     * IPC command each, in order). Returns the session; NOT_FOUND if it isn't the one running, PLAYER_FAILED when mpv
+     * isn't connected yet or refuses a command.
+     */
+    fun control(
+        sessionId: String,
+        control: PlaybackControl,
+    ): Session {
+        val commands = control.commands()
+        val entry = running(sessionId)
+        val client =
+            entry.clientNow()
+                ?: throw MadoyomiException(ErrorCode.PLAYER_FAILED, "mpv isn't ready yet", mapOf("sessionId" to sessionId))
+        for (command in commands) {
+            try {
+                client.command(*command.toTypedArray()).get(CONTROL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            } catch (e: Exception) {
+                val cause = (e as? java.util.concurrent.ExecutionException)?.cause ?: e
+                throw MadoyomiException(
+                    ErrorCode.PLAYER_FAILED,
+                    "mpv refused ${command.take(2).joinToString(" ")}: ${cause.message}",
+                    mapOf("sessionId" to sessionId, "command" to command.first()),
+                    cause,
+                )
+            }
+        }
+        return entry.snapshot()
+    }
+
+    /**
+     * Plays the running session [sessionId] on in the other [window], from its position, with its tracks, speed and
+     * subtitle delay: the session ends (CLOSED with [MOVED], its progress saved) and a new one starts. The same window
+     * returns the session as it is. PLAYER_FAILED for the app's window when the shell gave none.
+     */
+    fun move(
+        sessionId: String,
+        window: PlayerWindow,
+    ): Session =
+        synchronized(lock) {
+            val entry = running(sessionId)
+            if (entry.window.kind == window) return entry.snapshot()
+            val target =
+                when (window) {
+                    PlayerWindow.SEPARATE -> {
+                        LaunchWindow.Separate()
+                    }
+
+                    PlayerWindow.APP -> {
+                        PlayerWindowHost.handle()?.let { LaunchWindow.Embedded(it) }
+                            ?: throw MadoyomiException(ErrorCode.PLAYER_FAILED, PlayerWindowHost.NO_HOST, mapOf("sessionId" to sessionId))
+                    }
+                }
+            moveLocked(entry, target)
+        }
+
+    private fun moveLocked(
+        entry: Live,
+        target: LaunchWindow,
+    ): Session {
+        val now = entry.snapshot()
+        val media = now.media
+
+        // mpv numbers the tracks per type: a subtitle and an audio track can both be 1
+        fun key(
+            type: String,
+            id: Int?,
+        ) = media.tracks.firstOrNull { it.type == type && it.id == id }?.key
+        val keep =
+            Keep(
+                speed = media.speed,
+                subtitleDelay = media.subtitleDelay,
+                subtitleKey = key("sub", media.subtitleTrackId),
+                subtitlesOff = media.tracks.isNotEmpty() && media.subtitleTrackId == null,
+                audioKey = key("audio", media.audioTrackId),
+            )
+        val start = now.positionSeconds?.takeIf { it > 0 } ?: entry.startSeconds
+        entry.moving = true
+        logger.info {
+            "playback ${now.id}: playing on in ${if (target is LaunchWindow.Embedded) "the app's" else "a separate"} window from ${start ?: 0.0} s"
+        }
+        return launch(now.episodeId, now.animeId, now.title, entry.video, start, entry.ref, entry.attempt, target, keep)
+    }
+
+    /** [moveLocked] off the IPC reader's thread (stopping mpv waits for its reply on that thread). */
+    private fun moveLater(
+        entry: Live,
+        target: LaunchWindow,
+        why: String,
+    ) {
+        Thread({
+            synchronized(lock) {
+                if (live !== entry || entry.finished) return@Thread
+                logger.warn { "playback ${entry.session.id}: $why" }
+                runCatching { moveLocked(entry, target) }
+                    .onFailure { logger.warn(it) { "playback ${entry.session.id}: could not play on in the other window" } }
+            }
+        }, "playback-move-${entry.session.id}").apply { isDaemon = true }.start()
+    }
 
     /** A retry that a new play or a stop overtakes: its session is CLOSED now, and the retry drops its result. */
     private fun cancelRetryLocked() {
@@ -383,6 +599,36 @@ object PlaybackSessions {
         entry.session = ended
         if (last?.id == ended.id) last = ended
         entry.files.forEach { it.delete() }
+        if (entry.moving) {
+            emit(Event(EventType.CLOSED, ended, reason = MOVED))
+            return ended
+        }
+        // the app's window couldn't show the video: the same video in a separate window, from where it was
+        if (outcome is PlaybackTracker.Outcome.Failed && entry.window is LaunchWindow.Embedded &&
+            entry.tracker.neverPlayed && PlayerWindowHost.videoOutputFailed(log)
+        ) {
+            val start = ended.positionSeconds?.takeIf { it > 0 } ?: entry.startSeconds
+            val next =
+                runCatching {
+                    launch(
+                        ended.episodeId,
+                        ended.animeId,
+                        ended.title,
+                        entry.video,
+                        start,
+                        entry.ref,
+                        entry.attempt,
+                        LaunchWindow.Separate(PlayerWindowHost.NOT_SHOWN),
+                        entry.keep,
+                    )
+                }
+            if (next.isSuccess) {
+                logger.warn { "playback ${ended.id}: mpv's video output failed in the app's window; playing in a separate window" }
+                emit(Event(EventType.CLOSED, ended, reason = MOVED))
+                return ended
+            }
+            logger.warn(next.exceptionOrNull()) { "playback ${ended.id}: could not play in a separate window either" }
+        }
         when (outcome) {
             is PlaybackTracker.Outcome.Ended -> {
                 val next = runCatching { EpisodeProgress.nextEpisode(ended.episodeId) }.getOrNull()
@@ -460,7 +706,19 @@ object PlaybackSessions {
                         onSuccess = { (position, video) ->
                             runCatching {
                                 val start = ended.positionSeconds?.takeIf { it > 0 } ?: entry.startSeconds
-                                val next = launch(ended.episodeId, ended.animeId, ended.title, video, start, position.ref, attempt = 1)
+                                // a session that fell back to a separate window stays there; otherwise the settings decide
+                                val window = (entry.window as? LaunchWindow.Separate)?.takeIf { it.fallback != null }
+                                val next =
+                                    launch(
+                                        ended.episodeId,
+                                        ended.animeId,
+                                        ended.title,
+                                        video,
+                                        start,
+                                        position.ref,
+                                        attempt = 1,
+                                        window = window,
+                                    )
                                 logger.info {
                                     "playback ${ended.id}: fetched the videos again, playing ${video.videoTitle} as ${next.id} from ${start ?: 0.0} s"
                                 }
@@ -509,7 +767,31 @@ object PlaybackSessions {
                     .onFailure { logger.warn(it) { "playback $id: could not mark the episode watched" } }
                     .getOrDefault(false)
 
-            override fun progress(snapshot: PlaybackTracker.Snapshot) = emit(Event(EventType.PROGRESS, entry.snapshot()))
+            override fun progress(snapshot: PlaybackTracker.Snapshot) {
+                emit(Event(EventType.PROGRESS, entry.snapshot()))
+                checkPicture(entry, snapshot)
+            }
+
+            override fun state(snapshot: PlaybackTracker.Snapshot) {
+                // mpv reports several properties at once (all of them when observed): one STATE for a burst
+                if (!entry.statePending.compareAndSet(false, true)) return
+                scheduler.schedule({
+                    entry.statePending.set(false)
+                    if (!entry.finished) emit(Event(EventType.STATE, entry.snapshot()))
+                }, STATE_EVENT_MILLIS, TimeUnit.MILLISECONDS)
+            }
+
+            override fun volumeChanged(volume: Double) = rememberVolume(volume)
+
+            override fun clientMessage(args: List<String>) {
+                if (args.first() != WATCH_IN_APP_MESSAGE || entry.window !is LaunchWindow.Separate) return
+                val handle = PlayerWindowHost.handle()
+                if (handle == null) {
+                    entry.clientNow()?.command("show-text", "Madoyomi can't show video in its window here", 4000)
+                    return
+                }
+                moveLater(entry, LaunchWindow.Embedded(handle), "watching in the app's window (mpv's key)")
+            }
 
             override fun watched(snapshot: PlaybackTracker.Snapshot) {
                 logger.info { "playback $id: episode $episodeId marked watched at ${snapshot.positionSeconds} s" }
@@ -518,7 +800,7 @@ object PlaybackSessions {
 
             override fun fileLoaded() {
                 val settings = PlayerSettingsStore.current()
-                if (!TrackSelection.needed(entry.tracks, settings)) return
+                if (entry.keep == null && !TrackSelection.needed(entry.tracks, settings)) return
                 entry.client.thenAccept { client -> addTracks(entry, client, settings) }
             }
         }
@@ -550,7 +832,7 @@ object PlaybackSessions {
             .orTimeout(TRACKS_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .handle { _, _ ->
                 client.command("get_property", "track-list").thenAccept { list ->
-                    val selection = TrackSelection.choose(list, entry.tracks, settings)
+                    val selection = kept(entry.keep, list) ?: TrackSelection.choose(list, entry.tracks, settings)
                     apply(client, "sid", selection.subtitle, id)
                     apply(client, "aid", selection.audio, id)
                     if (selection.subtitle != TrackSelection.Choice.Keep || selection.audio != TrackSelection.Choice.Keep) {
@@ -558,6 +840,59 @@ object PlaybackSessions {
                     }
                 }
             }
+    }
+
+    /** A moved session's tracks, found by their keys in the new mpv's `track-list`; null when it keeps none. */
+    private fun kept(
+        keep: Keep?,
+        list: kotlinx.serialization.json.JsonElement?,
+    ): TrackSelection.Selection? {
+        keep ?: return null
+        val tracks = PlaybackMedia.tracks(list)
+
+        fun find(
+            type: String,
+            key: String?,
+        ) = key?.let { k -> tracks.firstOrNull { it.type == type && it.key == k } }?.let { TrackSelection.Choice.Track(it.id) }
+        return TrackSelection.Selection(
+            subtitle = if (keep.subtitlesOff) TrackSelection.Choice.Off else find("sub", keep.subtitleKey) ?: TrackSelection.Choice.Keep,
+            audio = find("audio", keep.audioKey) ?: TrackSelection.Choice.Keep,
+        )
+    }
+
+    /**
+     * In the app's window: once the session has played [PICTURE_CHECK_SECONDS] past its first position, a video track
+     * must show a picture (`vo-configured`); otherwise mpv couldn't draw into the app's window, and the session plays
+     * on in a separate window.
+     */
+    private fun checkPicture(
+        entry: Live,
+        snapshot: PlaybackTracker.Snapshot,
+    ) {
+        if (entry.window !is LaunchWindow.Embedded || entry.pictureChecked) return
+        val position = snapshot.positionSeconds ?: return
+        val first = entry.firstPosition ?: position.also { entry.firstPosition = it }
+        if (position - first < PICTURE_CHECK_SECONDS) return
+        entry.pictureChecked = true
+        val media = snapshot.media
+        if (media.hasVideo && media.videoShown != true) {
+            moveLater(
+                entry,
+                LaunchWindow.Separate(PlayerWindowHost.NOT_SHOWN),
+                "no picture in the app's window; playing in a separate window",
+            )
+        }
+    }
+
+    /** The volume set in either window, saved in the player settings a moment after the last change. */
+    private fun rememberVolume(volume: Double) {
+        val value = volume.roundToInt().coerceIn(0, PlayerSettings.MAX_VOLUME)
+        volumeSave?.cancel(false)
+        volumeSave =
+            scheduler.schedule({
+                runCatching { PlayerSettingsStore.update(PlayerSettings.Patch(volume = value)) }
+                    .onFailure { logger.warn(it) { "could not save the volume" } }
+            }, VOLUME_SAVE_MILLIS, TimeUnit.MILLISECONDS)
     }
 
     /** How long the external tracks may take to load before the selection is made without the slow ones. */

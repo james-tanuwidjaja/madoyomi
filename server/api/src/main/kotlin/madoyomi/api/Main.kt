@@ -10,6 +10,7 @@ import madoyomi.core.backup.BackupScheduler
 import madoyomi.core.downloads.DownloadQueue
 import madoyomi.core.library.LibraryUpdateScheduler
 import madoyomi.core.player.PlaybackSessions
+import madoyomi.core.player.PlayerSettingsStore
 import suwayomi.tachidesk.graphql.server.GraphQLSchemaProvider
 import suwayomi.tachidesk.graphql.types.AuthMode
 import suwayomi.tachidesk.server.JavalinSetup
@@ -18,6 +19,7 @@ import suwayomi.tachidesk.server.applicationSetup
 import suwayomi.tachidesk.server.serverConfig
 import suwayomi.tachidesk.server.util.ExitCode
 import suwayomi.tachidesk.server.util.shutdownApp
+import xyz.nulldev.ts.config.ApplicationRootDir
 import xyz.nulldev.ts.config.CONFIG_PREFIX
 import java.io.File
 import kotlin.concurrent.thread
@@ -43,6 +45,9 @@ fun main(args: Array<String>) {
     }
 
     val token = SidecarToken.fromEnvironment()
+
+    // Before the database is opened (or created): an update from 0.1.x keeps playing in a separate window
+    PlayerSettingsStore.existingInstall = File(ApplicationRootDir, "database.mv.db").isFile
 
     // Trigger graphql schema generation as early as possible, takes multiple seconds (same as upstream Main)
     GraphQLSchemaProvider.init()

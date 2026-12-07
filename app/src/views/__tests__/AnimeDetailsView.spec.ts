@@ -25,6 +25,7 @@ import {
   makePlaybackEvent,
   makePlaybackSession,
   makeSource,
+  PLAYBACK_MEDIA_DEFAULTS,
 } from "../../test/fixtures";
 import { usePlaybackStore } from "../../stores/playback";
 import { usePlayerPrefsStore } from "../../stores/playerPrefs";
@@ -42,6 +43,8 @@ const ops = vi.hoisted(() => ({
   fetchHosterVideos: vi.fn(),
   playEpisode: vi.fn(),
   stopPlayback: vi.fn(),
+  movePlayback: vi.fn(),
+  fetchPlayerWindowSupport: vi.fn(),
   updateEpisodes: vi.fn(),
   fetchPlayerSettings: vi.fn(),
   fetchDownloadQueue: vi.fn(),
@@ -108,6 +111,7 @@ function hoster(over: Partial<HosterChoice> = {}): HosterChoice {
 
 function session(episodeId: number): PlaybackSession {
   return {
+    ...PLAYBACK_MEDIA_DEFAULTS,
     id: "s1",
     episodeId,
     animeId: 12,
@@ -157,6 +161,7 @@ beforeEach(() => {
   ops.fetchSeasons.mockResolvedValue([]);
   ops.refreshAnime.mockImplementation(async () => refreshResult());
   ops.fetchPlayerSettings.mockResolvedValue(DEFAULT_PLAYER_SETTINGS);
+  ops.fetchPlayerWindowSupport.mockResolvedValue({ available: true, message: null });
   ops.setInLibrary.mockImplementation(async (_k: string, _id: number, inLibrary: boolean) => {
     stored = { ...stored, inLibrary, inLibraryAt: inLibrary ? "1700000000" : stored.inLibraryAt };
     return stored;
@@ -465,6 +470,22 @@ describe("AnimeDetailsView", () => {
     // the oldest has no previous one
     await wrapper.findAll('[data-testid="item-select"]')[3]!.trigger("click");
     expect(button("mark-previous").attributes("disabled")).toBeDefined();
+  });
+
+  it("continues an episode playing in a separate window in the Madoyomi window", async () => {
+    await mountDetails();
+    expect(wrapper.find('[data-action="watch-in-app"]').exists()).toBe(false);
+    const separate = makePlaybackSession({ id: "sep", animeId: 12, window: "SEPARATE" });
+    usePlaybackStore().started(separate);
+    await flushPromises();
+    ops.movePlayback.mockResolvedValue(
+      makePlaybackSession({ id: "app", animeId: 12, window: "APP" }),
+    );
+    await wrapper.find('[data-action="watch-in-app"]').trigger("click");
+    await flushPromises();
+    expect(ops.movePlayback).toHaveBeenCalledWith("sep", "APP");
+    expect(usePlaybackStore().session?.id).toBe("app");
+    expect(wrapper.find('[data-action="watch-in-app"]').exists()).toBe(false);
   });
 
   it("shows a failed mark above the rows", async () => {

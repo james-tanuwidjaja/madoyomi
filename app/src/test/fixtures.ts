@@ -215,6 +215,22 @@ export function makeMangaSource(overrides: Partial<Source> = {}): Source {
 }
 
 /** A running playback session of episode 1001 of anime 12 (as `makeEpisodes` numbers them). */
+/** A session's window and media state as a fresh separate-window session has them. */
+export const PLAYBACK_MEDIA_DEFAULTS = {
+  window: "SEPARATE",
+  windowFallback: null,
+  volume: 100,
+  muted: false,
+  speed: 1,
+  subtitleDelay: 0,
+  subtitleTrackId: null,
+  audioTrackId: null,
+  chapter: null,
+  chapters: [],
+  tracks: [],
+  buffering: false,
+} satisfies Partial<PlaybackSession>;
+
 export function makePlaybackSession(overrides: Partial<PlaybackSession> = {}): PlaybackSession {
   return {
     id: "s1",
@@ -229,6 +245,7 @@ export function makePlaybackSession(overrides: Partial<PlaybackSession> = {}): P
     positionSeconds: null,
     durationSeconds: null,
     paused: false,
+    ...PLAYBACK_MEDIA_DEFAULTS,
     ...overrides,
   };
 }

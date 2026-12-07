@@ -643,6 +643,27 @@ export type HosterChoice = Omit<Hoster, "videos"> & { videos: VideoChoice[] };
 /** `PlaybackSessionType.state`: mpv is running, exited by itself (closed, ended, failed), or was stopped. */
 export type PlaybackState = "RUNNING" | "EXITED" | "STOPPED";
 
+/** `PlayerWindow`: where episodes play, the Madoyomi window or mpv's own. */
+export type PlayerWindow = "APP" | "SEPARATE";
+
+/** `PlaybackTrackType`: a subtitle, audio or video track of the playing file, as mpv lists it. */
+export interface PlaybackTrack {
+  /** mpv's id, per type: what `playbackControl`'s subtitleTrack and audioTrack take. */
+  id: number;
+  type: "sub" | "audio" | "video" | string;
+  title: string | null;
+  lang: string | null;
+  selected: boolean;
+  /** Added from the source (or a download's file), not the file's own. */
+  external: boolean;
+}
+
+/** `PlaybackChapterType`. */
+export interface PlaybackChapter {
+  title: string;
+  timeSeconds: number;
+}
+
 /** `PlaybackSessionType`: the backend's mpv session (one at a time). */
 export interface PlaybackSession {
   id: string;
@@ -660,6 +681,40 @@ export interface PlaybackSession {
   positionSeconds: number | null;
   durationSeconds: number | null;
   paused: boolean;
+  /** Where it plays. */
+  window: PlayerWindow;
+  /** Why it plays in a separate window although the settings ask for the app's; null otherwise. */
+  windowFallback: string | null;
+  /** 0 to 130; null until mpv reports it. */
+  volume: number | null;
+  muted: boolean;
+  speed: number;
+  /** Seconds; positive shows the subtitles later. */
+  subtitleDelay: number;
+  subtitleTrackId: number | null;
+  audioTrackId: number | null;
+  /** 0-based; null before the first chapter or without chapters. */
+  chapter: number | null;
+  chapters: PlaybackChapter[];
+  tracks: PlaybackTrack[];
+  /** mpv waits for its cache. */
+  buffering: boolean;
+}
+
+/** `playbackControl`'s changes: each one given is sent, in this order. */
+export interface PlaybackControl {
+  pause?: boolean;
+  seekTo?: number;
+  seekBy?: number;
+  volume?: number;
+  mute?: boolean;
+  speed?: number;
+  subtitleTrack?: number;
+  subtitlesOff?: boolean;
+  audioTrack?: number;
+  subtitleDelay?: number;
+  chapter?: number;
+  chapterStep?: number;
 }
 
 /**
@@ -668,7 +723,7 @@ export interface PlaybackSession {
  * then the new session's events, or ERROR.
  */
 export type PlaybackEventKind =
-  "STARTED" | "PROGRESS" | "WATCHED" | "ENDED" | "RETRYING" | "ERROR" | "CLOSED";
+  "STARTED" | "PROGRESS" | "STATE" | "WATCHED" | "ENDED" | "RETRYING" | "ERROR" | "CLOSED";
 
 /** `PlaybackVideoRefType`: a video by its hoster's name and its title and resolution (indexes change per fetch). */
 export interface PlaybackVideoRef {
@@ -683,7 +738,10 @@ export interface PlaybackEvent {
   session: PlaybackSession;
   /** ENDED: the next episode in the source's order, if any. */
   nextEpisodeId: number | null;
-  /** ENDED: mpv's end-file reason ("eof", or "quit" past the watched threshold). */
+  /**
+   * ENDED: mpv's end-file reason ("eof", or "quit" past the watched threshold). CLOSED: "moved" when the episode
+   * plays on in a new session (the other window, or a separate one when the app's couldn't show it).
+   */
   reason: string | null;
   /** RETRYING, ERROR: what went wrong. */
   message: string | null;
@@ -713,6 +771,16 @@ export interface PlayerSettings {
   subtitleLanguage: string;
   audioLanguage: string;
   mpvPath: string;
+  /** Where episodes play. */
+  window: PlayerWindow;
+  /** The volume each episode starts at, 0 to 130: the last one set. */
+  volume: number;
+}
+
+/** `PlayerWindowSupportType`: whether the Madoyomi window can show video here. */
+export interface PlayerWindowSupport {
+  available: boolean;
+  message: string | null;
 }
 
 /** `PlayerSettingsPatch`: only the fields given change. */

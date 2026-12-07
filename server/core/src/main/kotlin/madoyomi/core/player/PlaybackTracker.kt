@@ -13,8 +13,11 @@ import kotlinx.serialization.json.JsonObject
  * event by [onMessage] (the reader thread), and once more by [finish] when the session ends. No I/O of its own: it
  * calls [Hooks].
  *
- * - **Observed** ([OBSERVED]): `time-pos`, `duration`, `pause`, `eof-reached`, `track-list`. Events: `seek`,
- *   `playback-restart`, `file-loaded`, `end-file`.
+ * - **Observed** ([OBSERVED]): `time-pos`, `duration`, `pause`, `eof-reached`, `track-list`, and for the app's controls
+ *   ([PlaybackMedia]) `volume`, `mute`, `speed`, `sub-delay`, `sid`, `aid`, `chapter`, `chapter-list`,
+ *   `paused-for-cache`, `vo-configured`. Events: `seek`, `playback-restart`, `file-loaded`, `end-file`, `client-message`.
+ * - **Media state** ([Hooks.state]) on each change of those; a volume changed after its first value goes to
+ *   [Hooks.volumeChanged] (the player settings remember it).
  * - **Saved** ([Hooks.save], milliseconds as Aniyomi stores them): every [saveIntervalMillis] while playing, at once on
  *   pause, after a seek (at the first position once playback restarts), when the threshold is reached, at the end of
  *   the file, and in [finish]. A save that would write the same values is skipped.
@@ -48,12 +51,22 @@ class PlaybackTracker(
 
         /** The file is open: time to add the external tracks. Called once. */
         fun fileLoaded() {}
+
+        /** The media state changed (volume, tracks, chapters, buffering, …). */
+        fun state(snapshot: Snapshot) {}
+
+        /** The volume changed after mpv's first report: the user set it (in the app or in mpv's window). */
+        fun volumeChanged(volume: Double) {}
+
+        /** A `script-message` from mpv's input (a key bound in input.conf), with its arguments. */
+        fun clientMessage(args: List<String>) {}
     }
 
     data class Snapshot(
         val positionSeconds: Double?,
         val durationSeconds: Double?,
         val paused: Boolean,
+        val media: PlaybackMedia = PlaybackMedia(),
     )
 
     /** How a session ended, from [finish]. */
@@ -86,9 +99,10 @@ class PlaybackTracker(
     private var watchedTried = false
     private var fileLoaded = false
     private var finished = false
+    private var media = PlaybackMedia()
 
     @Synchronized
-    fun snapshot() = Snapshot(position, duration, paused)
+    fun snapshot() = Snapshot(position, duration, paused, media)
 
     /**
      * Whether mpv never got the video playing: it reported no position, or it ended the file with its own "no audio
@@ -132,6 +146,11 @@ class PlaybackTracker(
                 if (endReason == "eof") eof = true
                 save()
             }
+
+            "client-message" -> {
+                val args = (message["args"] as? JsonArray).orEmpty().mapNotNull { it.asText() }
+                if (args.isNotEmpty()) hooks.clientMessage(args)
+            }
         }
     }
 
@@ -165,9 +184,59 @@ class PlaybackTracker(
             // observing track-list sends its current value: a non-empty list means the file is open already (the
             // IPC connected after file-loaded)
             "track-list" -> {
+                media(media.copy(tracks = PlaybackMedia.tracks(data)))
                 if ((data as? JsonArray)?.isNotEmpty() == true) loaded()
             }
+
+            "volume" -> {
+                val v = data.asDouble() ?: return
+                val before = media.volume
+                media(media.copy(volume = v))
+                if (before != null && before != v) hooks.volumeChanged(v)
+            }
+
+            "mute" -> {
+                media(media.copy(muted = data.asBoolean() == true))
+            }
+
+            "speed" -> {
+                data.asDouble()?.let { media(media.copy(speed = it)) }
+            }
+
+            "sub-delay" -> {
+                data.asDouble()?.let { media(media.copy(subtitleDelay = it)) }
+            }
+
+            "sid" -> {
+                media(media.copy(subtitleTrackId = PlaybackMedia.trackId(data)))
+            }
+
+            "aid" -> {
+                media(media.copy(audioTrackId = PlaybackMedia.trackId(data)))
+            }
+
+            "chapter" -> {
+                media(media.copy(chapter = data.asInt()?.takeIf { it >= 0 }))
+            }
+
+            "chapter-list" -> {
+                media(media.copy(chapters = PlaybackMedia.chapters(data)))
+            }
+
+            "paused-for-cache" -> {
+                media(media.copy(buffering = data.asBoolean() == true))
+            }
+
+            "vo-configured" -> {
+                media(media.copy(videoShown = data.asBoolean()))
+            }
         }
+    }
+
+    private fun media(next: PlaybackMedia) {
+        if (next == media) return
+        media = next
+        hooks.state(snapshot())
     }
 
     private fun onPosition(value: Double) {
@@ -241,7 +310,24 @@ class PlaybackTracker(
         /** mpv's `file_error` for a file that ended before any audio or video frame played. */
         const val NOTHING_PLAYED = "no audio or video data played"
 
-        /** `observe_property` ids and names. */
-        val OBSERVED = listOf("time-pos", "duration", "pause", "eof-reached", "track-list")
+        /** `observe_property` ids (the index + 1) and names. */
+        val OBSERVED =
+            listOf(
+                "time-pos",
+                "duration",
+                "pause",
+                "eof-reached",
+                "track-list",
+                "volume",
+                "mute",
+                "speed",
+                "sub-delay",
+                "sid",
+                "aid",
+                "chapter",
+                "chapter-list",
+                "paused-for-cache",
+                "vo-configured",
+            )
     }
 }

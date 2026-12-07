@@ -34,8 +34,9 @@ declare module "vue-router" {
 /**
  * The app's routes, plus `/downloads` (the sidebar's placeholder), a not-found page, the
  * reader (`/manga/:id/read/:chapterId?page=N`, without the shell), `/history` (the kind's
- * history; `/anime/:id?play=<episodeId>` opens an episode's picker, History's resume), and `/updates`
- * (the kind's new episodes or chapters, the library update check).
+ * history; `/anime/:id?play=<episodeId>` opens an episode's picker, History's resume), `/updates`
+ * (the kind's new episodes or chapters, the library update check), and `/anime/:id/watch`, the player view over the
+ * details page while an episode plays in the Madoyomi window.
  */
 export const routes: RouteRecordRaw[] = [
   { path: "/", redirect: "/library" },
@@ -82,6 +83,16 @@ export const routes: RouteRecordRaw[] = [
       kind: "anime",
       kindScopedTo: "/library",
     },
+    children: [
+      {
+        // Episodes in the Madoyomi window: over the details page, which stays mounted under it
+        path: "watch",
+        name: "watch",
+        component: () => import("../views/PlayerView.vue"),
+        props: (route) => ({ id: Number(route.params.id) }),
+        meta: { title: "Watching" },
+      },
+    ],
   },
   {
     path: "/manga/:id(\\d+)",

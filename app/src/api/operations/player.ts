@@ -1,5 +1,11 @@
 import { api } from "../client";
-import type { MpvCheck, PlayerLanguage, PlayerSettings, PlayerSettingsPatch } from "../types";
+import type {
+  MpvCheck,
+  PlayerLanguage,
+  PlayerSettings,
+  PlayerSettingsPatch,
+  PlayerWindowSupport,
+} from "../types";
 
 /*
  * The player settings: kept by the backend in its data dir, because the backend applies them (the
@@ -15,6 +21,17 @@ const PLAYER_SETTINGS_FIELDS = /* GraphQL */ `
     subtitleLanguage
     audioLanguage
     mpvPath
+    window
+    volume
+  }
+`;
+
+export const PLAYER_WINDOW_SUPPORT_QUERY = /* GraphQL */ `
+  query PlayerWindowSupport {
+    playerWindowSupport {
+      available
+      message
+    }
   }
 `;
 
@@ -87,4 +104,15 @@ export async function fetchPlayerLanguages(signal?: AbortSignal): Promise<Player
 /** Runs `mpv --version` on `path`, or on the mpv the backend would start now (`path` null). */
 export async function checkMpv(path: string | null): Promise<MpvCheck> {
   return (await api.gql<{ mpvCheck: MpvCheck }>(MPV_CHECK_QUERY, { path })).mpvCheck;
+}
+
+/** Whether the Madoyomi window can show video here (the app gave the backend its video window). */
+export async function fetchPlayerWindowSupport(signal?: AbortSignal): Promise<PlayerWindowSupport> {
+  return (
+    await api.gql<{ playerWindowSupport: PlayerWindowSupport }>(
+      PLAYER_WINDOW_SUPPORT_QUERY,
+      undefined,
+      { signal },
+    )
+  ).playerWindowSupport;
 }

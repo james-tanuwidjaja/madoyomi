@@ -26,6 +26,9 @@ class PlaybackTrackerTest {
     private var markCalls = 0
     private var alreadyWatched = false
     private var fileLoaded = 0
+    private val states = mutableListOf<PlaybackMedia>()
+    private val volumes = mutableListOf<Double>()
+    private val messages = mutableListOf<List<String>>()
 
     private val hooks =
         object : PlaybackTracker.Hooks {
@@ -53,6 +56,18 @@ class PlaybackTrackerTest {
 
             override fun fileLoaded() {
                 fileLoaded++
+            }
+
+            override fun state(snapshot: PlaybackTracker.Snapshot) {
+                states += snapshot.media
+            }
+
+            override fun volumeChanged(volume: Double) {
+                volumes += volume
+            }
+
+            override fun clientMessage(args: List<String>) {
+                messages += args
             }
         }
 
@@ -245,5 +260,68 @@ class PlaybackTrackerTest {
         // and a quit past the new threshold is the end of the episode
         threshold = 0.5
         assertEquals(PlaybackTracker.Outcome.Ended("quit"), live.finish(stopped = false, exitCode = 0))
+    }
+
+    @Test
+    fun `the media state follows mpv - volume, mute, speed, delay, tracks, chapters, buffering, the picture`() {
+        prop("volume", 100.0)
+        prop("mute", true)
+        prop("speed", 1.5)
+        prop("sub-delay", -0.5)
+        prop(
+            "track-list",
+            """[{"id":1,"type":"video","selected":true,"ff-index":0},
+                {"id":1,"type":"audio","lang":"jpn","selected":true,"ff-index":1},
+                {"id":1,"type":"sub","title":"English","external":true,"external-filename":"https://s/en.vtt","selected":true}]""",
+        )
+        prop("sid", 1)
+        prop("aid", 1)
+        prop("chapter-list", """[{"title":"Opening","time":0.0},{"title":"Part A","time":90.5}]""")
+        prop("chapter", 1)
+        prop("paused-for-cache", true)
+        prop("vo-configured", true)
+        val media = tracker.snapshot().media
+        assertEquals(100.0, media.volume)
+        assertTrue(media.muted)
+        assertEquals(1.5, media.speed)
+        assertEquals(-0.5, media.subtitleDelay)
+        assertEquals(1, media.subtitleTrackId)
+        assertEquals(1, media.audioTrackId)
+        assertEquals(1, media.chapter)
+        assertEquals(listOf(PlaybackMedia.Chapter("Opening", 0.0), PlaybackMedia.Chapter("Part A", 90.5)), media.chapters)
+        assertEquals(listOf("file:0", "file:1", "external:https://s/en.vtt"), media.tracks.map { it.key })
+        assertTrue(media.buffering)
+        assertEquals(true, media.videoShown)
+        assertTrue(media.hasVideo)
+        assertEquals(11, states.size)
+        assertEquals(1, fileLoaded)
+
+        // the same value again is no change; subtitles off and no chapter
+        prop("speed", 1.5)
+        assertEquals(11, states.size)
+        prop("sid", false)
+        prop("chapter", -1)
+        assertEquals(null, tracker.snapshot().media.subtitleTrackId)
+        assertEquals(null, tracker.snapshot().media.chapter)
+    }
+
+    @Test
+    fun `a volume change after mpv's first report is the user's, and a script message is passed on`() {
+        prop("volume", 64.0)
+        assertEquals(emptyList(), volumes)
+        prop("volume", 70.0)
+        prop("volume", 70.0)
+        prop("volume", 55.0)
+        assertEquals(listOf(70.0, 55.0), volumes)
+
+        event("client-message", ""","args":["madoyomi-watch-in-app"]""")
+        event("client-message", ""","args":[]""")
+        assertEquals(listOf(listOf("madoyomi-watch-in-app")), messages)
+    }
+
+    @Test
+    fun `a cover picture is not a video to show`() {
+        prop("track-list", """[{"id":1,"type":"video","selected":true,"albumart":true},{"id":1,"type":"audio","selected":true}]""")
+        assertFalse(tracker.snapshot().media.hasVideo)
     }
 }

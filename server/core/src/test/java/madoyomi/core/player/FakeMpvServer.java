@@ -67,6 +67,18 @@ public final class FakeMpvServer implements AutoCloseable {
         public List<String> ownAudio = new ArrayList<>();
         /** The file's own subtitle tracks, by their {@code lang}; none selected. */
         public List<String> ownSubs = new ArrayList<>();
+        /** {@code --volume}, {@code --speed}, {@code --sub-delay}. */
+        public double volume = 100;
+        public double speed2 = 1;
+        public double subDelay = 0;
+        /** Started with {@code --wid} (drawing into the app's window). */
+        public boolean embedded;
+        /** In the app's window: the video output fails at the start (mpv's log line, exit 2). */
+        public boolean voFail;
+        /** In the app's window: plays without ever showing a picture ({@code vo-configured} stays false). */
+        public boolean noPicture;
+        /** The position at which the user presses mpv's "watch in Madoyomi" key ({@code client-message}); negative: never. */
+        public double messageAt = -1;
     }
 
     private static final int PIPE_ACCESS_DUPLEX = 3;
@@ -86,6 +98,12 @@ public final class FakeMpvServer implements AutoCloseable {
     private volatile boolean eof;
     private volatile boolean paused;
     private volatile boolean muted;
+    private volatile double volume;
+    private volatile double playSpeed;
+    private volatile double subDelay;
+    private volatile int chapter = 0;
+    private volatile boolean voConfigured;
+    private volatile boolean messageSent;
     private volatile double position;
     private volatile int exitCode = 0;
     private volatile int connections;
@@ -94,6 +112,9 @@ public final class FakeMpvServer implements AutoCloseable {
         this.path = "\\\\.\\pipe\\" + pipeName;
         this.options = options;
         this.position = options.start;
+        this.volume = options.volume;
+        this.playSpeed = options.speed2;
+        this.subDelay = options.subDelay;
         Thread accept = new Thread(this::acceptLoop, "fake-mpv-accept");
         accept.setDaemon(true);
         accept.start();
@@ -217,6 +238,13 @@ public final class FakeMpvServer implements AutoCloseable {
             finish(2);
             return;
         }
+        if (options.embedded && options.voFail) {
+            System.out.println("[vo/gpu-next/d3d11] Failed to create swapchain");
+            System.out.println("[cplayer] Error opening/initializing the selected video_out (--vo) device.");
+            System.out.flush();
+            finish(2);
+            return;
+        }
         if (options.mode.equals("error")) {
             logHttpError();
             Map<String, Object> end = new LinkedHashMap<>();
@@ -237,6 +265,13 @@ public final class FakeMpvServer implements AutoCloseable {
             if (!playing || paused) continue;
             position = Math.min(options.duration, position + step);
             property("time-pos", position);
+            if (options.messageAt >= 0 && position >= options.messageAt && !messageSent) {
+                messageSent = true;
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("event", "client-message");
+                m.put("args", List.of("madoyomi-watch-in-app"));
+                broadcast(m);
+            }
             if (options.eofAt >= 0 && position >= options.eofAt) {
                 logHttpError();
                 eof = true;
@@ -291,6 +326,21 @@ public final class FakeMpvServer implements AutoCloseable {
         event("file-loaded");
         property("duration", options.duration);
         property("track-list", tracks());
+        voConfigured = !(options.embedded && options.noPicture);
+        property("vo-configured", voConfigured);
+        property("chapter-list", chapters());
+        property("chapter", chapter);
+    }
+
+    /** Two chapters: the opening, and the rest from a third of the file. */
+    private List<Map<String, Object>> chapters() {
+        Map<String, Object> a = new LinkedHashMap<>();
+        a.put("title", "Opening");
+        a.put("time", 0.0);
+        Map<String, Object> b = new LinkedHashMap<>();
+        b.put("title", "Part A");
+        b.put("time", Math.floor(options.duration / 3));
+        return List.of(a, b);
     }
 
     private int tracksOf(String type) {
@@ -375,6 +425,20 @@ public final class FakeMpvServer implements AutoCloseable {
                 return selected("sub");
             case "aid":
                 return selected("audio");
+            case "volume":
+                return volume;
+            case "speed":
+                return playSpeed;
+            case "sub-delay":
+                return subDelay;
+            case "chapter":
+                return loaded ? chapter : null;
+            case "chapter-list":
+                return loaded ? chapters() : List.of();
+            case "paused-for-cache":
+                return false;
+            case "vo-configured":
+                return voConfigured;
             default:
                 throw new IllegalArgumentException("property unavailable");
         }
@@ -483,6 +547,29 @@ public final class FakeMpvServer implements AutoCloseable {
                         } else if (prop.equals("mute")) {
                             muted = Boolean.TRUE.equals(v);
                             reply(id, "success", null);
+                            property("mute", muted);
+                        } else if (prop.equals("volume")) {
+                            volume = ((Number) v).doubleValue();
+                            reply(id, "success", null);
+                            property("volume", volume);
+                        } else if (prop.equals("speed")) {
+                            playSpeed = ((Number) v).doubleValue();
+                            reply(id, "success", null);
+                            property("speed", playSpeed);
+                        } else if (prop.equals("sub-delay")) {
+                            subDelay = ((Number) v).doubleValue();
+                            reply(id, "success", null);
+                            property("sub-delay", subDelay);
+                        } else if (prop.equals("chapter")) {
+                            int to = ((Number) v).intValue();
+                            if (to < 0 || to >= chapters().size()) {
+                                reply(id, "property unavailable", null);
+                            } else {
+                                reply(id, "success", null);
+                                chapter = to;
+                                property("chapter", chapter);
+                                seekTo((Double) chapters().get(to).get("time"));
+                            }
                         } else if (prop.equals("time-pos")) {
                             reply(id, "success", null);
                             seekTo(((Number) v).doubleValue());
@@ -490,6 +577,7 @@ public final class FakeMpvServer implements AutoCloseable {
                             if (select(prop.equals("sid") ? "sub" : "audio", v)) {
                                 reply(id, "success", null);
                                 property("track-list", tracks());
+                                property(prop, selected(prop.equals("sid") ? "sub" : "audio"));
                             } else {
                                 reply(id, "property unavailable", null);
                             }
@@ -505,6 +593,21 @@ public final class FakeMpvServer implements AutoCloseable {
                         seekTo(absolute ? to : position + to);
                         break;
                     }
+                    case "add": {
+                        if (!"chapter".equals(String.valueOf(cmd.get(1)))) {
+                            reply(id, "property not found", null);
+                            break;
+                        }
+                        int to = Math.max(0, Math.min(chapters().size() - 1, chapter + ((Number) cmd.get(2)).intValue()));
+                        reply(id, "success", null);
+                        chapter = to;
+                        property("chapter", chapter);
+                        seekTo((Double) chapters().get(to).get("time"));
+                        break;
+                    }
+                    case "show-text":
+                        reply(id, "success", null);
+                        break;
                     case "sub-add":
                     case "audio-add": {
                         Map<String, Object> t = new LinkedHashMap<>();
@@ -577,6 +680,10 @@ public final class FakeMpvServer implements AutoCloseable {
             if (arg.startsWith("--input-ipc-server=")) pipe = arg.substring("--input-ipc-server=".length());
             if (arg.startsWith("--include=")) include = arg.substring("--include=".length());
             if (arg.startsWith("--start=")) o.start = Double.parseDouble(arg.substring("--start=".length()));
+            if (arg.startsWith("--volume=")) o.volume = Double.parseDouble(arg.substring("--volume=".length()));
+            if (arg.startsWith("--speed=")) o.speed2 = Double.parseDouble(arg.substring("--speed=".length()));
+            if (arg.startsWith("--sub-delay=")) o.subDelay = Double.parseDouble(arg.substring("--sub-delay=".length()));
+            if (arg.startsWith("--wid=")) o.embedded = true;
             record.append("ARG ").append(arg).append('\n');
         }
         o.duration = Double.parseDouble(System.getProperty("fakempv.duration", "100"));
@@ -596,6 +703,10 @@ public final class FakeMpvServer implements AutoCloseable {
         String ownSubs = urlParam(url, "fakempv-subs");
         if (ownSubs != null) o.ownSubs = List.of(ownSubs.split(","));
         if (httpStatus != null) o.httpStatus = Integer.parseInt(httpStatus);
+        o.voFail = urlParam(url, "fakempv-vofail") != null;
+        o.noPicture = urlParam(url, "fakempv-nopicture") != null;
+        String messageAt = urlParam(url, "fakempv-message-at");
+        if (messageAt != null) o.messageAt = Double.parseDouble(messageAt);
         record.append("TOKEN ").append(System.getenv("MADOYOMI_TOKEN") != null).append('\n');
         record.append("INCLUDE\n").append(include == null ? "" : Files.readString(Path.of(include)));
         String name = pipe.substring(pipe.lastIndexOf('\\') + 1);

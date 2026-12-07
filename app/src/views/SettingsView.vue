@@ -9,10 +9,17 @@ import {
   type AcceptableValue,
 } from "reka-ui";
 import { checkMpv, fetchDownloadTools } from "../api/operations";
-import type { DownloadTool, MpvCheck, MpvOrigin, VideoQualityPreference } from "../api/types";
+import type {
+  DownloadTool,
+  MpvCheck,
+  MpvOrigin,
+  PlayerWindow,
+  VideoQualityPreference,
+} from "../api/types";
 import {
   usePlayerLanguages,
   usePlayerSettings,
+  usePlayerWindowSupport,
   useSetPlayerSettings,
 } from "../composables/usePlayerSettings";
 import {
@@ -65,7 +72,8 @@ import PageLayout from "../components/PageLayout.vue";
  * Settings: the theme and language, where the backend keeps its data and logs, and the current
  * kind's sources that have settings of their own (each opens /settings/source/:id).
  *
- * Player: the backend's player settings, each saved as it changes and used from the next play (the
+ * Player: where episodes play (in the Madoyomi window, or in a separate mpv window), then the backend's player
+ * settings, each saved as it changes and used from the next play (the
  * watched threshold also by the episode playing): when an episode counts as watched, the preferred quality and server
  * (the order of the picker's videos and what is preselected), the subtitle and audio language, and which mpv to run.
  * Auto-play the next episode is in the same section but stays on this device.
@@ -98,6 +106,11 @@ const playerSettings = usePlayerSettings();
 const languages = usePlayerLanguages();
 const setPlayer = useSetPlayerSettings();
 const player = computed(() => playerSettings.data.value ?? null);
+const windowSupport = usePlayerWindowSupport();
+const WINDOW_CHOICES: { value: PlayerWindow; label: string }[] = [
+  { value: "APP", label: "In the Madoyomi window" },
+  { value: "SEPARATE", label: "In a separate mpv window" },
+];
 
 /**
  * General → App updates: "Check for app updates" (on start; off by default, the user's decision),
@@ -985,6 +998,37 @@ const unknown = computed(
         </div>
         <template v-if="player">
           <div class="row">
+            <div class="text">
+              <span id="settings-window">Play episodes</span>
+              <span class="summary" data-testid="window-summary">
+                Used from the next episode you play; one that is playing keeps its window. In a
+                separate window, mpv's own controls and keys work as before; Ctrl+Enter there brings
+                the episode back into Madoyomi.
+                <template v-if="windowSupport.data.value && !windowSupport.data.value.available">
+                  {{ windowSupport.data.value.message }}
+                </template>
+              </span>
+            </div>
+            <div
+              class="window-choice"
+              role="radiogroup"
+              aria-labelledby="settings-window"
+              data-testid="window-choice"
+            >
+              <label v-for="w in WINDOW_CHOICES" :key="w.value" class="radio">
+                <input
+                  type="radio"
+                  name="player-window"
+                  :value="w.value"
+                  :checked="player.window === w.value"
+                  :data-testid="`window-${w.value.toLowerCase()}`"
+                  @change="setPlayer.mutate({ window: w.value })"
+                />
+                {{ w.label }}
+              </label>
+            </div>
+          </div>
+          <div class="row">
             <label class="text" for="settings-threshold">
               <span>Mark as watched at</span>
               <span class="summary">
@@ -1325,6 +1369,20 @@ const unknown = computed(
 </template>
 
 <style scoped>
+.window-choice {
+  display: grid;
+  flex: none;
+  gap: var(--space-2);
+}
+
+.radio {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
 .group {
   display: grid;
   gap: var(--space-2);

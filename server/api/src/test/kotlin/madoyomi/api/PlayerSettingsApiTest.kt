@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import madoyomi.core.player.PlayerSettingsStore
+import madoyomi.core.player.PlayerWindowHost
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -56,6 +57,26 @@ class PlayerSettingsApiTest : AnimeApiTest() {
         val languages = graphql("query { playerLanguages { code name } }").assertNoErrors().dataPath("playerLanguages").asList
         assertTrue(mapOf("code" to "en", "name" to "English") in languages, languages.toString())
         assertTrue(mapOf("code" to "ja", "name" to "Japanese") in languages, languages.toString())
+    }
+
+    @Test
+    fun `the window and the volume - a new data dir plays in the app's window at 100, and both are kept`() {
+        val both = graphql("query { playerSettings { window volume } }").assertNoErrors().dataPath("playerSettings")
+        assertEquals(mapOf("window" to "APP", "volume" to 100), both)
+        val changed =
+            graphql("mutation { setPlayerSettings(input: {patch: {window: SEPARATE, volume: 70}}) { settings { window volume } } }")
+                .assertNoErrors()
+                .dataPath("setPlayerSettings", "settings")
+        assertEquals(mapOf("window" to "SEPARATE", "volume" to 70), changed)
+        assertTrue(PlayerSettingsStore.file().readText().contains("\"window\": \"SEPARATE\""))
+        assertEquals(
+            "BAD_REQUEST",
+            graphql("mutation { setPlayerSettings(input: {patch: {volume: 131}}) { settings { volume } } }").errorCode,
+        )
+        // the backend run without the shell has no video window
+        val support = graphql("query { playerWindowSupport { available message } }").assertNoErrors().dataPath("playerWindowSupport")
+        assertEquals(false, support.path("available"))
+        assertEquals(PlayerWindowHost.NO_HOST, support.path("message"))
     }
 
     @Test

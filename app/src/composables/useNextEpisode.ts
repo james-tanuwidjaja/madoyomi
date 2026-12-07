@@ -35,6 +35,8 @@ export interface NextEpisodeOptions {
  * from the start. A downloaded next episode plays from its file instead, with nothing asked of the
  * source. If that can't work, the picker opens for that episode with why.
  *
+ * `playEpisode` plays a given episode the same way at once (the player's previous and next buttons).
+ *
  * `cancel`, a new session (another Play), and the page going away (the scope's end) stop it. `cancel` and the page
  * going away while it starts also stop what it started: a start still fetching the videos plays nothing, and one whose
  * `playEpisode` was already on its way is stopped (`stopPlayback`) once it returns. Opening the picker only dismisses
@@ -183,6 +185,14 @@ export function useNextEpisode(options: NextEpisodeOptions) {
     }
   }
 
+  /** Plays [episode] now, as the offer's "Play now" would (the player's previous and next buttons). */
+  function playEpisode(episode: Episode) {
+    dismiss();
+    endedSession = null;
+    offer.value = { episode, secondsLeft: null };
+    return playNow();
+  }
+
   watch(
     () => playback.ended,
     (event) => {
@@ -204,5 +214,5 @@ export function useNextEpisode(options: NextEpisodeOptions) {
 
   onScopeDispose(cancel);
 
-  return { offer, starting, playNow, cancel, dismiss };
+  return { offer, starting, playNow, playEpisode, cancel, dismiss };
 }

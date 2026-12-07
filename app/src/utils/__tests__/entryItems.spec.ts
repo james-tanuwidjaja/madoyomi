@@ -10,7 +10,7 @@ import {
   sortItems,
   type ListItem,
 } from "../entryItems";
-import { makeChapters, makeEpisodes } from "../../test/fixtures";
+import { makeChapters, makeEpisodes, PLAYBACK_MEDIA_DEFAULTS } from "../../test/fixtures";
 
 const item = (o: Partial<ListItem> & { id: number }): ListItem => ({
   name: `Item ${o.id}`,
@@ -50,6 +50,7 @@ describe("entry items", () => {
     });
     expect(fromEpisode(stopped).playing).toBeUndefined();
     const live = {
+      ...PLAYBACK_MEDIA_DEFAULTS,
       id: "s1",
       episodeId: e.id,
       animeId: e.animeId,

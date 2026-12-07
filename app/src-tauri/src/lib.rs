@@ -1,8 +1,9 @@
 mod diagnostics;
 mod sidecar;
 mod updater;
+mod video_host;
 
-use tauri::{Manager, RunEvent};
+use tauri::{Manager, RunEvent, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -15,9 +16,33 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updater::AppUpdates::new())
         .setup(|app| {
+            // The video window mpv draws into when episodes play in the Madoyomi window (src/video_host.rs): made
+            // before the backend starts, which gets its handle, and kept at the window's size.
+            let video_wid = app.get_webview_window("main").and_then(|main| {
+                let host = video_host::VideoHost::create(&main);
+                let wid = host.env_value();
+                let hwnd = host.hwnd();
+                app.manage(host);
+                if hwnd != 0 {
+                    let handle = app.handle().clone();
+                    main.on_window_event(move |event| {
+                        let size = match event {
+                            WindowEvent::Resized(size) => *size,
+                            WindowEvent::ScaleFactorChanged { new_inner_size, .. } => {
+                                *new_inner_size
+                            }
+                            _ => return,
+                        };
+                        handle
+                            .state::<video_host::VideoHost>()
+                            .fit(size.width, size.height);
+                    });
+                }
+                wid
+            });
             // Start the JVM backend right away. The UI follows it through the `backend-status` event and
             // `get_backend_status`, and gets `{ baseUrl, token }` from `get_backend_info` once it is healthy.
-            app.manage(sidecar::Backend::start(app.handle()));
+            app.manage(sidecar::Backend::start(app.handle(), video_wid));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -34,6 +59,8 @@ pub fn run() {
             updater::check_app_update,
             updater::install_app_update,
             updater::restart_app,
+            video_host::set_video_host,
+            video_host::video_host_available,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

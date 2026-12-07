@@ -27,6 +27,8 @@ import madoyomi.core.player.MpvLocator
 import madoyomi.core.player.PlaybackSessions
 import madoyomi.core.player.PlayerSettings
 import madoyomi.core.player.PlayerSettingsStore
+import madoyomi.core.player.PlayerWindow
+import madoyomi.core.player.PlayerWindowHost
 import okhttp3.Headers.Companion.headersOf
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -117,6 +119,67 @@ class PlaybackApiTest : AnimeApiTest() {
     fun stopAndRestore() {
         PlaybackSessions.stop()
         PlaybackSessions.executable = defaultExecutable
+        PlayerWindowHost.reader = defaultHost
+    }
+
+    private val defaultHost = PlayerWindowHost.reader
+
+    /** The shell gave the backend this video window (null: none). */
+    private fun host(handle: String?) {
+        PlayerWindowHost.reader = { handle }
+    }
+
+    /** [PlaySource] whose resolved URL is [url] (the fake mpv reads its behaviour from the URL's parameters). */
+    private class UrlSource(
+        private val url: String,
+        override val name: String = "Fake URL source",
+    ) : AnimeHttpSource() {
+        override val lang = "en"
+        override val baseUrl = "https://play.example.org"
+        override val supportsLatest = false
+
+        override suspend fun getHosterList(episode: SEpisode): List<Hoster> =
+            listOf(Hoster(hosterUrl = "https://h/main", hosterName = "Main"))
+
+        override suspend fun getVideoList(hoster: Hoster): List<Video> =
+            listOf(
+                Video(
+                    videoUrl = "",
+                    videoTitle = "Main 1080p",
+                    resolution = 1080,
+                    subtitleTracks = listOf(Track("https://subs/en.vtt", "English")),
+                    audioTracks = listOf(Track("https://audio/ja.m4a", "Japanese")),
+                ),
+            )
+
+        override suspend fun resolveVideo(video: Video): Video = video.copy(videoUrl = url)
+    }
+
+    private val mediaFields =
+        "window windowFallback volume muted speed subtitleDelay subtitleTrackId audioTrackId chapter " +
+            "chapters { title timeSeconds } tracks { id type title lang selected external } buffering"
+
+    private fun session(id: String? = null) =
+        graphql("query { playbackSession { id $mediaFields positionSeconds paused state } }")
+            .assertNoErrors()
+            .dataPath("playbackSession")
+            .also { if (id != null) assertEquals(id, it.path("id")) }
+
+    private fun control(
+        id: String,
+        fields: String,
+    ) = graphql("mutation { playbackControl(input: {sessionId: \"$id\", $fields}) { session { id $mediaFields } } }")
+
+    private fun waitFor(
+        what: String,
+        seconds: Int = 20,
+        condition: () -> Boolean,
+    ) {
+        val deadline = System.currentTimeMillis() + seconds * 1000L
+        while (!condition()) {
+            check(System.currentTimeMillis() < deadline) { "timed out waiting for $what" }
+            Thread.sleep(50)
+        }
     }
 
     private val sessionFields =
@@ -399,11 +462,13 @@ class PlaybackApiTest : AnimeApiTest() {
 
     /**
      * Runs [block] while `playbackEvents(episodeId)` collects, until [until] holds for the events seen (or a minute
-     * passes); returns [block]'s result and the events.
+     * passes); returns [block]'s result and the events. STATE events (the media state for the app's controls) are
+     * left out unless [withState].
      */
     private fun <T> withEvents(
         episodeId: Int,
         until: (List<Any?>) -> Boolean = { events -> events.any { it.path("type") == "CLOSED" } },
+        withState: Boolean = false,
         block: () -> T,
     ): Pair<T, List<Any?>> =
         runBlocking {
@@ -413,7 +478,8 @@ class PlaybackApiTest : AnimeApiTest() {
                 launch(Dispatchers.Default) {
                     subscribe("subscription { playbackEvents(episodeId: $episodeId) { $eventFields } }").collect { response ->
                         response.assertNoErrors()
-                        events += response.dataPath("playbackEvents")
+                        val event = response.dataPath("playbackEvents")
+                        if (withState || event.path("type") != "STATE") events += event
                     }
                 }
             withTimeout(10_000) { while (PlaybackSessions.eventSubscribers.value <= before) delay(10) }
@@ -968,5 +1034,227 @@ class PlaybackApiTest : AnimeApiTest() {
         PlayerSettingsStore.update(PlayerSettings.Patch(mpvPath = ""))
         val fallback = graphql("query { mpvCheck { ok origin } }").assertNoErrors().dataPath("mpvCheck")
         assertNotEquals("SETTINGS", fallback.path("origin"))
+    }
+
+    @Test
+    fun `in the app's window mpv draws into the shell's video window - without one, or set to separate, in its own`() {
+        val episodeId = episode(PlaySource())
+        host("424242")
+        val app = play(episodeId).assertNoErrors().dataPath("playEpisode", "session", "id") as String
+        assertEquals("APP", session(app).path("window"))
+        assertNull(session(app).path("windowFallback"))
+        val embedded = recordOf(app).first
+        assertEquals(
+            listOf(
+                "--wid=424242",
+                "--osc=no",
+                "--input-default-bindings=no",
+                "--input-vo-keyboard=no",
+                "--input-cursor=no",
+                "--cursor-autohide=no",
+            ),
+            embedded.dropWhile { it != "--msg-level=all=warn" }.drop(1).takeWhile { it != "--" },
+        )
+
+        // the shell gave no window: a separate one, saying why; the command line as it always was
+        host(null)
+        val noHost = play(episodeId).assertNoErrors().dataPath("playEpisode", "session", "id") as String
+        assertEquals("SEPARATE", session(noHost).path("window"))
+        assertEquals(PlayerWindowHost.NO_HOST, session(noHost).path("windowFallback"))
+        val separate = recordOf(noHost).first
+        assertEquals(listOf("--msg-level=all=warn", "--"), separate.dropWhile { it != "--msg-level=all=warn" }.take(2))
+
+        // set to a separate window: no reason to give
+        host("424242")
+        PlayerSettingsStore.update(PlayerSettings.Patch(window = PlayerWindow.SEPARATE))
+        val chosen = play(episodeId).assertNoErrors().dataPath("playEpisode", "session", "id") as String
+        assertEquals("SEPARATE", session(chosen).path("window"))
+        assertNull(session(chosen).path("windowFallback"))
+        assertFalse(recordOf(chosen).first.any { it.startsWith("--wid") })
+    }
+
+    @Test
+    fun `stopPlayback with a session id stops only that session`() {
+        val episodeId = episode(PlaySource())
+        val id = play(episodeId).assertNoErrors().dataPath("playEpisode", "session", "id") as String
+        recordOf(id)
+        val other = graphql("mutation { stopPlayback(input: {sessionId: \"not-$id\"}) { session { id } } }").assertNoErrors()
+        assertNull(other.dataPath("stopPlayback", "session"))
+        assertEquals("RUNNING", session(id).path("state"))
+        val own = graphql("mutation { stopPlayback(input: {sessionId: \"$id\"}) { session { id state } } }").assertNoErrors()
+        assertEquals("STOPPED", own.dataPath("stopPlayback", "session", "state"))
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    fun `playbackControl drives mpv, STATE reports it, and the volume is remembered for the next episode`() {
+        fakeIpc(duration = 1000.0, speed = 1.0)
+        val episodeId = episode(PlaySource())
+        val (id, events) =
+            withEvents(
+                episodeId,
+                until = { e -> e.count { it.path("type") == "STATE" } >= 2 && e.any { it.path("type") == "CLOSED" } },
+                withState = true,
+            ) {
+                val id = play(episodeId, start = 10.0).assertNoErrors().dataPath("playEpisode", "session", "id") as String
+                recordOf(id)
+                waitFor("the tracks") { (session(id).path("tracks") as List<*>).size >= 3 && session(id).path("audioTrackId") == 1 }
+                assertEquals(100.0, session(id).path("volume"))
+                assertEquals(2, (session(id).path("chapters") as List<*>).size)
+
+                val changed =
+                    control(id, "pause: true, volume: 64, speed: 1.5, subtitleDelay: -0.5, subtitlesOff: true, seekTo: 300")
+                        .assertNoErrors()
+                        .dataPath("playbackControl", "session")
+                assertEquals(id, changed.path("id"))
+                waitFor("mpv's state") {
+                    val s = session(id)
+                    s.path("volume") == 64.0 && s.path("speed") == 1.5 && s.path("subtitleDelay") == -0.5 &&
+                        s.path("subtitleTrackId") == null && s.path("paused") == true &&
+                        ((s.path("positionSeconds") as? Double) ?: 0.0) >= 300.0
+                }
+                control(id, "chapter: 0").assertNoErrors()
+                waitFor("the first chapter") { session(id).path("chapter") == 0 }
+                control(id, "chapterStep: 1").assertNoErrors()
+                waitFor("the next chapter") { session(id).path("chapter") == 1 }
+                control(id, "subtitleTrack: 1, audioTrack: 1, mute: true").assertNoErrors()
+                waitFor("the tracks chosen") { session(id).path("subtitleTrackId") == 1 && session(id).path("muted") == true }
+
+                // nothing for another session, a value out of range, or nothing at all
+                assertEquals("NOT_FOUND", control("not-$id", "pause: false").errorCode)
+                assertEquals("BAD_REQUEST", control(id, "volume: 200").errorCode)
+                assertEquals("BAD_REQUEST", control(id, "speed: 9").errorCode)
+                assertEquals("BAD_REQUEST", control(id, "subtitlesOff: false").errorCode)
+
+                waitFor("the volume saved") { PlayerSettingsStore.current().volume == 64 }
+                graphql("mutation { stopPlayback(input: {}) { session { id } } }").assertNoErrors()
+                id
+            }
+        assertTrue(events.any { it.path("type") == "STATE" }, events.map { it.path("type") }.toString())
+        val sent = receivedBy(id)
+        assertTrue(sent.any { "\"seek\",300.0,\"absolute\"" in it || "\"seek\",300,\"absolute\"" in it }, sent.toString())
+        assertTrue(sent.any { "\"add\",\"chapter\",1" in it }, sent.toString())
+
+        // the next episode starts at the remembered volume
+        val next = play(episodeId).assertNoErrors().dataPath("playEpisode", "session", "id") as String
+        assertTrue("--volume=64" in recordOf(next).first)
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    fun `movePlayback plays on in the other window from the position, with the subtitles off and the speed kept`() {
+        fakeIpc(duration = 1000.0, speed = 1.0)
+        host("424242")
+        val episodeId = episode(PlaySource())
+        val (moved, events) =
+            withEvents(episodeId, until = { e -> e.count { it.path("type") == "STARTED" } >= 2 }) {
+                val id = play(episodeId, start = 50.0).assertNoErrors().dataPath("playEpisode", "session", "id") as String
+                assertTrue(recordOf(id).first.contains("--wid=424242"))
+                waitFor("the tracks") { session(id).path("subtitleTrackId") == 1 }
+                control(id, "speed: 1.5, subtitlesOff: true").assertNoErrors()
+                waitFor("the speed") { session(id).path("speed") == 1.5 && session(id).path("subtitleTrackId") == null }
+
+                // the same window: nothing changes
+                val same =
+                    graphql("mutation { movePlayback(input: {sessionId: \"$id\", window: APP}) { session { id } } }").assertNoErrors()
+                assertEquals(id, same.dataPath("movePlayback", "session", "id"))
+
+                val next =
+                    graphql("mutation { movePlayback(input: {sessionId: \"$id\", window: SEPARATE}) { session { id window } } }")
+                        .assertNoErrors()
+                        .dataPath("movePlayback", "session")
+                assertNotEquals(id, next.path("id"))
+                assertEquals("SEPARATE", next.path("window"))
+                id to next.path("id") as String
+            }
+        val (from, to) = moved
+        val closed = events.first { it.path("type") == "CLOSED" }
+        assertEquals(from, closed.path("session", "id"))
+        assertEquals("moved", closed.path("reason"))
+        assertFalse(events.any { it.path("type") == "ENDED" || it.path("type") == "ERROR" })
+        val args = recordOf(to).first
+        assertFalse(args.any { it.startsWith("--wid") })
+        assertTrue("--speed=1.5" in args, args.toString())
+        val start = args.single { it.startsWith("--start=") }.removePrefix("--start=").toDouble()
+        assertTrue(start in 50.0..80.0, "from where it was: $start")
+        // the kept tracks are chosen once the source's tracks are added (the audio, then nothing else to wait for)
+        waitFor("the kept tracks in the new mpv") {
+            val s = session(to)
+            (s.path("tracks") as List<*>).size >= 3 && s.path("audioTrackId") == 1 && s.path("subtitleTrackId") == null &&
+                s.path("speed") == 1.5
+        }
+        Thread.sleep(300)
+        PlaybackSessions.stop()
+        assertTrue(receivedBy(to).any { "\"set_property\",\"sid\",\"no\"" in it })
+
+        // to the app's window without a video window: PLAYER_FAILED, and it keeps playing
+        host(null)
+        val again = play(episodeId).assertNoErrors().dataPath("playEpisode", "session", "id") as String
+        recordOf(again)
+        val refused = graphql("mutation { movePlayback(input: {sessionId: \"$again\", window: APP}) { session { id } } }")
+        assertEquals("PLAYER_FAILED", refused.errorCode)
+        assertEquals("RUNNING", session(again).path("state"))
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    fun `mpv's watch-in-Madoyomi key moves a separate window's episode into the app's window`() {
+        fakeIpc(duration = 1000.0, speed = 1.0)
+        host("424242")
+        PlayerSettingsStore.update(PlayerSettings.Patch(window = PlayerWindow.SEPARATE))
+        val episodeId = episode(UrlSource("https://cdn.example.org/v.m3u8?fakempv-message-at=12"))
+        val (id, events) =
+            withEvents(episodeId, until = { e -> e.count { it.path("type") == "STARTED" } >= 2 }) {
+                play(episodeId, start = 10.0).assertNoErrors().dataPath("playEpisode", "session", "id") as String
+            }
+        recordOf(id)
+        assertEquals("moved", events.first { it.path("type") == "CLOSED" }.path("reason"))
+        val next = events.last { it.path("type") == "STARTED" }.path("session")
+        assertNotEquals(id, next.path("id"))
+        assertTrue(recordOf(next.path("id") as String).first.contains("--wid=424242"))
+        assertEquals("APP", session(next.path("id") as String).path("window"))
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    fun `a video output that fails in the app's window plays in a separate window, saying why, the setting kept`() {
+        fakeIpc(duration = 1000.0, speed = 1.0)
+        host("424242")
+        val episodeId = episode(UrlSource("https://cdn.example.org/v.m3u8?fakempv-vofail=1"))
+        var first = ""
+        val (id, events) =
+            withEvents(episodeId, until = { e -> e.any { it.path("type") == "STARTED" && it.path("session", "id") != first } }) {
+                (play(episodeId).assertNoErrors().dataPath("playEpisode", "session", "id") as String).also { first = it }
+            }
+        assertTrue(recordOf(id).first.contains("--wid=424242"))
+        assertEquals("moved", events.first { it.path("type") == "CLOSED" }.path("reason"))
+        assertFalse(events.any { it.path("type") == "ERROR" || it.path("type") == "RETRYING" })
+        val started = events.first { it.path("type") == "STARTED" && it.path("session", "id") != id }.path("session")
+        assertFalse(recordOf(started.path("id") as String).first.any { it.startsWith("--wid") })
+        val now = session(started.path("id") as String)
+        assertEquals("SEPARATE", now.path("window"))
+        assertEquals(PlayerWindowHost.NOT_SHOWN, now.path("windowFallback"))
+        assertEquals(PlayerWindow.APP, PlayerSettingsStore.current().window)
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    fun `a picture that never shows in the app's window plays on in a separate window from where it was`() {
+        fakeIpc(duration = 1000.0, speed = 1.0)
+        host("424242")
+        val episodeId = episode(UrlSource("https://cdn.example.org/v.m3u8?fakempv-nopicture=1"))
+        val (id, events) =
+            withEvents(episodeId, until = { e -> e.count { it.path("type") == "STARTED" } >= 2 }) {
+                play(episodeId, start = 20.0).assertNoErrors().dataPath("playEpisode", "session", "id") as String
+            }
+        recordOf(id)
+        assertEquals(id, events.first { it.path("type") == "CLOSED" }.path("session", "id"))
+        assertEquals("moved", events.first { it.path("type") == "CLOSED" }.path("reason"))
+        val next = events.last { it.path("type") == "STARTED" }.path("session", "id") as String
+        assertEquals(PlayerWindowHost.NOT_SHOWN, session(next).path("windowFallback"))
+        val args = recordOf(next).first
+        assertFalse(args.any { it.startsWith("--wid") })
+        val start = args.single { it.startsWith("--start=") }.removePrefix("--start=").toDouble()
+        assertTrue(start >= 22.0, "from where it was: $start")
     }
 }

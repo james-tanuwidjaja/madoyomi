@@ -6,10 +6,15 @@ package madoyomi.api.graphql
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import com.expediagroup.graphql.generator.annotations.GraphQLDescription
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import madoyomi.core.player.PlaybackControl
+import madoyomi.core.player.PlaybackMedia
 import madoyomi.core.player.PlaybackSessions
+import madoyomi.core.player.PlayerWindow
 import madoyomi.core.player.VideoRef
 import suwayomi.tachidesk.graphql.directives.RequireAuth
 import suwayomi.tachidesk.server.JavalinSetup.future
@@ -17,6 +22,27 @@ import java.util.concurrent.CompletableFuture
 
 /** [PlaybackSessions.State] in the schema (a type named `State` would be too vague there). */
 enum class PlaybackState { RUNNING, EXITED, STOPPED }
+
+@GraphQLDescription("A subtitle, audio or video track of the playing file, as mpv lists it")
+data class PlaybackTrackType(
+    @GraphQLDescription("mpv's track id, per type: what playbackControl's subtitleTrack and audioTrack take")
+    val id: Int,
+    @GraphQLDescription("sub, audio or video")
+    val type: String,
+    val title: String?,
+    val lang: String?,
+    val selected: Boolean,
+    @GraphQLDescription("Added from the source (or a download's file), not the file's own")
+    val external: Boolean,
+) {
+    constructor(t: PlaybackMedia.MediaTrack) : this(t.id, t.type, t.title, t.lang, t.selected, t.external)
+}
+
+@GraphQLDescription("A chapter of the playing file")
+data class PlaybackChapterType(
+    val title: String,
+    val timeSeconds: Double,
+)
 
 /** A playback session: the backend's mpv process for one episode (one session at a time). */
 @GraphQLDescription("The backend's mpv session for one episode; one at a time")
@@ -39,6 +65,26 @@ data class PlaybackSessionType(
     @GraphQLDescription("The video's duration in seconds; null while unknown")
     val durationSeconds: Double?,
     val paused: Boolean,
+    @GraphQLDescription("Where it plays: APP (the Madoyomi window) or SEPARATE (mpv's own window)")
+    val window: PlayerWindow,
+    @GraphQLDescription("Why it plays in a separate window although the player settings ask for the app's; null otherwise")
+    val windowFallback: String?,
+    @GraphQLDescription("mpv's volume, 0 to 130; null until reported")
+    val volume: Double?,
+    val muted: Boolean,
+    val speed: Double,
+    @GraphQLDescription("In seconds; positive shows the subtitles later")
+    val subtitleDelay: Double,
+    @GraphQLDescription("The selected subtitle track's id; null: none")
+    val subtitleTrackId: Int?,
+    @GraphQLDescription("The selected audio track's id; null: none")
+    val audioTrackId: Int?,
+    @GraphQLDescription("The current chapter, 0-based; null before the first or without chapters")
+    val chapter: Int?,
+    val chapters: List<PlaybackChapterType>,
+    val tracks: List<PlaybackTrackType>,
+    @GraphQLDescription("mpv waits for its cache")
+    val buffering: Boolean,
 ) {
     constructor(session: PlaybackSessions.Session) : this(
         id = session.id,
@@ -53,11 +99,23 @@ data class PlaybackSessionType(
         positionSeconds = session.positionSeconds,
         durationSeconds = session.durationSeconds,
         paused = session.paused,
+        window = session.window,
+        windowFallback = session.windowFallback,
+        volume = session.media.volume,
+        muted = session.media.muted,
+        speed = session.media.speed,
+        subtitleDelay = session.media.subtitleDelay,
+        subtitleTrackId = session.media.subtitleTrackId,
+        audioTrackId = session.media.audioTrackId,
+        chapter = session.media.chapter,
+        chapters = session.media.chapters.map { PlaybackChapterType(it.title, it.timeSeconds) },
+        tracks = session.media.tracks.map(::PlaybackTrackType),
+        buffering = session.media.buffering,
     )
 }
 
 /** [PlaybackSessions.EventType] in the schema. */
-enum class PlaybackEventKind { STARTED, PROGRESS, WATCHED, ENDED, RETRYING, ERROR, CLOSED }
+enum class PlaybackEventKind { STARTED, PROGRESS, STATE, WATCHED, ENDED, RETRYING, ERROR, CLOSED }
 
 @GraphQLDescription("A video by what stays the same between fetches of an episode's videos (indexes don't)")
 data class PlaybackVideoRefType(
@@ -77,7 +135,10 @@ data class PlaybackEventType(
     val session: PlaybackSessionType,
     @GraphQLDescription("ENDED: the next episode in the source's order, if there is one")
     val nextEpisodeId: Int?,
-    @GraphQLDescription("ENDED: mpv's end-file reason (eof, or quit for a quit past the watched threshold)")
+    @GraphQLDescription(
+        "ENDED: mpv's end-file reason (eof, or quit for a quit past the watched threshold). CLOSED: moved when the " +
+            "episode plays on in a new session (movePlayback, or the app's window couldn't show it)",
+    )
     val reason: String?,
     @GraphQLDescription("RETRYING, ERROR: what went wrong")
     val message: String?,
@@ -108,7 +169,8 @@ class PlaybackSubscription {
     @RequireAuth
     @GraphQLDescription(
         "Playback events of every session, or only of episodeId: STARTED (IPC connected), PROGRESS (at most once a " +
-            "second, and on pause, resume and seek), WATCHED (once per session), ENDED (with the next episode), " +
+            "second, and on pause, resume and seek), STATE (volume, tracks, chapters, buffering changed), WATCHED (once " +
+            "per session), ENDED (with the next episode), " +
             "RETRYING (mpv couldn't open the video: its videos are fetched again once), ERROR (mpv ended early; with " +
             "the next video to offer), CLOSED (always last)",
     )
@@ -143,8 +205,9 @@ class PlaybackMutation {
 
     @RequireAuth
     @GraphQLDescription(
-        "Plays a video of the episode in mpv (its own window): resolves the video first, then replaces the running " +
-            "session. PLAYER_NOT_FOUND without mpv, PLAYER_FAILED if it can't start",
+        "Plays a video of the episode in mpv, in the window the player settings name (the session's window says " +
+            "which it got): resolves the video first, then replaces the running session. PLAYER_NOT_FOUND without " +
+            "mpv, PLAYER_FAILED if it can't start",
     )
     fun playEpisode(input: PlayEpisodeInput): CompletableFuture<PlayEpisodePayload?> =
         future {
@@ -154,6 +217,8 @@ class PlaybackMutation {
 
     data class StopPlaybackInput(
         val clientMutationId: String? = null,
+        @GraphQLDescription("Only this session: nothing is stopped when another one plays")
+        val sessionId: String? = null,
     )
 
     data class StopPlaybackPayload(
@@ -163,7 +228,84 @@ class PlaybackMutation {
     )
 
     @RequireAuth
-    @GraphQLDescription("Closes mpv")
+    @GraphQLDescription("Closes mpv (with sessionId: only if that session is the one playing)")
     fun stopPlayback(input: StopPlaybackInput): StopPlaybackPayload =
-        StopPlaybackPayload(input.clientMutationId, PlaybackSessions.stop()?.let(::PlaybackSessionType))
+        StopPlaybackPayload(input.clientMutationId, PlaybackSessions.stop(input.sessionId)?.let(::PlaybackSessionType))
+
+    @GraphQLDescription("Changes for the running session; each field given is applied, in this order")
+    data class PlaybackControlInput(
+        val clientMutationId: String? = null,
+        val sessionId: String,
+        val pause: Boolean? = null,
+        @GraphQLDescription("To this position, in seconds")
+        val seekTo: Double? = null,
+        @GraphQLDescription("By this many seconds; negative goes back")
+        val seekBy: Double? = null,
+        @GraphQLDescription("0 to 130 (remembered for the next episodes)")
+        val volume: Double? = null,
+        val mute: Boolean? = null,
+        @GraphQLDescription("0.25 to 4")
+        val speed: Double? = null,
+        @GraphQLDescription("A subtitle track's id (PlaybackTrackType.id)")
+        val subtitleTrack: Int? = null,
+        @GraphQLDescription("true: no subtitles")
+        val subtitlesOff: Boolean? = null,
+        @GraphQLDescription("An audio track's id")
+        val audioTrack: Int? = null,
+        @GraphQLDescription("In seconds, -600 to 600; positive shows the subtitles later")
+        val subtitleDelay: Double? = null,
+        @GraphQLDescription("To this chapter, 0-based")
+        val chapter: Int? = null,
+        @GraphQLDescription("1: the next chapter; -1: the previous")
+        val chapterStep: Int? = null,
+    )
+
+    data class PlaybackControlPayload(
+        val clientMutationId: String?,
+        val session: PlaybackSessionType,
+    )
+
+    @RequireAuth
+    @GraphQLDescription(
+        "The app's player controls: typed changes sent to the running session's mpv over IPC. NOT_FOUND when " +
+            "sessionId isn't the one playing, BAD_REQUEST for a value out of range, PLAYER_FAILED when mpv refuses",
+    )
+    fun playbackControl(input: PlaybackControlInput): CompletableFuture<PlaybackControlPayload?> =
+        future {
+            val control =
+                PlaybackControl(
+                    pause = input.pause,
+                    seekTo = input.seekTo,
+                    seekBy = input.seekBy,
+                    volume = input.volume,
+                    mute = input.mute,
+                    speed = input.speed,
+                    subtitleTrack = input.subtitleTrack,
+                    subtitlesOff = input.subtitlesOff,
+                    audioTrack = input.audioTrack,
+                    subtitleDelay = input.subtitleDelay,
+                    chapter = input.chapter,
+                    chapterStep = input.chapterStep,
+                )
+            val session = withContext(Dispatchers.IO) { PlaybackSessions.control(input.sessionId, control) }
+            PlaybackControlPayload(input.clientMutationId, PlaybackSessionType(session))
+        }
+
+    data class MovePlaybackInput(
+        val clientMutationId: String? = null,
+        val sessionId: String,
+        val window: PlayerWindow,
+    )
+
+    @RequireAuth
+    @GraphQLDescription(
+        "Plays the running session on in the other window (APP: the Madoyomi window, SEPARATE: mpv's own) from its " +
+            "position, with its tracks, speed and subtitle delay. The session ends (CLOSED, reason moved) and the " +
+            "new one is returned. PLAYER_FAILED for APP when the app has no video window",
+    )
+    fun movePlayback(input: MovePlaybackInput): CompletableFuture<PlayEpisodePayload?> =
+        future {
+            val session = withContext(Dispatchers.IO) { PlaybackSessions.move(input.sessionId, input.window) }
+            PlayEpisodePayload(input.clientMutationId, PlaybackSessionType(session))
+        }
 }
