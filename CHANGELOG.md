@@ -6,10 +6,13 @@ While pull requests come in, each change a user would notice gets a line under *
 
 ## Unreleased
 
-- Episodes can now play inside the Madoyomi window, with Madoyomi's own controls: play and pause, the seek bar with chapters, ±10 s and "+85 s", previous and next episode, volume, speed, subtitle and audio tracks, the subtitle delay, and fullscreen. Choose it in Settings → Player ("Play episodes"); new installs play in the Madoyomi window, and an update keeps the separate mpv window you had.
-- "Pop out" moves the episode playing in the Madoyomi window to a separate mpv window from where it is, and "Watch in Madoyomi" on the details page (or Ctrl+Enter in mpv's window) brings it back.
-- The volume no longer resets with each episode: the last one you set is kept, in both windows.
-- If the Madoyomi window can't show the video on a PC, the episode plays in a separate mpv window, with a message that says so.
+## 0.2.0
+
+- Episodes can now play inside the Madoyomi window, with Madoyomi's own controls: the seek bar with chapters, skip ahead, previous and next episode, volume, speed, subtitle and audio tracks, subtitle timing, and fullscreen.
+- Choose where episodes play in Settings → Player. New installs play in the Madoyomi window; after this update you keep the separate mpv window until you change it.
+- "Pop out" moves a playing episode to a separate mpv window, and "Watch in Madoyomi" (or Ctrl+Enter in mpv's window) brings it back, from the same spot.
+- The volume no longer resets with each episode.
+- If the Madoyomi window can't show the video on your PC, the episode plays in a separate mpv window and a message says why.
 
 ## 0.1.4
 
