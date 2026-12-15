@@ -8,6 +8,7 @@ While pull requests come in, each change a user would notice gets a line under *
 
 ## 0.3.0
 
+- Manga extensions updated for the newest extension version work again, with their scanlators and genres.
 - Search all your sources at once from the box at the top of Browse: results come in source by source, and anime and manga stay separate. "Pinned only" and "Hide sources with no results" narrow it down.
 - The library can be sorted by Date fetched: titles with the newest chapter or episode from their source come first.
 - The video picker now says whether the episode will play in the Madoyomi window or in mpv's own window (it always said mpv's own window).

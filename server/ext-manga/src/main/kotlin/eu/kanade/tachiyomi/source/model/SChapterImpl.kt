@@ -17,4 +17,9 @@ class SChapterImpl : SChapter {
     override var date_upload: Long = 0
 
     override var memo: JsonObject = JsonObject.EMPTY
+
+    // Madoyomi: tachiyomix 1.7's members (SChapter); scanlators stays backed by scanlator, SChapter's default.
+    override var thumbnail: SChapter.Thumbnail? = null
+
+    override var hasMusic: Boolean = false
 }
