@@ -1,21 +1,39 @@
-import { copyFileSync, existsSync, readFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, URL } from "node:url";
 import process from "node:process";
 import { defineConfig, type Plugin } from "vite";
 import vue from "@vitejs/plugin-vue";
 import { renderGuide } from "./src/markdown.ts";
+import { pages } from "./src/pages.ts";
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const outDir = here("../dist-docs");
 
-/** GitHub Pages has no SPA fallback: a 404.html copy of index.html serves every unknown path. */
-function spaFallback(): Plugin {
+/** `<title>` of a page, as the router sets it. */
+const pageTitle = (title: string) => `${title} - Madoyomi user guide`;
+
+/**
+ * GitHub Pages has no SPA fallback. Each guide page gets its own copy of index.html (guide/<slug>.html, which Pages
+ * serves at /guide/<slug>) with the page's title, so a page opens with status 200 and search engines index it;
+ * a 404.html copy serves every other path (the app shows its "Page not found").
+ */
+function staticPages(): Plugin {
   return {
-    name: "docs-spa-fallback",
+    name: "docs-static-pages",
     closeBundle() {
       const index = join(outDir, "index.html");
-      if (existsSync(index)) copyFileSync(index, join(outDir, "404.html"));
+      if (!existsSync(index)) return;
+      copyFileSync(index, join(outDir, "404.html"));
+      const html = readFileSync(index, "utf8");
+      mkdirSync(join(outDir, "guide"), { recursive: true });
+      for (const page of pages) {
+        const titled = html.replace(
+          /<title>[^<]*<\/title>/,
+          `<title>${pageTitle(page.title)}</title>`,
+        );
+        writeFileSync(join(outDir, "guide", `${page.slug}.html`), titled);
+      }
     },
   };
 }
@@ -49,7 +67,7 @@ function guidePages(): Plugin {
 export default defineConfig({
   root: here("."),
   base: process.env.DOCS_BASE ?? "/",
-  plugins: [guidePages(), vue({ include: [/\.vue$/, /\.md$/] }), spaFallback()],
+  plugins: [guidePages(), vue({ include: [/\.vue$/, /\.md$/] }), staticPages()],
   define: {
     __APP_VERSION__: JSON.stringify(readFileSync(here("../VERSION"), "utf8").trim()),
   },
