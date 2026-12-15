@@ -131,24 +131,26 @@ class Dex2jarRepairTest {
 
     @Test
     fun `Keiyoushi's elided lambda constructors are restored`() {
+        // R8 renames classes in each rebuild: after a re-pin, take the class Generated.a news up as java/lang/Object.
+        val elided = "r"
         val apk = apk("tachiyomi-en.mangapill-v*.apk")
         val jar = dex2jar(apk)
         val before = classes(jar)
-        assertTrue("new q" !in instructions(before.getValue("keiyoushi/source/Generated"), "a"))
-        assertTrue(constructors(before.getValue("q")).isEmpty())
+        assertTrue("new $elided" !in instructions(before.getValue("keiyoushi/source/Generated"), "a"))
+        assertTrue(constructors(before.getValue(elided)).isEmpty())
 
         val report = Dex2jarRepair.repair(apk, jar)
         println("MangaPill repair: $report")
 
         assertTrue(report.repaired >= 4, report.toString())
         assertTrue(report.skipped.isEmpty(), report.skipped.toString())
-        assertTrue("q" in report.constructorsAdded)
+        assertTrue(elided in report.constructorsAdded)
         assertEquals(before.size, report.framesRecomputed)
         val after = classes(jar)
         val generated = instructions(after.getValue("keiyoushi/source/Generated"), "a")
-        assertTrue("new q" in generated, generated.toString())
-        assertTrue("init q" in generated, generated.toString())
-        assertEquals(listOf("()V"), constructors(after.getValue("q")))
+        assertTrue("new $elided" in generated, generated.toString())
+        assertTrue("init $elided" in generated, generated.toString())
+        assertEquals(listOf("()V"), constructors(after.getValue(elided)))
         // nothing else lost
         assertEquals(before.keys, after.keys)
     }

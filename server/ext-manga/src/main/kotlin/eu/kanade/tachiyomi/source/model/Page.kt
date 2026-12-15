@@ -12,6 +12,10 @@ open class Page(
     // Deprecated but can't be deleted due to extensions
     @Transient var uri: Uri? = null,
 ) : ProgressListener {
+    // Madoyomi: tachiyomix 1.7's key of the music played with this page (Mihon's source-api), which extensions
+    // rebuilt against it set. Madoyomi plays no music and ignores it.
+    var musicKey: String? = null
+
     private val _progress = MutableStateFlow(0)
     val progress = _progress.asStateFlow()
 

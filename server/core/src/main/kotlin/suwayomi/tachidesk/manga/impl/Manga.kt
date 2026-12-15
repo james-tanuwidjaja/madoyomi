@@ -153,7 +153,7 @@ object Manga {
                     source,
                     fetchDetails = true,
                     fetchChapters = false,
-                ).manga
+                ).manga() // Madoyomi: SMangaUpdate's members are suspend functions since tachiyomix 1.7 (was .manga)
 
             updateMangaDatabase(mangaEntry, source, sManga)
         }
@@ -179,14 +179,15 @@ object Manga {
                 )
 
             if (updateManga) {
-                updateMangaDatabase(mangaEntry, source, mangaUpdate.manga)
+                // Madoyomi: SMangaUpdate's members are suspend functions since tachiyomix 1.7 (was .manga, .chapters)
+                updateMangaDatabase(mangaEntry, source, mangaUpdate.manga())
                 mangaEntry =
                     transaction {
                         MangaTable.selectAll().where { MangaTable.id eq mangaId }.first()
                     }
             }
             if (updateChapters) {
-                Chapter.updateChapterListDatabase(mangaEntry, mangaUpdate.chapters, source)
+                Chapter.updateChapterListDatabase(mangaEntry, mangaUpdate.chapters(), source)
             }
         }
     }

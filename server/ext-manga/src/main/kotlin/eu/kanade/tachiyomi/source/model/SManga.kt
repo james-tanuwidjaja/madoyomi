@@ -39,14 +39,25 @@ interface SManga : Serializable {
      */
     var memo: JsonObject
 
-    fun getGenres(): List<String>? {
-        if (genre.isNullOrBlank()) return null
-        return genre
-            ?.split(", ")
-            ?.map { it.trim() }
-            ?.filterNot { it.isBlank() }
-            ?.distinct()
-    }
+    // Madoyomi: tachiyomix 1.7's settable genres (Mihon's source-api), kept in genre. Was
+    // `fun getGenres(): List<String>?`, null when genre is blank; the JVM getter keeps its name and type.
+    var genres: List<String>
+        get() =
+            genre
+                ?.split(", ")
+                ?.map { it.trim() }
+                ?.filterNot { it.isBlank() }
+                ?.distinct()
+                .orEmpty()
+        set(value) {
+            genre =
+                value
+                    .map { it.trim() }
+                    .filterNot { it.isBlank() }
+                    .distinct()
+                    .joinToString()
+                    .ifEmpty { null }
+        }
 
     fun copy() =
         create().also {
