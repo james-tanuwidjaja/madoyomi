@@ -38,5 +38,6 @@ The switch at the top of the sidebar chooses **Anime** or **Manga**. Library, Up
 ## Get help
 
 - Questions and ideas: [Discussions](https://github.com/james-tanuwidjaja/madoyomi/discussions).
+- What's coming next: the [roadmap](/roadmap).
 - Something broken: [Troubleshooting and FAQ](/guide/troubleshooting) first, then a [bug report](https://github.com/james-tanuwidjaja/madoyomi/issues/new/choose).
 - The source code, releases and how to contribute: [Madoyomi on GitHub](https://github.com/james-tanuwidjaja/madoyomi).

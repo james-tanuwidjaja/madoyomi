@@ -185,6 +185,11 @@ a {
   margin-bottom: var(--space-1);
 }
 
+/* pages outside the numbered guide (the roadmap), set apart below it */
+.extra {
+  margin-top: var(--space-2);
+}
+
 /* search */
 
 .search {

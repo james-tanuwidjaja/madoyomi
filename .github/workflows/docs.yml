@@ -1,6 +1,7 @@
 # The user guide site (docs/) on GitHub Pages: https://james-tanuwidjaja.github.io/madoyomi/
 #
-# - A push to main that touches the site, its link check or this workflow builds and deploys it; Run workflow
+# - A push to main that touches the site, ROADMAP.md (the Roadmap page), its link check or this workflow builds and
+#   deploys it; Run workflow
 #   (workflow_dispatch) does the same on demand.
 # - A pull request that touches them runs the link check, its tests and the build, without deploying.
 # The link check (tools/check-docs-links.mjs) refuses links to anything but this repo, mpv, Tauri and the upstream
@@ -14,6 +15,7 @@ on:
     branches: [main]
     paths:
       - "docs/**"
+      - "ROADMAP.md"
       - "tools/check-docs-links*.mjs"
       - "VERSION"
       - "app/src/styles/tokens.css"
@@ -21,6 +23,7 @@ on:
   pull_request:
     paths:
       - "docs/**"
+      - "ROADMAP.md"
       - "tools/check-docs-links*.mjs"
       - "app/src/styles/tokens.css"
       - ".github/workflows/docs.yml"

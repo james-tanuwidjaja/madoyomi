@@ -4,8 +4,8 @@ import { fileURLToPath, URL } from "node:url";
 import process from "node:process";
 import { defineConfig, type Plugin } from "vite";
 import vue from "@vitejs/plugin-vue";
-import { renderGuide } from "./src/markdown.ts";
-import { pages } from "./src/pages.ts";
+import { renderGuide, repoLinks } from "./src/markdown.ts";
+import { pages, roadmapPage } from "./src/pages.ts";
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const outDir = here("../dist-docs");
@@ -15,8 +15,8 @@ const pageTitle = (title: string) => `${title} - Madoyomi user guide`;
 
 /**
  * GitHub Pages has no SPA fallback. Each guide page gets its own copy of index.html (guide/<slug>.html, which Pages
- * serves at /guide/<slug>) with the page's title, so a page opens with status 200 and search engines index it;
- * a 404.html copy serves every other path (the app shows its "Page not found").
+ * serves at /guide/<slug>; the roadmap's is roadmap.html) with the page's title, so a page opens with status 200 and
+ * search engines index it; a 404.html copy serves every other path (the app shows its "Page not found").
  */
 function staticPages(): Plugin {
   return {
@@ -26,14 +26,13 @@ function staticPages(): Plugin {
       if (!existsSync(index)) return;
       copyFileSync(index, join(outDir, "404.html"));
       const html = readFileSync(index, "utf8");
+      const titled = (title: string) =>
+        html.replace(/<title>[^<]*<\/title>/, `<title>${pageTitle(title)}</title>`);
       mkdirSync(join(outDir, "guide"), { recursive: true });
       for (const page of pages) {
-        const titled = html.replace(
-          /<title>[^<]*<\/title>/,
-          `<title>${pageTitle(page.title)}</title>`,
-        );
-        writeFileSync(join(outDir, "guide", `${page.slug}.html`), titled);
+        writeFileSync(join(outDir, "guide", `${page.slug}.html`), titled(page.title));
       }
+      writeFileSync(join(outDir, `${roadmapPage.path.slice(1)}.html`), titled(roadmapPage.title));
     },
   };
 }
@@ -47,7 +46,10 @@ function pngSize(src: string) {
   return { width: head.readUInt32BE(16), height: head.readUInt32BE(20) };
 }
 
-/** The guide's pages (guide/*.md) as Vue components: rendered HTML, with site-relative links under `base`. */
+/**
+ * The guide's pages (guide/*.md) and the roadmap (../ROADMAP.md) as Vue components: rendered HTML, with site-relative
+ * links under `base`. The roadmap's relative links (CHANGELOG.md) go to the files on GitHub.
+ */
 function guidePages(): Plugin {
   let base = "/";
   return {
@@ -58,7 +60,8 @@ function guidePages(): Plugin {
     },
     transform(code, id) {
       if (!id.endsWith(".md")) return null;
-      return { code: renderGuide(code, base, pngSize), map: null };
+      const source = id.endsWith("/ROADMAP.md") ? repoLinks(code) : code;
+      return { code: renderGuide(source, base, pngSize), map: null };
     },
   };
 }

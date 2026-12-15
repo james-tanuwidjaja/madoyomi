@@ -9,6 +9,7 @@ import { after, describe, it } from "node:test";
 import {
   anchorsOf,
   checkDocs,
+  checkRoadmap,
   checkUrl,
   extractSiteLinks,
   extractUrls,
@@ -96,7 +97,10 @@ describe("extractUrls", () => {
       "const url = `http://${host}:${port}`;",
     ].join("\n");
     assert.deepEqual(extractUrls(text), [
-      { url: "https://github.com/james-tanuwidjaja/madoyomi/releases/latest", line: 1 },
+      {
+        url: "https://github.com/james-tanuwidjaja/madoyomi/releases/latest",
+        line: 1,
+      },
       { url: "https://mpv.io/", line: 2 },
       { url: "https://tauri.app", line: 2 },
     ]);
@@ -123,17 +127,33 @@ describe("extractSiteLinks and anchorsOf", () => {
   });
 });
 
+describe("checkRoadmap", () => {
+  it("passes anchors, allowed URLs and files that exist", () => {
+    const text =
+      "[a](#next) [b](CHANGELOG.md#unreleased) [c](https://github.com/james-tanuwidjaja/madoyomi)";
+    assert.deepEqual(
+      checkRoadmap(text, (f) => f === "CHANGELOG.md"),
+      [],
+    );
+  });
+});
+
 describe("checkDocs", () => {
   const dir = mkdtempSync(join(tmpdir(), "docs-links-"));
   after(() => rmSync(dir, { recursive: true, force: true }));
 
-  function site(files) {
+  /** A site in <dir>/docs, and the repo files beside it (`repo`: ROADMAP.md, CHANGELOG.md...) in <dir>. */
+  function site(files, repo = {}) {
     rmSync(dir, { recursive: true, force: true });
-    for (const [path, content] of Object.entries(files)) {
-      mkdirSync(join(dir, path, ".."), { recursive: true });
-      writeFileSync(join(dir, path), content);
-    }
-    return checkDocs(dir);
+    const write = (root, entries) => {
+      for (const [path, content] of Object.entries(entries)) {
+        mkdirSync(join(root, path, ".."), { recursive: true });
+        writeFileSync(join(root, path), content);
+      }
+    };
+    write(join(dir, "docs"), files);
+    write(dir, repo);
+    return checkDocs(join(dir, "docs"));
   }
 
   it("passes a site whose links all resolve", () => {
@@ -181,6 +201,47 @@ describe("checkDocs", () => {
       "docs/public/other.png: images go in public/screenshots/, as PNGs only",
       `docs/public/screenshots/big.png: ${Math.round((MAX_PNG_BYTES + 1) / 1024)} KB, over the ${MAX_PNG_BYTES / 1024} KB limit`,
       "docs/public/screenshots/photo.jpg: images go in public/screenshots/, as PNGs only",
+    ]);
+  });
+
+  it("resolves /roadmap and its headings from the ROADMAP.md beside docs/", () => {
+    const problems = site(
+      { "guide/index.md": "# Home\n[Roadmap](/roadmap) [next](/roadmap#next)" },
+      {
+        "ROADMAP.md":
+          "# Roadmap\nIt moves to the [changelog](CHANGELOG.md).\n## Next\n- [ideas](https://github.com/james-tanuwidjaja/madoyomi/discussions)",
+        "CHANGELOG.md": "# Changelog",
+      },
+    );
+    assert.deepEqual(problems, []);
+  });
+
+  it("reports /roadmap without a ROADMAP.md, and a heading it doesn't have", () => {
+    assert.deepEqual(site({ "guide/index.md": "# Home\n[Roadmap](/roadmap)" }), [
+      "docs/guide/index.md:2: no such page: /roadmap (no ROADMAP.md)",
+    ]);
+    assert.deepEqual(
+      site({ "guide/index.md": "# Home\n[x](/roadmap#nope)" }, { "ROADMAP.md": "# Roadmap" }),
+      ["docs/guide/index.md:2: no heading #nope in ROADMAP.md"],
+    );
+  });
+
+  it("checks the links in ROADMAP.md, which the site renders", () => {
+    const problems = site(
+      { "guide/index.md": "# Home" },
+      {
+        "ROADMAP.md": [
+          "# Roadmap",
+          "[a](MISSING.md) [b](/guide/install)",
+          "[c](https://some-site.test/) [d](https://example.com/repo/index.min.json)",
+        ].join("\n"),
+      },
+    );
+    assert.deepEqual(problems, [
+      "ROADMAP.md:2: missing file: MISSING.md",
+      "ROADMAP.md:2: site path (it wouldn't work on GitHub): /guide/install",
+      "ROADMAP.md:3: external link not on the allowlist (tools/check-docs-links.mjs): https://some-site.test/",
+      `ROADMAP.md:3: looks like an extension repo or file (only ${PLACEHOLDER_REPO} is allowed): https://example.com/repo/index.min.json`,
     ]);
   });
 

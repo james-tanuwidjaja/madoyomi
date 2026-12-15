@@ -53,7 +53,7 @@ No. Madoyomi brings its own Java runtime, mpv, ffmpeg and yt-dlp.
 
 ### Is there a version for Linux, macOS, Android or iOS?
 
-Windows only for now. Linux is planned. iOS is an open question, because iOS can't run the backend or the extensions. On Android, use Mihon or Aniyomi. Ideas are welcome in [Discussions](https://github.com/james-tanuwidjaja/madoyomi/discussions).
+Windows only for now. Linux and iOS are on the [roadmap](/roadmap) as ideas still being explored: iOS can't run the backend or the extensions. On Android, use Mihon or Aniyomi. Ideas are welcome in [Discussions](https://github.com/james-tanuwidjaja/madoyomi/discussions).
 
 ### Will updating or uninstalling delete my library?
 

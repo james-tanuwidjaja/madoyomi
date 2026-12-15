@@ -6,18 +6,23 @@
 // - Never a release file (`/releases/download/`, `/releases/latest/download/`) or a versioned release: downloads go to `/releases/latest`.
 // - Never a repo-like URL (an extension index, an APK, raw.githubusercontent.com) other than the placeholder
 //   https://example.com/index.min.json.
-// - Site links (`/guide/<page>#anchor`) to pages and headings that exist; images to files in public/screenshots/.
+// - Site links (`/guide/<page>#anchor`, `/roadmap#anchor`) to pages and headings that exist; images to files in
+//   public/screenshots/.
+// - The roadmap page renders ../ROADMAP.md, so its URLs go through the same checks, and its relative links (to files
+//   in the repo, which the site sends to GitHub) must name files that exist.
 // - Images only as PNGs in public/screenshots/, each under MAX_PNG_BYTES.
 //
 //   node tools/check-docs-links.mjs [docs-dir]     exit code 1 and one line per problem when something is wrong
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { extname, join, relative, sep } from "node:path";
+import { dirname, extname, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { slugify } from "../docs/src/slug.ts";
 
 export const PLACEHOLDER_REPO = "https://example.com/index.min.json";
 export const MAX_PNG_BYTES = 300 * 1024;
+/** The site's path of the roadmap page, rendered from the repo's ROADMAP.md (docs/src/pages.ts). */
+export const ROADMAP_PATH = "/roadmap";
 
 const ALLOWED_PREFIXES = [
   "https://github.com/james-tanuwidjaja/madoyomi",
@@ -146,8 +151,35 @@ function walk(dir, files = []) {
   return files;
 }
 
-/** Every problem in the site under `docsDir`, as "file:line: message". */
-export function checkDocs(docsDir) {
+/**
+ * Every problem in ROADMAP.md (its text), as "ROADMAP.md:line: message": URLs as checkUrl, relative links to files
+ * that exist next to it (`exists(target)`), and no site paths, which wouldn't work on GitHub.
+ */
+export function checkRoadmap(text, exists) {
+  const problems = [];
+  text.split(/\r?\n/).forEach((line, i) => {
+    for (const m of line.matchAll(/\]\(([^)\s]+)\)/g)) {
+      const target = m[1];
+      if (/^https?:/.test(target) || target.startsWith("#")) continue;
+      if (target.startsWith("/")) {
+        problems.push(`ROADMAP.md:${i + 1}: site path (it wouldn't work on GitHub): ${target}`);
+      } else if (!exists(target.split("#")[0])) {
+        problems.push(`ROADMAP.md:${i + 1}: missing file: ${target}`);
+      }
+    }
+  });
+  for (const { url, line } of extractUrls(text)) {
+    const why = checkUrl(url);
+    if (why) problems.push(`ROADMAP.md:${line}: ${why}`);
+  }
+  return problems;
+}
+
+/**
+ * Every problem in the site under `docsDir`, as "file:line: message". `roadmapFile` is the ROADMAP.md the roadmap page
+ * renders (the repo's, next to docs/).
+ */
+export function checkDocs(docsDir, roadmapFile = join(docsDir, "..", "ROADMAP.md")) {
   const problems = [];
   const rel = (p) => relative(docsDir, p).split(sep).join("/");
   const report = (file, line, msg) =>
@@ -157,6 +189,12 @@ export function checkDocs(docsDir) {
   const pages = new Map();
   for (const f of readdirSync(guideDir)) {
     if (f.endsWith(".md")) pages.set(f.slice(0, -3), readFileSync(join(guideDir, f), "utf8"));
+  }
+  const roadmap = safeExists(roadmapFile) ? readFileSync(roadmapFile, "utf8") : null;
+  if (roadmap !== null) {
+    problems.push(
+      ...checkRoadmap(roadmap, (target) => safeExists(join(dirname(roadmapFile), target))),
+    );
   }
 
   for (const file of walk(docsDir)) {
@@ -194,6 +232,12 @@ export function checkDocs(docsDir) {
         else if (!safeExists(join(shotsDir, path.slice("/screenshots/".length)))) {
           report(file, line, `missing screenshot: ${target}`);
         }
+        continue;
+      }
+      if (path === ROADMAP_PATH) {
+        if (roadmap === null) report(file, line, `no such page: ${target} (no ROADMAP.md)`);
+        else if (hash && !anchorsOf(roadmap).has(hash))
+          report(file, line, `no heading #${hash} in ROADMAP.md`);
         continue;
       }
       let page;

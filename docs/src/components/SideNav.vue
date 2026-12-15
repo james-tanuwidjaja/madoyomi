@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
-import { pagePath, pages } from "../pages";
+import { pagePath, pages, roadmapPage } from "../pages";
 import { search } from "../search";
 
 const router = useRouter();
@@ -62,5 +62,8 @@ function onKey(e: KeyboardEvent) {
         </RouterLink>
       </li>
     </ol>
+    <RouterLink :to="roadmapPage.path" class="nav-link extra" active-class="current">
+      {{ roadmapPage.title }}
+    </RouterLink>
   </nav>
 </template>

@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
-import { pagePath, pages } from "./pages";
+import { pagePath, pages, roadmapPage } from "./pages";
 
 const modules = import.meta.glob<{ default: unknown }>("../guide/*.md");
 
@@ -17,6 +17,12 @@ const routes: RouteRecordRaw[] = [
     component: load(p.slug),
     meta: { title: p.title },
   })),
+  {
+    path: roadmapPage.path,
+    name: "roadmap",
+    component: () => import("../../ROADMAP.md"),
+    meta: { title: roadmapPage.title },
+  },
   {
     path: "/:pathMatch(.*)*",
     name: "not-found",
