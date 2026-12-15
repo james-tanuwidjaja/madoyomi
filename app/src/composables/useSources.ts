@@ -1,5 +1,5 @@
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/vue-query";
+import { useInfiniteQuery, useQuery, useQueryClient, type QueryClient } from "@tanstack/vue-query";
 import { useBackendStore } from "../stores/backend";
 import { browseSource, fetchSourceFilters, fetchSources } from "../api/operations";
 import type { BrowseType, FilterChange, MediaKind } from "../api/types";
@@ -40,6 +40,13 @@ const changedSources = new Set<string>();
 /** Marks a source whose preferences changed (composables/usePreferences.ts). */
 export function markSourceChanged(kind: MediaKind, sourceId: string) {
   changedSources.add(`${kind}:${sourceId}`);
+}
+
+/** After a browse or search of a source answered: reads the source list again if the source was marked changed. */
+export function noteBrowsed(queryClient: QueryClient, kind: MediaKind, sourceId: string) {
+  if (changedSources.delete(`${kind}:${sourceId}`)) {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.sources(kind), exact: true });
+  }
 }
 
 export interface BrowseParams {
@@ -87,9 +94,7 @@ export function useSourceBrowse(params: MaybeRefOrGetter<BrowseParams | null>) {
         query: k.query ?? undefined,
         filters: k.filters ?? undefined,
       });
-      if (changedSources.delete(`${k.kind}:${k.sourceId}`)) {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.sources(k.kind), exact: true });
-      }
+      noteBrowsed(queryClient, k.kind, k.sourceId);
       return page;
     },
     initialPageParam: 1,

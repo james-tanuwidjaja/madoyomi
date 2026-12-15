@@ -134,6 +134,8 @@ describe("fetchLibrary", () => {
         unreadCount: 7,
         lastReadAt: 1800,
         downloadCount: 2,
+        releasedAt: 0,
+        releasedFromSource: false,
       },
     ]);
   });
@@ -183,6 +185,87 @@ describe("fetchLibrary", () => {
     });
 
     expect((await fetchLibrary("manga"))[0]).toMatchObject({ unreadCount: 0, lastReadAt: 0 });
+  });
+
+  describe("releasedAt (the Date fetched sort)", () => {
+    const manga = (extra: object) => ({
+      id: 7,
+      title: "D",
+      thumbnailUrl: null,
+      inLibrary: true,
+      inLibraryAt: "9",
+      categories: { nodes: [] },
+      ...extra,
+    });
+    const anime = (extra: object) => ({
+      id: 8,
+      title: "E",
+      thumbnailUrl: null,
+      inLibrary: true,
+      inLibraryAt: "9",
+      categories: [],
+      ...extra,
+    });
+
+    it("takes a manga's newest chapter's source date, milliseconds to seconds", async () => {
+      client.gql.mockResolvedValue({
+        mangas: {
+          nodes: [
+            manga({
+              latestUploadedChapter: { uploadDate: "1765670400999" },
+              latestFetchedChapter: { fetchedAt: "1765000000" },
+            }),
+          ],
+        },
+      });
+      expect((await fetchLibrary("manga"))[0]).toMatchObject({
+        releasedAt: 1765670400,
+        releasedFromSource: true,
+      });
+    });
+
+    it("falls back to when a manga's newest chapter was fetched when the source gives no date", async () => {
+      client.gql.mockResolvedValue({
+        mangas: {
+          nodes: [
+            manga({
+              latestUploadedChapter: { uploadDate: "0" },
+              latestFetchedChapter: { fetchedAt: "1765000000" },
+            }),
+          ],
+        },
+      });
+      expect((await fetchLibrary("manga"))[0]).toMatchObject({
+        releasedAt: 1765000000,
+        releasedFromSource: false,
+      });
+    });
+
+    it("is 0 for a manga without chapters", async () => {
+      client.gql.mockResolvedValue({
+        mangas: { nodes: [manga({ latestUploadedChapter: null, latestFetchedChapter: null })] },
+      });
+      expect((await fetchLibrary("manga"))[0]).toMatchObject({ releasedAt: 0 });
+    });
+
+    it("reads an anime's latestUploadAt (ms) and latestFetchedAt (s) the same way", async () => {
+      client.gql.mockResolvedValue({
+        animes: {
+          nodes: [
+            anime({ id: 1, latestUploadAt: "1765324800000", latestFetchedAt: "1765400000" }),
+            anime({ id: 2, latestUploadAt: "0", latestFetchedAt: "1765100000" }),
+            anime({ id: 3, latestUploadAt: "0", latestFetchedAt: "0" }),
+          ],
+        },
+      });
+      expect(
+        (await fetchLibrary("anime")).map((e) => [e.id, e.releasedAt, e.releasedFromSource]),
+      ).toEqual([
+        [1, 1765324800, true],
+        [2, 1765100000, false],
+        [3, 0, false],
+      ]);
+    });
   });
 });
 

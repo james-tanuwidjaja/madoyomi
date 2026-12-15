@@ -13,6 +13,7 @@ import { createSubscriptionClient } from "../ws";
 import * as operations from "../operations";
 import type { Filter, Preference, SourceBase, SourcePreferenceChange } from "../types";
 import { changeFor, changeTaken, preferenceValue } from "../../utils/preferences";
+import { releaseDate } from "../../utils/releaseDate";
 import {
   defaultFilterState,
   filterChanges,
@@ -283,7 +284,8 @@ describe.skipIf(!baseUrl || !token)("operations against the live server", () => 
       expect(entries.length, `${kind} Popular of every usable source`).toBeGreaterThan(0);
       const { id, inLibrary: wasInLibrary } = entries[0];
 
-      // The refresh
+      // The refresh (and how many episodes or chapters it stored)
+      let items = 0;
       if (kind === "anime") {
         const { data, errors } = await client.gqlResult<{
           fetchAnimeAndEpisodes: {
@@ -292,6 +294,7 @@ describe.skipIf(!baseUrl || !token)("operations against the live server", () => 
           };
         }>(operations.FETCH_ANIME_AND_EPISODES_MUTATION, { id });
         expect(data?.fetchAnimeAndEpisodes.anime.id).toBe(id);
+        items = data?.fetchAnimeAndEpisodes.episodes.length ?? 0;
         expect(
           errors.every((e) => e.code === "SOURCE_FAILED"),
           String(errors[0]),
@@ -313,7 +316,10 @@ describe.skipIf(!baseUrl || !token)("operations against the live server", () => 
             ),
           )
           .then(
-            (d) => `${d.fetchChapters.chapters.length} chapters`,
+            (d) => {
+              items = d.fetchChapters.chapters.length;
+              return `${items} chapters`;
+            },
             (e: unknown) => {
               if (e instanceof ApiError && e.code === "SOURCE_FAILED")
                 return `${e.code} ${e.message}`;
@@ -328,7 +334,19 @@ describe.skipIf(!baseUrl || !token)("operations against the live server", () => 
         kind === "anime" ? operations.UPDATE_ANIME_MUTATION : operations.UPDATE_MANGA_MUTATION;
       const library = async () => {
         const d = await client.gql<
-          Record<string, { nodes: { id: number; inLibraryAt: string }[] }>
+          Record<
+            string,
+            {
+              nodes: {
+                id: number;
+                inLibraryAt: string;
+                latestUploadAt?: string;
+                latestFetchedAt?: string;
+                latestUploadedChapter?: { uploadDate: string } | null;
+                latestFetchedChapter?: { fetchedAt: string } | null;
+              }[];
+            }
+          >
         >(kind === "anime" ? operations.LIBRARY_ANIME_QUERY : operations.LIBRARY_MANGA_QUERY);
         return d[kind === "anime" ? "animes" : "mangas"].nodes;
       };
@@ -344,6 +362,15 @@ describe.skipIf(!baseUrl || !token)("operations against the live server", () => 
         const row = (await library()).find((e) => e.id === id);
         expect(row, `${kind} #${id} in the library list`).toBeTruthy();
         expect(Number(row!.inLibraryAt)).toBeGreaterThan(0);
+        // Date fetched: with episodes or chapters stored, the entry has a date (the source's, or the fetch's)
+        const released =
+          kind === "anime"
+            ? releaseDate(row!.latestUploadAt, row!.latestFetchedAt)
+            : releaseDate(
+                row!.latestUploadedChapter?.uploadDate,
+                row!.latestFetchedChapter?.fetchedAt,
+              );
+        if (items > 0) expect(released.at, `${kind} #${id} Date fetched`).toBeGreaterThan(0);
 
         await client.gql(update, { id, inLibrary: false });
         expect((await library()).some((e) => e.id === id)).toBe(false);

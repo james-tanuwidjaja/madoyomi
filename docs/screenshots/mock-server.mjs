@@ -77,8 +77,13 @@ function browse(kind, input) {
   const list = kind === "anime" ? data.anime : data.manga;
   const page = input?.page ?? 1;
   let items = input?.type === "LATEST" ? [...list].reverse() : list;
+  // a search is the source's own (global search asks each source in turn)
   if (input?.query)
-    items = items.filter((e) => e.title.toLowerCase().includes(input.query.toLowerCase()));
+    items = items.filter(
+      (e) =>
+        e.title.toLowerCase().includes(input.query.toLowerCase()) &&
+        (input.source == null || String(e.sourceId) === String(input.source)),
+    );
   items = items.slice((page - 1) * 18, page * 18);
   return { hasNextPage: false, items };
 }

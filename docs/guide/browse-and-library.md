@@ -19,6 +19,18 @@ Once an extension is installed and trusted, its sources appear in **Browse**. Fr
 
 Titles already in your library carry an **In library** badge.
 
+## Search all sources
+
+To look for a title everywhere at once, type it in the **Search all anime sources** box at the top of **Browse** (it says manga when the sidebar is on manga) and press <kbd>Enter</kbd>.
+
+- Each source gets a row, in the same order as Browse (pinned sources first). A row fills in as soon as its source answers: its titles, **Nothing found**, or an error with **Try again** for that source alone. Up to five sources are asked at a time.
+- Anime and manga stay apart: only the sources of the kind chosen in the sidebar are searched. Switch the kind and the same search runs on the other kind's sources.
+- **Pinned only** searches just your pinned sources (pin them in Browse with **☆**). **Hide sources with no results** keeps only the rows with titles. Both are remembered, separately for anime and manga.
+- Click a source's name to open that source with the same search, to see more results or use its filters.
+- Sources that can't be searched yet (untrusted, or not loaded) are listed at the bottom with **Open in Extensions**.
+
+![Searching all anime sources](/screenshots/global-search-anime.png)
+
 ## Add a title to your library
 
 1. Click a title to open its page: cover, author, status, genres, description, and the list of episodes or chapters.
@@ -51,7 +63,9 @@ Entries in no category are in **Default**.
 
 ## Your library
 
-**Library** shows your titles with a tab per category and how many episodes or chapters are left (the number on each cover). Choose the order with **Sort** (date added, title, unwatched or unread, last watched or read) and the direction button next to it.
+**Library** shows your titles with a tab per category and how many episodes or chapters are left (the number on each cover). Choose the order with **Sort** (date added, date fetched, title, unwatched or unread, last watched or read) and the direction button next to it.
+
+**Date fetched** puts the titles with the newest episode or chapter first, by the release date their source gives for it. When a source gives no dates, Madoyomi uses the day it first fetched that episode or chapter. Titles you haven't opened or updated yet have nothing to go by and come last. Point at a cover to see its date.
 
 ![The anime library with its categories](/screenshots/library-anime.png)
 

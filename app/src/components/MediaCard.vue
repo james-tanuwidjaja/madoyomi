@@ -15,7 +15,8 @@ import type { EntrySummary } from "../api/types";
  * the card is a toggle button instead of a link, `selected` marks it, and a click emits `select` with the event (for
  * Shift+click ranges). `count`: the unwatched/unread badge, shown above 0. `newCount`:
  * the "N new" mark of an entry a library update check found new items in, until it is opened. `downloaded`:
- * How many of its chapters (or episodes) are downloaded, shown above 0.
+ * How many of its chapters (or episodes) are downloaded, shown above 0. `detail`: a line added to the card's tooltip
+ * under the title (the Library's release date).
  */
 const props = defineProps<{
   entry: EntrySummary;
@@ -25,6 +26,7 @@ const props = defineProps<{
   count?: number;
   newCount?: number;
   downloaded?: number;
+  detail?: string;
 }>();
 const emit = defineEmits<{ select: [event: MouseEvent] }>();
 
@@ -53,7 +55,7 @@ const countLabel = computed(() => {
     :class="{ selectable, selected }"
     data-testid="media-card"
     :data-id="entry.id"
-    :title="entry.title"
+    :title="detail ? `${entry.title}\n${detail}` : entry.title"
     @click="selectable && emit('select', $event)"
   >
     <span class="cover">

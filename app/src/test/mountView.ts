@@ -22,6 +22,7 @@ export function createTestRouter() {
     routes: [
       { path: "/manga/:id/read/:chapterId", name: "reader", component: Empty },
       { path: "/manga/:id", name: "manga", component: Empty },
+      { path: "/browse/search", name: "global-search", component: Empty },
       { path: "/:any(.*)*", component: Empty },
     ],
   });

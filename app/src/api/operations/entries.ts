@@ -1,4 +1,5 @@
 import { api, ApiError } from "../client";
+import { releaseDate } from "../../utils/releaseDate";
 import type {
   Anime,
   AnimeRefresh,
@@ -277,6 +278,8 @@ export const LIBRARY_ANIME_QUERY = /* GraphQL */ `
         }
         unwatchedCount
         lastSeenAt
+        latestUploadAt
+        latestFetchedAt
         downloadCount
       }
     }
@@ -296,6 +299,12 @@ export const LIBRARY_MANGA_QUERY = /* GraphQL */ `
         unreadCount
         lastReadChapter {
           lastReadAt
+        }
+        latestUploadedChapter {
+          uploadDate
+        }
+        latestFetchedChapter {
+          fetchedAt
         }
         downloadCount
       }
@@ -450,7 +459,14 @@ export async function updateChapters(ids: number[], patch: ChapterPatch): Promis
 
 type LibraryNode = Omit<
   LibraryEntry,
-  "kind" | "inLibraryAt" | "categoryIds" | "unreadCount" | "lastReadAt" | "downloadCount"
+  | "kind"
+  | "inLibraryAt"
+  | "categoryIds"
+  | "unreadCount"
+  | "lastReadAt"
+  | "downloadCount"
+  | "releasedAt"
+  | "releasedFromSource"
 > & {
   inLibraryAt: string;
   /** `[{id}]` for anime, `{nodes: [{id}]}` for manga (upstream's node list). */
@@ -458,9 +474,14 @@ type LibraryNode = Omit<
   /** Anime: Madoyomi's counts. */
   unwatchedCount?: number;
   lastSeenAt?: string;
+  /** Anime: the newest episode's `date_upload` (ms) and first fetch (s). */
+  latestUploadAt?: string;
+  latestFetchedAt?: string;
   /** Manga: upstream's. */
   unreadCount?: number;
   lastReadChapter?: { lastReadAt: string } | null;
+  latestUploadedChapter?: { uploadDate: string } | null;
+  latestFetchedChapter?: { fetchedAt: string } | null;
   downloadCount?: number;
 };
 
@@ -479,17 +500,29 @@ export async function fetchLibrary(kind: MediaKind, signal?: AbortSignal): Promi
       lastSeenAt,
       unreadCount,
       lastReadChapter,
+      latestUploadAt,
+      latestFetchedAt,
+      latestUploadedChapter,
+      latestFetchedChapter,
       downloadCount,
       ...n
-    }) => ({
-      ...n,
-      kind,
-      downloadCount: downloadCount ?? 0,
-      inLibraryAt: Number(n.inLibraryAt),
-      categoryIds: (Array.isArray(categories) ? categories : categories.nodes).map((c) => c.id),
-      unreadCount: (kind === "anime" ? unwatchedCount : unreadCount) ?? 0,
-      lastReadAt: Number((kind === "anime" ? lastSeenAt : lastReadChapter?.lastReadAt) ?? 0),
-    }),
+    }) => {
+      const released =
+        kind === "anime"
+          ? releaseDate(latestUploadAt, latestFetchedAt)
+          : releaseDate(latestUploadedChapter?.uploadDate, latestFetchedChapter?.fetchedAt);
+      return {
+        ...n,
+        kind,
+        downloadCount: downloadCount ?? 0,
+        inLibraryAt: Number(n.inLibraryAt),
+        categoryIds: (Array.isArray(categories) ? categories : categories.nodes).map((c) => c.id),
+        unreadCount: (kind === "anime" ? unwatchedCount : unreadCount) ?? 0,
+        lastReadAt: Number((kind === "anime" ? lastSeenAt : lastReadChapter?.lastReadAt) ?? 0),
+        releasedAt: released.at,
+        releasedFromSource: released.fromSource,
+      };
+    },
   );
 }
 

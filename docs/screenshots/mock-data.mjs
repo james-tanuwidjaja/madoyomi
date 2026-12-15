@@ -378,6 +378,9 @@ export function libraryAnime() {
         categories: (entryCategories[a.id] ?? []).map((id) => ({ id })),
         unwatchedCount: eps.filter((e) => !e.isWatched).length,
         lastSeenAt: watched[a.id] ? sec(NOW - a.id * 5 * HOUR) : "0",
+        // the Date fetched sort: the newest episode's date (ms) and first fetch (s)
+        latestUploadAt: String(NOW - ((a.id * 5) % 11) * DAY),
+        latestFetchedAt: sec(NOW - ((a.id * 5) % 11) * DAY + HOUR),
         downloadCount: eps.filter((e) => e.downloaded).length,
       };
     });
@@ -393,6 +396,8 @@ export function libraryManga() {
         categories: { nodes: (entryCategories[m.id] ?? []).map((id) => ({ id })) },
         unreadCount: chs.filter((c) => !c.isRead).length,
         lastReadChapter: read[m.id] ? { lastReadAt: sec(NOW - (m.id - 100) * 4 * HOUR) } : null,
+        latestUploadedChapter: { uploadDate: String(NOW - ((m.id * 3) % 13) * DAY) },
+        latestFetchedChapter: { fetchedAt: sec(NOW - ((m.id * 3) % 13) * DAY + HOUR) },
         downloadCount: chs.filter((c) => c.isDownloaded).length,
       };
     });
