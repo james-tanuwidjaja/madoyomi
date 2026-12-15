@@ -1,0 +1,105 @@
+# The user guide site (docs/) on GitHub Pages: https://james-tanuwidjaja.github.io/madoyomi/
+#
+# - A push to main that touches the site, its link check or this workflow builds and deploys it; Run workflow
+#   (workflow_dispatch) does the same on demand.
+# - A pull request that touches them runs the link check, its tests and the build, without deploying.
+# The link check (tools/check-docs-links.mjs) refuses links to anything but this repo, mpv, Tauri and the upstream
+# projects, any release file or versioned release, and any extension repo URL but the placeholder. The screenshots in
+# docs/public/screenshots/ are committed; this workflow doesn't take them (CONTRIBUTING.md, "The user guide").
+# Actions are pinned by commit (the tag in the comment).
+name: Docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "tools/check-docs-links*.mjs"
+      - "VERSION"
+      - "app/src/styles/tokens.css"
+      - ".github/workflows/docs.yml"
+  pull_request:
+    paths:
+      - "docs/**"
+      - "tools/check-docs-links*.mjs"
+      - "app/src/styles/tokens.css"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time; a running one is never cancelled.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: "26.13.0"
+  PNPM_VERSION: "12.16.1"
+  FORCE_COLOR: "0"
+
+jobs:
+  build:
+    name: Check links and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+
+      - name: Set up pnpm ${{ env.PNPM_VERSION }} (store cache)
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: ${{ env.PNPM_VERSION }}
+          cache: true
+          cache_dependency_path: docs/pnpm-lock.yaml
+          package_json_file: docs/package.json
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Link check
+        run: pnpm check-links
+
+      - name: Link check tests
+        run: pnpm test
+
+      - name: Build (base /madoyomi/)
+        run: pnpm build
+        env:
+          DOCS_BASE: /madoyomi/
+
+      - name: Upload the Pages artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: dist-docs
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

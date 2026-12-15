@@ -12,7 +12,7 @@ Thanks for helping. Madoyomi is a Windows desktop app (Tauri 2 + Vue 3) with a K
 ## Ground rules
 
 - **No extension repos or content.** Madoyomi ships with no repos and no extensions, and never links to or provides them: not in code, tests, docs, issues or pull requests. Tests use local fixtures or the URLs a script already takes as a parameter.
-- **No binaries in git:** no APKs, `.dex` files, jars (except the Gradle wrapper's), `.pb` files, tool binaries, fonts or test images (restored by `tools/fetch-upstream-assets.ps1`), installers, logs, zips or heap dumps. `.gitignore` covers the usual places.
+- **No binaries in git:** no APKs, `.dex` files, jars (except the Gradle wrapper's), `.pb` files, tool binaries, fonts or test images (restored by `tools/fetch-upstream-assets.ps1`), installers, logs, zips or heap dumps. `.gitignore` covers the usual places. The one exception is the user guide's screenshots: small PNGs in `docs/public/screenshots/` only, made from made-up data (see [The user guide](#the-user-guide-docs)).
 - **Upstream code:** when you change a file that came from Suwayomi-Server (or Mihon/Aniyomi), mark the edit with a `// Madoyomi:` comment and list it in [server/UPSTREAM.md](server/UPSTREAM.md). New code goes under the `madoyomi.*` packages.
 - **Using an AI assistant?** It should follow [AGENTS.md](AGENTS.md), the ground rules for AI coding agents (most tools read it by themselves; Claude reads it through `CLAUDE.md`). You are still responsible for the change: review it and run the checks yourself.
 - **License:** contributions are under the project's license, [MPL-2.0](LICENSE). Keep the license headers of files derived from upstream projects.
@@ -64,8 +64,9 @@ Every change to upstream Suwayomi-Server is listed in [server/UPSTREAM.md](serve
 | [`app/`](app/) | Tauri 2 shell (Rust, `src-tauri/`: backend sidecar lifecycle) + Vue 3 UI (`src/`: the app shell and routes; the Repos, Extensions, Browse, source, Details, Library and Settings screens; the filter and preference renderers; the typed API client and WebSocket in `api/`; vue-query hooks in `composables/`; the startup splash and error screens; design tokens; the video picker, live progress and bulk marks on episodes, the player settings; the manga reader. See [app/README.md](app/README.md)) |
 | [`server/`](server/) | Kotlin/JVM backend (Madoyomi-Server): extension host, API, DB. A fork of Suwayomi-Server at `7b061be`, rebranded and running in sidecar mode. Every change to upstream is listed in [server/UPSTREAM.md](server/UPSTREAM.md). Modules are listed below. |
 | [`player/`](player/) | mpv's config dir for Madoyomi (`mpv.conf`, `input.conf`, `scripts/madoyomi-window.lua`) and the contract between the backend and mpv ([IPC.md](player/IPC.md)) |
+| [`docs/`](docs/) | The user guide site (Vite + Vue, its own `package.json`), deployed to GitHub Pages by [`.github/workflows/docs.yml`](.github/workflows/docs.yml): the pages in `guide/` (markdown), the site in `src/`, the screenshots in `public/screenshots/` and the script that captures them in `screenshots/`. See [The user guide](#the-user-guide-docs) |
 | [`spikes/`](spikes/) | Early throwaway code: `index.pb` parser, Suwayomi GraphQL smoke test, anime extension harness, mpv playback check, Tauri sidecar |
-| [`tools/`](tools/) | Dev scripts (tracked): `fetch-upstream-assets.ps1`, `fetch-test-apks.ps1`, `run-server.ps1`, the release scripts (`jlink.ps1` with its runtime check `lib/JreProbe.java`, `fetch-binaries.ps1` with the pins and license texts in `binaries.json`, `build-release.ps1`, and `version.ps1`, which keeps `VERSION` and its copies in step; `check-release.ps1`, `verify-updater.mjs`, `release-notes.mjs` and `scan-secrets.mjs`, used by the release workflow in `.github/workflows/`; `lib/changelog.mjs`, the CHANGELOG section `release-notes.mjs` reads, tested in the app's suite), `smoke-api.ps1` (the end-to-end API test against real repos) and its helpers in `lib/MadoyomiServer.ps1`, and `compat-test/` (the top-20 anime and manga-sample lists, the static compatibility scan, the compatibility harness `run-compat.ps1` for anime and manga with its triage file and its reports in `compat-test/reports/`, and `lib/HprofLoaderRoots.java`, a heap-dump reader that shows what keeps an uninstalled extension in memory). Local binaries (`tools/bin/`), test APKs (`tools/apks/`, `tools/compat-test/apks/`) and upstream checkouts (`tools/upstream/`) are gitignored, and so is what a release bundles (`app/src-tauri/resources/`). |
+| [`tools/`](tools/) | Dev scripts (tracked): `fetch-upstream-assets.ps1`, `fetch-test-apks.ps1`, `run-server.ps1`, the release scripts (`jlink.ps1` with its runtime check `lib/JreProbe.java`, `fetch-binaries.ps1` with the pins and license texts in `binaries.json`, `build-release.ps1`, and `version.ps1`, which keeps `VERSION` and its copies in step; `check-release.ps1`, `verify-updater.mjs`, `release-notes.mjs` and `scan-secrets.mjs`, used by the release workflow in `.github/workflows/`; `lib/changelog.mjs`, the CHANGELOG section `release-notes.mjs` reads, tested in the app's suite), `check-docs-links.mjs` (the user guide's link check, with its test), `smoke-api.ps1` (the end-to-end API test against real repos) and its helpers in `lib/MadoyomiServer.ps1`, and `compat-test/` (the top-20 anime and manga-sample lists, the static compatibility scan, the compatibility harness `run-compat.ps1` for anime and manga with its triage file and its reports in `compat-test/reports/`, and `lib/HprofLoaderRoots.java`, a heap-dump reader that shows what keeps an uninstalled extension in memory). Local binaries (`tools/bin/`), test APKs (`tools/apks/`, `tools/compat-test/apks/`) and upstream checkouts (`tools/upstream/`) are gitignored, and so is what a release bundles (`app/src-tauri/resources/`). |
 
 The backend in `server/` is a Gradle multi-module project:
 
@@ -229,6 +230,23 @@ Backend commands. Run the Gradle ones from `server/`, with `JAVA_HOME` set to `t
 | `.\tools\compat-test\run-compat.ps1 -NoBuild` (from the repo root) | Compatibility harness (`-Java <java.exe>` runs it on another runtime, e.g. the jlink one, with `-Report` for the output): run the top 20 anime extensions on the real server jar (about 8 min, needs internet access), with process health, into [`tools/compat-test/reports/anime-compat.md`](tools/compat-test/reports/anime-compat.md). Per extension it also round-trips a preference and runs a filtered search, and after uninstalling all of them it reports what still keeps their code in memory (a heap dump, read by `lib/HprofLoaderRoots.java`). `-Only <names>` reruns a few into `tools/compat-test/out/`; `-ReportOnly` redraws the report after a `triage.txt` edit |
 | `.\tools\compat-test\run-compat.ps1 -NoBuild -Kind Manga` (from the repo root) | The same harness over the 10-extension manga sample (popular, details and chapters, pages, a page image) into [`tools/compat-test/reports/manga-compat.md`](tools/compat-test/reports/manga-compat.md): the "no regression in manga" check (about 2 min) |
 
+### The user guide (docs/)
+
+The user guide at https://james-tanuwidjaja.github.io/madoyomi/ is built from `docs/`, which has its own `package.json` and lockfile. Run these from `docs/` after `pnpm install`:
+
+| Command | What it does |
+|---|---|
+| `pnpm dev` | The site at http://localhost:5180, with hot reload |
+| `pnpm build` | Type-check and build the site into `dist-docs/` at the repo root (gitignored). `DOCS_BASE=/madoyomi/` builds it for GitHub Pages, as CI does; `pnpm preview` serves the build |
+| `pnpm check-links` | `tools/check-docs-links.mjs`: every link, anchor and image of the guide resolves; external links are on its allowlist; download links only go to the latest release page (never a release file); the only repo URL is the placeholder `https://example.com/index.min.json`; screenshots are PNGs under 300 KB |
+| `pnpm test` | The link check's tests |
+| `pnpm typecheck` / `pnpm format:check` | `vue-tsc` / Prettier |
+| `pnpm screenshots [names]` | Recapture the screenshots (all, or the named ones) into `public/screenshots/`: starts the app's UI (`app/`, port 1430) against a fake backend with made-up data (`screenshots/mock-server.mjs`, port 4567) and shoots it with Playwright in Edge (`DOCS_BROWSER` points at another Chromium). Needs `pnpm install` in `app/` too. `pnpm mock` runs the fake backend alone |
+
+A page is a markdown file in `docs/guide/`, listed in `docs/src/pages.ts` (the sidebar's order). The mock data in `docs/screenshots/mock-data.mjs` is made up: never put a real title, cover, repo, extension or site in it. The installer, SmartScreen and mpv window shots aren't captured by the script; they come from the real installer and mpv, with made-up data.
+
+Pushes to `main` that touch `docs/` deploy the site; pull requests run the link check, its tests and the build without deploying.
+
 ## Before you open a pull request
 
 From `app/`:
@@ -250,6 +268,8 @@ cargo test
 ```
 
 From `server/`, with `JAVA_HOME` set to `tools/bin/jdk-21` (for backend changes): `.\gradlew.bat build` (ktlint and every test). Tests that need the extension APKs skip without `tools/apks/` (`.\tools\fetch-test-apks.ps1` downloads them).
+
+From `docs/` (for changes to the user guide): `pnpm check-links`, `pnpm test`, `pnpm format:check` and `pnpm build`, and recapture the screenshots a UI change shows (`pnpm screenshots <names>`).
 
 For a version change: `.\tools\version.ps1` from the repo root. CI runs all of these on a release tag (see [RELEASING.md](RELEASING.md)). The live checks (`tools/smoke-api.ps1`, the live spec and the compatibility harness) need real sites and internet access, so they aren't part of CI; run the ones that cover what you changed.
 
