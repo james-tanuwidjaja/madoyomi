@@ -106,6 +106,14 @@ function onContentClick(e: MouseEvent) {
     </aside>
     <div v-if="menuOpen" class="scrim" @click="menuOpen = false" />
     <main id="content" class="content" @click="onContentClick">
+      <aside class="logo-call" aria-label="Help wanted" data-testid="logo-call">
+        <strong>Wanted: a logo.</strong> Madoyomi doesn't have a logo yet; the app still uses
+        Tauri's default icon. If you'd like to design one, say hello in
+        <a :href="`${REPO}/discussions/categories/ideas`" target="_blank" rel="noopener"
+          >Discussions &rarr; Ideas</a
+        >. It's needed as the app and installer icon (it has to read well at 16 px), on the release
+        page, at the top of the README and on this site.
+      </aside>
       <RouterView :key="route.path" />
       <PrevNext />
       <footer class="footer">

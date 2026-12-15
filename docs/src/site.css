@@ -254,6 +254,21 @@ a {
   padding: var(--space-6) var(--space-6) var(--space-4);
 }
 
+/* The call for a logo, above every page */
+.logo-call {
+  margin-bottom: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-left: 4px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.logo-call a {
+  color: var(--color-accent);
+}
+
+.logo-call,
 .prose,
 .prevnext,
 .footer {
