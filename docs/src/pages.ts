@@ -19,3 +19,6 @@ export const pages: readonly GuidePage[] = [
 ];
 
 export const pagePath = (slug: string) => `/guide/${slug}`;
+
+/** The roadmap: a page outside the numbered guide, rendered from the repo's ROADMAP.md. */
+export const roadmapPage = { path: "/roadmap", title: "Roadmap" } as const;

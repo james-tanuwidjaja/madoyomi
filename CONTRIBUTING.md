@@ -5,7 +5,7 @@ Thanks for helping. Madoyomi is a Windows desktop app (Tauri 2 + Vue 3) with a K
 ## Where to start
 
 - **Found a bug, or want a feature?** Open an issue with one of the [issue forms](https://github.com/james-tanuwidjaja/madoyomi/issues/new/choose). For a bug, attach the zip from **Settings → Backend → Export logs**.
-- **A question, or a bigger idea** (a new platform, a large feature, a change of direction)? Start in [Discussions](https://github.com/james-tanuwidjaja/madoyomi/discussions): Q&A for questions, Ideas for plans. Agreeing on the approach there first saves a pull request that can't be merged.
+- **A question, or a bigger idea** (a new platform, a large feature, a change of direction)? Start in [Discussions](https://github.com/james-tanuwidjaja/madoyomi/discussions): Q&A for questions, Ideas for plans. Agreeing on the approach there first saves a pull request that can't be merged. What's already planned is in the [roadmap](ROADMAP.md).
 - **A security problem?** Don't open an issue: see [SECURITY.md](SECURITY.md).
 - **Want to write code?** Look for an open issue, or comment on one to say you're on it. Small fixes can go straight to a pull request.
 
@@ -238,14 +238,14 @@ The user guide at https://james-tanuwidjaja.github.io/madoyomi/ is built from `d
 |---|---|
 | `pnpm dev` | The site at http://localhost:5180, with hot reload |
 | `pnpm build` | Type-check and build the site into `dist-docs/` at the repo root (gitignored). `DOCS_BASE=/madoyomi/` builds it for GitHub Pages, as CI does; `pnpm preview` serves the build |
-| `pnpm check-links` | `tools/check-docs-links.mjs`: every link, anchor and image of the guide resolves; external links are on its allowlist; download links only go to the latest release page (never a release file); the only repo URL is the placeholder `https://example.com/index.min.json`; screenshots are PNGs under 300 KB |
+| `pnpm check-links` | `tools/check-docs-links.mjs`: every link, anchor and image of the guide resolves (and the links in `ROADMAP.md`); external links are on its allowlist; download links only go to the latest release page (never a release file); the only repo URL is the placeholder `https://example.com/index.min.json`; screenshots are PNGs under 300 KB |
 | `pnpm test` | The link check's tests |
 | `pnpm typecheck` / `pnpm format:check` | `vue-tsc` / Prettier |
 | `pnpm screenshots [names]` | Recapture the screenshots (all, or the named ones) into `public/screenshots/`: starts the app's UI (`app/`, port 1430) against a fake backend with made-up data (`screenshots/mock-server.mjs`, port 4567) and shoots it with Playwright in Edge (`DOCS_BROWSER` points at another Chromium). Needs `pnpm install` in `app/` too. `pnpm mock` runs the fake backend alone |
 
-A page is a markdown file in `docs/guide/`, listed in `docs/src/pages.ts` (the sidebar's order). The mock data in `docs/screenshots/mock-data.mjs` is made up: never put a real title, cover, repo, extension or site in it. The installer, SmartScreen and mpv window shots aren't captured by the script; they come from the real installer and mpv, with made-up data.
+A page is a markdown file in `docs/guide/`, listed in `docs/src/pages.ts` (the sidebar's order). The Roadmap page (`/roadmap`, below the numbered pages) is rendered from the repo's [ROADMAP.md](ROADMAP.md): edit that file, not a page in `docs/`. Its relative links (`CHANGELOG.md`) open the file on GitHub. The mock data in `docs/screenshots/mock-data.mjs` is made up: never put a real title, cover, repo, extension or site in it. The installer, SmartScreen and mpv window shots aren't captured by the script; they come from the real installer and mpv, with made-up data.
 
-Pushes to `main` that touch `docs/` deploy the site; pull requests run the link check, its tests and the build without deploying.
+Pushes to `main` that touch `docs/` or `ROADMAP.md` deploy the site; pull requests run the link check, its tests and the build without deploying.
 
 ## Before you open a pull request
 

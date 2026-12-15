@@ -41,13 +41,9 @@ A step-by-step [user guide](https://james-tanuwidjaja.github.io/madoyomi/) with 
 - **Backups:** your library, progress, history, repos, extensions and settings in one file, now or on a schedule. Restores the manga of a Mihon or Aniyomi backup too.
 - **App updater:** opt-in update checks, with the release notes and signed updates.
 
-## Platforms and plans
+## Roadmap
 
-- **Windows:** supported now (Windows 11, 64-bit).
-- **Linux:** planned. It's feasible: Tauri, the JVM backend and mpv all run on Linux. It needs a Linux build of the bundled runtime and tools, packaging (AppImage, .deb/.rpm or Flatpak), CI on Linux, and the per-OS paths in the desktop shell.
-- **iOS:** an open research question. iOS can't run the JVM backend or the converted (dex2jar) extensions: there is no JIT, no child processes, and the App Store rules forbid it. It would need another architecture, for example the backend running on a home server.
-
-Ideas and help are welcome in [Discussions → Ideas](https://github.com/james-tanuwidjaja/madoyomi/discussions/categories/ideas).
+What's coming next is in the [roadmap](ROADMAP.md), also on the [user guide site](https://james-tanuwidjaja.github.io/madoyomi/roadmap); what changed is in the [changelog](CHANGELOG.md). Ideas and help are welcome in [Discussions → Ideas](https://github.com/james-tanuwidjaja/madoyomi/discussions/categories/ideas).
 
 ## Help and community
 

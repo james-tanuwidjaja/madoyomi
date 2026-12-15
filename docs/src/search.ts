@@ -1,4 +1,5 @@
-import { pagePath, pages } from "./pages";
+import { pagePath, pages, roadmapPage } from "./pages";
+import roadmap from "../../ROADMAP.md?raw";
 import { slugify } from "./slug";
 
 /** One searchable part of a page: its title, or a `##`/`###` section. */
@@ -55,9 +56,12 @@ export function sectionsOf(title: string, path: string, md: string): SearchEntry
   return out;
 }
 
-export const index: SearchEntry[] = pages.flatMap((p) =>
-  sectionsOf(p.title, pagePath(p.slug), raw[`../guide/${p.slug}.md`] ?? ""),
-);
+export const index: SearchEntry[] = [
+  ...pages.flatMap((p) =>
+    sectionsOf(p.title, pagePath(p.slug), raw[`../guide/${p.slug}.md`] ?? ""),
+  ),
+  ...sectionsOf(roadmapPage.title, roadmapPage.path, roadmap),
+];
 
 /** Entries that hold every word of the query (headings first), with a snippet around the first match. */
 export function search(query: string, entries: SearchEntry[] = index, limit = 8): SearchHit[] {

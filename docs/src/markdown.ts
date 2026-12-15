@@ -2,6 +2,20 @@ import MarkdownIt from "markdown-it";
 import anchor from "markdown-it-anchor";
 import { slugify } from "./slug.ts";
 
+/** Where the site sends a relative link of the repo's own markdown (ROADMAP.md): the file on GitHub. */
+export const REPO_BLOB = "https://github.com/james-tanuwidjaja/madoyomi/blob/main/";
+
+/**
+ * Rewrites the relative links of a markdown file at the repo's root (`[changelog](CHANGELOG.md)`) to the file on
+ * GitHub, so they still work on the site. Absolute URLs, site paths (`/...`) and anchors (`#...`) stay as they are.
+ */
+export function repoLinks(source: string): string {
+  return source.replace(
+    /\]\((?!https?:|\/|#)([^)\s]+)\)/g,
+    (_, href: string) => `](${REPO_BLOB}${href})`,
+  );
+}
+
 /** An image's size in pixels, for its `width` and `height`, or null when it isn't known. */
 export type SizeOf = (src: string) => { width: number; height: number } | null;
 
