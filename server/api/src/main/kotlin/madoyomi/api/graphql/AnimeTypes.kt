@@ -122,6 +122,18 @@ class AnimeType(
     fun lastSeenAt(dataFetchingEnvironment: DataFetchingEnvironment): CompletableFuture<Long> =
         dataFetchingEnvironment.getValueFromDataLoader<Int, AnimeHistory.Stats>("AnimeStatsDataLoader", id).thenApply { it.lastSeenAt }
 
+    @GraphQLDescription(
+        "Epoch milliseconds of the newest date_upload the source gave for an episode (a Seasons entry: of its seasons), 0 if none",
+    )
+    fun latestUploadAt(dataFetchingEnvironment: DataFetchingEnvironment): CompletableFuture<Long> =
+        dataFetchingEnvironment.getValueFromDataLoader<Int, AnimeHistory.Stats>("AnimeStatsDataLoader", id).thenApply { it.latestUploadAt }
+
+    @GraphQLDescription(
+        "Epoch seconds when the newest episode (a Seasons entry: of its seasons) was first fetched, 0 without episodes",
+    )
+    fun latestFetchedAt(dataFetchingEnvironment: DataFetchingEnvironment): CompletableFuture<Long> =
+        dataFetchingEnvironment.getValueFromDataLoader<Int, AnimeHistory.Stats>("AnimeStatsDataLoader", id).thenApply { it.latestFetchedAt }
+
     @GraphQLDescription("Episodes downloaded, a Seasons entry's seasons' included")
     fun downloadCount(dataFetchingEnvironment: DataFetchingEnvironment): CompletableFuture<Int> =
         dataFetchingEnvironment.getValueFromDataLoader("AnimeDownloadCountDataLoader", id)

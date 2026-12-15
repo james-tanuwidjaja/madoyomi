@@ -465,6 +465,13 @@ export interface LibraryEntry extends EntrySummary {
   /** When an episode was last played or a chapter last read, epoch seconds (0: never); the "Last watched/read" sort. */
   lastReadAt: number;
   /**
+   * The "Date fetched" sort: epoch seconds of the newest chapter's or episode's release date from the source, or
+   * when Madoyomi first fetched it when the source gives no date (`releasedFromSource` false); 0 without chapters or
+   * episodes. See utils/releaseDate.ts.
+   */
+  releasedAt: number;
+  releasedFromSource: boolean;
+  /**
    * Chapters downloaded (upstream's `MangaType.downloadCount`) or episodes downloaded
    * (`AnimeType.downloadCount`, a Seasons entry's seasons included).
    */

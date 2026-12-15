@@ -35,8 +35,8 @@ declare module "vue-router" {
  * The app's routes, plus `/downloads` (the sidebar's placeholder), a not-found page, the
  * reader (`/manga/:id/read/:chapterId?page=N`, without the shell), `/history` (the kind's
  * history; `/anime/:id?play=<episodeId>` opens an episode's picker, History's resume), `/updates`
- * (the kind's new episodes or chapters, the library update check), and `/anime/:id/watch`, the player view over the
- * details page while an episode plays in the Madoyomi window.
+ * (the kind's new episodes or chapters, the library update check), `/anime/:id/watch`, the player view over the
+ * details page while an episode plays in the Madoyomi window, and `/browse/search?q=...`, global search.
  */
 export const routes: RouteRecordRaw[] = [
   { path: "/", redirect: "/library" },
@@ -63,6 +63,13 @@ export const routes: RouteRecordRaw[] = [
     name: "browse",
     component: () => import("../views/BrowseView.vue"),
     meta: { title: "Browse", nav: "browse" },
+  },
+  {
+    // Global search: follows the anime/manga switch itself (the same query on the other kind's sources)
+    path: "/browse/search",
+    name: "global-search",
+    component: () => import("../views/GlobalSearchView.vue"),
+    meta: { title: "Search", nav: "browse" },
   },
   {
     path: "/browse/:sourceId",

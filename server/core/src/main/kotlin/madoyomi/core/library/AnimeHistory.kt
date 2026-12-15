@@ -149,15 +149,23 @@ object AnimeHistory {
     /** Removes all watch history; returns the number of rows removed. */
     fun clear(): Int = dbTransaction { AnimeHistoryTable.deleteAll() }
 
-    /** The library card numbers of an anime: episodes not watched, and when one was last played (0: never). */
+    /**
+     * The library card numbers of an anime: episodes not watched, when one was last played (0: never), and its newest
+     * episode's dates for the library's "Date fetched" sort: the newest `date_upload` the source gave (epoch
+     * milliseconds, 0 when it gave none) and when the newest episode was first fetched (epoch seconds, 0 without
+     * episodes).
+     */
     data class Stats(
         val unwatchedCount: Int,
         val lastSeenAt: Long,
+        val latestUploadAt: Long = 0L,
+        val latestFetchedAt: Long = 0L,
     )
 
     /**
      * [Stats] of [animeIds] in two grouped queries. A Seasons entry counts its seasons' episodes (one level: a season
-     * is an entry pointing at its parent), so its card shows what is left of the whole series.
+     * is an entry pointing at its parent), so its card shows what is left of the whole series, and its dates are its
+     * newest season's.
      */
     fun stats(animeIds: Collection<Int>): Map<Int, Stats> {
         val ids = animeIds.distinct()
@@ -179,14 +187,24 @@ object AnimeHistory {
                     .When(EpisodeTable.watched eq false, intLiteral(1))
                     .Else(intLiteral(0))
                     .sum()
+            val newestUpload = EpisodeTable.dateUpload.max()
+            val newestFetch = EpisodeTable.fetchedAt.max()
             val counts = HashMap<Int, Int>()
+            val uploads = HashMap<Int, Long>()
+            val fetches = HashMap<Int, Long>()
             EpisodeTable
-                .select(EpisodeTable.anime, unwatched)
+                .select(EpisodeTable.anime, unwatched, newestUpload, newestFetch)
                 .where { EpisodeTable.anime inList all }
                 .groupBy(EpisodeTable.anime)
                 .forEach { row ->
                     val n = row[unwatched] ?: 0
-                    owner[row[EpisodeTable.anime].value].orEmpty().forEach { counts.merge(it, n, Int::plus) }
+                    val uploaded = row[newestUpload] ?: 0L
+                    val fetched = row[newestFetch] ?: 0L
+                    owner[row[EpisodeTable.anime].value].orEmpty().forEach {
+                        counts.merge(it, n, Int::plus)
+                        uploads.merge(it, uploaded, ::maxOf)
+                        fetches.merge(it, fetched, ::maxOf)
+                    }
                 }
 
             val latest = AnimeHistoryTable.lastSeen.max()
@@ -199,7 +217,7 @@ object AnimeHistory {
                     val at = row[latest] ?: 0L
                     owner[row[EpisodeTable.anime].value].orEmpty().forEach { seen.merge(it, at, ::maxOf) }
                 }
-            ids.associateWith { Stats(counts[it] ?: 0, seen[it] ?: 0L) }
+            ids.associateWith { Stats(counts[it] ?: 0, seen[it] ?: 0L, uploads[it] ?: 0L, fetches[it] ?: 0L) }
         }
     }
 

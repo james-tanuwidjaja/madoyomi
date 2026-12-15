@@ -194,7 +194,7 @@ class HistoryMutation {
     }
 }
 
-/** `AnimeType.unwatchedCount` and `lastSeenAt` for a whole library list in two grouped queries. */
+/** `AnimeType.unwatchedCount`, `lastSeenAt`, `latestUploadAt` and `latestFetchedAt` for a whole library list in two grouped queries. */
 class AnimeStatsDataLoader : KotlinDataLoader<Int, AnimeHistory.Stats> {
     override val dataLoaderName = "AnimeStatsDataLoader"
 

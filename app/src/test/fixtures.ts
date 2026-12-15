@@ -301,6 +301,8 @@ export function makeLibraryEntry(overrides: Partial<LibraryEntry> = {}): Library
     categoryIds: [],
     unreadCount: 0,
     lastReadAt: 0,
+    releasedAt: 0,
+    releasedFromSource: false,
     ...overrides,
   };
 }

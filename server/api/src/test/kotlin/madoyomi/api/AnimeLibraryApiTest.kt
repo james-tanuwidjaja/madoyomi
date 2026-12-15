@@ -8,12 +8,20 @@ package madoyomi.api
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import madoyomi.core.anime.FakeAnimeSource
 import madoyomi.core.anime.FakeAnimeSource.Companion.anime
+import madoyomi.core.anime.model.table.AnimeTable
+import madoyomi.core.anime.model.table.EpisodeTable
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.update
+import suwayomi.tachidesk.server.database.dbTransaction
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** `updateAnime` and `updateAnimes`: the library flag, in upstream's `updateManga` shape. */
+/**
+ * `updateAnime` and `updateAnimes`: the library flag, in upstream's `updateManga` shape; and the library's
+ * `latestUploadAt`/`latestFetchedAt` (the "Date fetched" sort).
+ */
 class AnimeLibraryApiTest : AnimeApiTest() {
     private val source = FakeAnimeSource(id = 6_161L)
 
@@ -112,5 +120,59 @@ class AnimeLibraryApiTest : AnimeApiTest() {
         assertEquals(id, again.path("id"))
         assertEquals(true, again.path("inLibrary"))
         assertEquals("Browse title", again.path("title"))
+    }
+
+    private fun dated(
+        animeId: Int,
+        url: String,
+        order: Int,
+        uploadMs: Long,
+        fetchedS: Long,
+    ): Int {
+        val id = episodeRow(animeId, url, order)
+        dbTransaction {
+            EpisodeTable.update({ EpisodeTable.id eq id }) {
+                it[dateUpload] = uploadMs
+                it[fetchedAt] = fetchedS
+            }
+        }
+        return id
+    }
+
+    @Test
+    fun `latestUploadAt and latestFetchedAt are the newest episode's, a Seasons entry's from its seasons`() {
+        register(source)
+        // dates the source gave: the newest one wins, whatever the episode order
+        val datedId = animeRow(source.id, "/dated")
+        dated(datedId, "/dated/1", 1, uploadMs = 1_765_324_800_000, fetchedS = 1_765_400_000)
+        dated(datedId, "/dated/2", 2, uploadMs = 1_765_670_400_000, fetchedS = 1_765_300_000)
+        dated(datedId, "/dated/3", 3, uploadMs = 0, fetchedS = 1_765_200_000)
+        // no date from the source: only when they were fetched
+        val undated = animeRow(source.id, "/undated")
+        dated(undated, "/undated/1", 1, uploadMs = 0, fetchedS = 1_765_000_000)
+        dated(undated, "/undated/2", 2, uploadMs = 0, fetchedS = 1_765_100_000)
+        // never opened: no episodes
+        val empty = animeRow(source.id, "/empty")
+        // a Seasons entry: its own row has no episodes, its seasons do
+        val parent = animeRow(source.id, "/series")
+        val s1 = animeRow(source.id, "/series/s1")
+        val s2 = animeRow(source.id, "/series/s2")
+        dbTransaction {
+            listOf(s1, s2).forEach { s -> AnimeTable.update({ AnimeTable.id eq s }) { it[parentId] = parent } }
+        }
+        dated(s1, "/series/s1/1", 1, uploadMs = 1_700_000_000_000, fetchedS = 1_765_500_000)
+        dated(s2, "/series/s2/1", 1, uploadMs = 1_765_756_800_000, fetchedS = 1_765_450_000)
+
+        val rows =
+            graphql("{ animes(condition: {}) { nodes { id latestUploadAt latestFetchedAt } } }")
+                .assertNoErrors()
+                .dataPath("animes", "nodes")
+                .asList
+                .associate { it.path("id") to (it.path("latestUploadAt").toString() to it.path("latestFetchedAt").toString()) }
+        assertEquals("1765670400000" to "1765400000", rows[datedId])
+        assertEquals("0" to "1765100000", rows[undated])
+        assertEquals("0" to "0", rows[empty])
+        assertEquals("1765756800000" to "1765500000", rows[parent])
+        assertEquals("1700000000000" to "1765500000", rows[s1])
     }
 }

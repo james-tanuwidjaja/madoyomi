@@ -20,6 +20,7 @@ import {
 import { useMediaKindStore } from "../stores/mediaKind";
 import { categorySort, entriesIn, libraryTabs, pickTab } from "../utils/categories";
 import { formatCount } from "../utils/format";
+import { releaseLabel } from "../utils/releaseDate";
 import CategoriesDialog from "../components/CategoriesDialog.vue";
 import CategoryPicker from "../components/CategoryPicker.vue";
 import LibraryUpdateButton from "../components/LibraryUpdateButton.vue";
@@ -35,13 +36,16 @@ import VirtualGrid from "../components/VirtualGrid.vue";
  * Categories (one list per kind):
  * - a tab per category, with its count, once the kind has a category besides Default (Default's tab only while it
  *   holds entries); the open tab is remembered per kind on this device;
- * - each tab has its own sort, by title or by when entries were added, either way, kept in the category's meta. A
- *   category without one uses the kind's last chosen sort (on this device), which is all there is without tabs;
+ * - each tab has its own sort (title, date added, date fetched, unwatched/unread, last watched/read), either way,
+ *   kept in the category's meta. A category without one uses the kind's last chosen sort (on this device), which is
+ *   all there is without tabs;
  * - "Categories" opens the management dialog; "Select" picks entries (a click, Shift+click for a range, Select all)
  *   for "Set categories" and "Remove from library"; Esc or Done ends it.
  *
  * Each card shows its unwatched/unread count (from the library query, fetched again when progress
- * changes), and the sort has "Unwatched/Unread" and "Last watched/read".
+ * changes), and the sort has "Unwatched/Unread" and "Last watched/read". "Date fetched" puts the newest release
+ * first: the release date the source gave for the newest chapter or episode, or when it was first fetched when the
+ * source gives none (utils/releaseDate.ts); the card's tooltip shows that date.
  *
  * "Update library" checks the kind's library for new items ("Update <tab>" only the open category),
  * and a card an update check found new items in shows "N new" until the entry is opened.
@@ -252,6 +256,7 @@ function onKeydown(event: KeyboardEvent) {
           <span class="label">Sort</span>
           <select v-model="sortBy" class="field" data-testid="library-sort">
             <option value="added">Date added</option>
+            <option value="released">Date fetched</option>
             <option value="title">Title</option>
             <option value="unread">{{ verbs.unread }}</option>
             <option value="lastRead">{{ verbs.last }}</option>
@@ -341,6 +346,7 @@ function onKeydown(event: KeyboardEvent) {
             :count="item.unreadCount"
             :downloaded="item.downloadCount"
             :new-count="marks.data.value?.[item.id] ?? 0"
+            :detail="releaseLabel(item)"
             :selectable="selecting"
             :selected="selectedSet.has(item.id)"
             @select="onCardClick($event, item.id)"

@@ -39,6 +39,7 @@ const entry = (
   categoryIds: number[] = [],
   unreadCount = 0,
   lastReadAt = 0,
+  releasedAt = 0,
 ): LibraryEntry => ({
   kind,
   id,
@@ -49,6 +50,8 @@ const entry = (
   categoryIds,
   unreadCount,
   lastReadAt,
+  releasedAt,
+  releasedFromSource: releasedAt > 0,
 });
 
 const libraries: Record<MediaKind, LibraryEntry[]> = { anime: [], manga: [] };
@@ -63,8 +66,9 @@ async function mountLibrary() {
   await flushPromises();
 }
 
+/** The cards' titles: their tooltip's first line (a second one is the release date). */
 const titles = () =>
-  wrapper.findAll('[data-testid="media-card"]').map((c) => c.attributes("title"));
+  wrapper.findAll('[data-testid="media-card"]').map((c) => c.attributes("title")?.split("\n")[0]);
 
 beforeEach(() => {
   localStorage.clear();
@@ -155,6 +159,7 @@ describe("LibraryView", () => {
     const sortSelect = wrapper.find('[data-testid="library-sort"]');
     expect(sortSelect.findAll("option").map((o) => o.text())).toEqual([
       "Date added",
+      "Date fetched",
       "Title",
       "Unwatched",
       "Last watched",
@@ -178,7 +183,54 @@ describe("LibraryView", () => {
     useMediaKindStore().set("manga");
     await flushPromises();
     const options = wrapper.find('[data-testid="library-sort"]').findAll("option");
-    expect(options.map((o) => o.text()).slice(2)).toEqual(["Unread", "Last read"]);
+    expect(options.map((o) => o.text()).slice(3)).toEqual(["Unread", "Last read"]);
+  });
+
+  it("sorts by Date fetched, the newest release first, entries without one last", async () => {
+    const dec10 = Date.UTC(2026, 11, 10) / 1000;
+    const dec14 = Date.UTC(2026, 11, 14) / 1000;
+    libraries.manga = [
+      entry("manga", 1, "Manga 1", 2, [], 0, 0, dec10),
+      entry("manga", 2, "Manga 2", 1, [], 0, 0, dec14),
+      entry("manga", 3, "Never opened", 3),
+    ];
+    useMediaKindStore().set("manga");
+    await mountLibrary();
+
+    await wrapper.find('[data-testid="library-sort"]').setValue("released");
+    expect(titles()).toEqual(["Manga 2", "Manga 1", "Never opened"]);
+    expect(wrapper.find('[data-action="library-direction"]').text()).toBe("Newest first");
+    expect(JSON.parse(localStorage.getItem(LIBRARY_SORT_KEY)!).manga).toEqual({
+      by: "released",
+      desc: true,
+    });
+
+    await wrapper.find('[data-action="library-direction"]').trigger("click");
+    expect(titles()).toEqual(["Manga 1", "Manga 2", "Never opened"]);
+    expect(wrapper.find('[data-action="library-direction"]').text()).toBe("Oldest first");
+
+    // the date on hover, under the title; none without one
+    const cards = wrapper.findAll('[data-testid="media-card"]');
+    expect(cards[0]!.attributes("title")).toBe(
+      `Manga 1\nReleased ${new Date(dec10 * 1000).toLocaleDateString()}`,
+    );
+    expect(cards[2]!.attributes("title")).toBe("Never opened");
+  });
+
+  it("re-sorts by Date fetched when the library comes back with newer releases", async () => {
+    libraries.anime = [
+      entry("anime", 1, "A", 1, [], 0, 0, 100),
+      entry("anime", 2, "B", 2, [], 0, 0, 200),
+    ];
+    await mountLibrary();
+    await wrapper.find('[data-testid="library-sort"]').setValue("released");
+    expect(titles()).toEqual(["B", "A"]);
+
+    // a library update found a new episode of A
+    libraries.anime = [{ ...libraries.anime[0]!, releasedAt: 300 }, libraries.anime[1]!];
+    await queryClient.invalidateQueries();
+    await flushPromises();
+    expect(titles()).toEqual(["A", "B"]);
   });
 
   it("shows the other kind's library after the switch", async () => {
@@ -305,6 +357,37 @@ describe("LibraryView", () => {
       // Later kept its own
       await wrapper.findAll('[data-testid="category-tab"]')[2]!.trigger("click");
       expect(titles()).toEqual(["Hollow Bell Valley", "akira"]);
+    });
+
+    it("reads and writes a category's own Date fetched sort", async () => {
+      categoryLists.anime[1] = makeCategory({
+        id: 1,
+        order: 1,
+        name: "Watching",
+        meta: [{ key: "madoyomi.library.sort", value: "released:desc" }],
+      });
+      libraries.anime = [
+        entry("anime", 1, "Quiet Lantern", 300, [1]),
+        entry("anime", 2, "Paper Comet", 100, [1], 0, 0, 900),
+        entry("anime", 3, "Outside", 200),
+      ];
+      localStorage.setItem(LIBRARY_CATEGORY_KEY, JSON.stringify({ anime: 1 }));
+      await mountLibrary();
+
+      expect(wrapper.find<HTMLSelectElement>('[data-testid="library-sort"]').element.value).toBe(
+        "released",
+      );
+      expect(titles()).toEqual(["Paper Comet", "Quiet Lantern"]);
+
+      await wrapper.find('[data-action="library-direction"]').trigger("click");
+      expect(ops.setCategoryMeta).toHaveBeenLastCalledWith(
+        "anime",
+        1,
+        "madoyomi.library.sort",
+        "released:asc",
+      );
+      // without a date still last
+      expect(titles()).toEqual(["Paper Comet", "Quiet Lantern"]);
     });
 
     it("selects entries by click and Shift+click, and sets their categories at once", async () => {

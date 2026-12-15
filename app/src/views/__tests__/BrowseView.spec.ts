@@ -9,7 +9,7 @@ import { useExtensionFiltersStore } from "../../stores/extensionFilters";
 import { useMediaKindStore } from "../../stores/mediaKind";
 import { PINNED_SOURCES_KEY } from "../../stores/pinnedSources";
 import { makeSource } from "../../test/fixtures";
-import { mountView, setBackendReady } from "../../test/mountView";
+import { createTestRouter, mountView, setBackendReady } from "../../test/mountView";
 
 const ops = vi.hoisted(() => ({ fetchSources: vi.fn() }));
 
@@ -216,5 +216,36 @@ describe("BrowseView", () => {
     await mountBrowse();
 
     expect(wrapper.find('[data-testid="sources-empty"]').text()).toContain("No anime sources yet");
+  });
+
+  describe("search all sources", () => {
+    it("opens global search with the trimmed query, and ignores an empty box", async () => {
+      const router = createTestRouter();
+      await router.push("/browse");
+      wrapper = mountView(BrowseView, { pinia, queryClient, router });
+      await flushPromises();
+
+      const input = wrapper.find('[data-testid="global-search-input"]');
+      expect(input.attributes("placeholder")).toBe("Search all anime sources");
+
+      await input.setValue("   ");
+      await wrapper.find("form.global-search").trigger("submit");
+      await flushPromises();
+      expect(router.currentRoute.value.path).toBe("/browse");
+
+      await input.setValue("  paper comet ");
+      await wrapper.find("form.global-search").trigger("submit");
+      await flushPromises();
+      expect(router.currentRoute.value.name).toBe("global-search");
+      expect(router.currentRoute.value.query).toEqual({ q: "paper comet" });
+    });
+
+    it("names the kind the switch is on", async () => {
+      useMediaKindStore().set("manga");
+      await mountBrowse();
+      expect(wrapper.find('[data-testid="global-search-input"]').attributes("placeholder")).toBe(
+        "Search all manga sources",
+      );
+    });
   });
 });

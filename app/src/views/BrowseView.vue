@@ -2,21 +2,22 @@
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import { api } from "../api/client";
-import type { Source } from "../api/types";
 import { useOpenInExtensions } from "../composables/useOpenInExtensions";
 import { useSources } from "../composables/useSources";
 import { useBackendStore } from "../stores/backend";
 import { useMediaKindStore } from "../stores/mediaKind";
 import { usePinnedSourcesStore } from "../stores/pinnedSources";
 import { formatLang } from "../utils/format";
-import { canBrowse, sourceAccess, type SourceAccess } from "../utils/sources";
+import { ACCESS_BADGE, canBrowse, sourceAccess, sourceSections } from "../utils/sources";
 import PageLayout from "../components/PageLayout.vue";
 import ErrorNotice from "../components/ErrorNotice.vue";
+import GlobalSearchBox from "../components/GlobalSearchBox.vue";
 
 /*
  * Browse: the current kind's installed sources, the pinned ones first, then by language, and
  * upstream's built-in Local source last. A source opens its page (SourceView) only when the backend can use it;
- * an untrusted or unloadable one points to Extensions, where the trust prompt and the install error are.
+ * an untrusted or unloadable one points to Extensions, where the trust prompt and the install error are. The box at
+ * the top searches all of the kind's sources at once (GlobalSearchView).
  */
 const backend = useBackendStore();
 const mediaKind = useMediaKindStore();
@@ -24,58 +25,14 @@ const pinned = usePinnedSourcesStore();
 const openInExtensions = useOpenInExtensions();
 const sources = useSources(() => mediaKind.kind);
 
-interface Section {
-  key: string;
-  title: string;
-  sources: Source[];
-}
-
-const byName = (a: Source, b: Source) => a.name.localeCompare(b.name);
-
-const sections = computed<Section[]>(() => {
-  const all = sources.data.value ?? [];
-  const kind = mediaKind.kind;
-  const pinnedIds = pinned.pins[kind];
-  const isPinned = (s: Source) => pinnedIds.includes(s.id);
-  const builtIn = (s: Source) => sourceAccess(s) === "builtIn";
-
-  const out: Section[] = [];
-  const pins = all
-    .filter(isPinned)
-    .sort((a, b) => pinnedIds.indexOf(a.id) - pinnedIds.indexOf(b.id));
-  if (pins.length) out.push({ key: "pinned", title: "Pinned", sources: pins });
-
-  const byLang = new Map<string, Source[]>();
-  for (const s of all) {
-    if (isPinned(s) || builtIn(s)) continue;
-    byLang.set(s.lang, [...(byLang.get(s.lang) ?? []), s]);
-  }
-  const rank = (lang: string) => (lang === "all" ? 0 : lang === "other" ? 2 : 1);
-  [...byLang.entries()]
-    .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
-    .forEach(([lang, list]) =>
-      out.push({ key: `lang:${lang}`, title: formatLang(lang), sources: list.sort(byName) }),
-    );
-
-  const local = all.filter((s) => builtIn(s) && !isPinned(s));
-  if (local.length) out.push({ key: "builtIn", title: "Built in", sources: local });
-  return out;
-});
-
-const ACCESS_BADGE: Partial<Record<SourceAccess, { text: string; title: string }>> = {
-  untrusted: {
-    text: "Untrusted",
-    title: "Its extension's certificate isn't trusted, so the backend doesn't load it.",
-  },
-  notLoaded: {
-    text: "Not loaded",
-    title: "Its extension is installed but the backend couldn't load it.",
-  },
-};
+const sections = computed(() =>
+  sourceSections(sources.data.value ?? [], pinned.pins[mediaKind.kind]),
+);
 </script>
 
 <template>
   <PageLayout title="Browse" :subtitle="`Your ${mediaKind.kind} sources`">
+    <GlobalSearchBox :kind="mediaKind.kind" />
     <ErrorNotice
       v-if="sources.isError.value"
       :error="sources.error.value"

@@ -212,6 +212,17 @@ export function useSetInLibrary() {
             })),
           },
       );
+      // global search's rows: SourcePage, keyed ["api", "globalSearch", kind, sourceId, query]
+      queryClient.setQueriesData<SourcePage>(
+        { queryKey: queryKeys.globalSearch(), predicate: (q) => q.queryKey[2] === r.kind },
+        (page) =>
+          page && {
+            ...page,
+            items: page.items.map((e) =>
+              e.id === r.id ? { ...e, inLibrary: entry.inLibrary } : e,
+            ),
+          },
+      );
       void queryClient.invalidateQueries({ queryKey: queryKeys.library(r.kind) });
       const parentId = r.kind === "anime" ? (entry as Anime).parentId : null;
       if (parentId) void queryClient.invalidateQueries({ queryKey: queryKeys.seasons(parentId) });

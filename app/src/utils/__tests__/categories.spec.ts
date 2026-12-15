@@ -70,6 +70,9 @@ describe("a category's sort", () => {
       expect(parseSort(bad)).toBeNull();
     }
     expect(formatSort({ by: "added", desc: false })).toBe("added:asc");
+    // Date fetched
+    expect(parseSort("released:desc")).toEqual({ by: "released", desc: true });
+    expect(formatSort(parseSort("released:desc")!)).toBe("released:desc");
 
     expect(categorySort(watching)).toBeNull();
     const sorted = withSort(

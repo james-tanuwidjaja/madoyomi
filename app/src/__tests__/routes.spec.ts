@@ -64,6 +64,7 @@ describe("routes", () => {
     ["/history", "History", "history"],
     ["/browse", "Browse", "browse"],
     ["/browse/2499283573021220255", "Source", "browse"],
+    ["/browse/search?q=lantern", "Search", "browse"],
     ["/anime/12", "Anime", "library"],
     ["/manga/34", "Manga", "library"],
     ["/extensions", "Extensions", "extensions"],
@@ -148,5 +149,15 @@ describe("routes", () => {
     await kindOption("Manga").trigger("click");
     await flushPromises();
     expect(router.currentRoute.value.path).toBe("/library");
+  });
+
+  it("keeps global search and its query when the kind changes", async () => {
+    await mountAt("/browse/search?q=lantern");
+    expect(router.currentRoute.value.name).toBe("global-search");
+
+    await kindOption("Manga").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.fullPath).toBe("/browse/search?q=lantern");
+    expect(activeNav()).toBe("browse");
   });
 });

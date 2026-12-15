@@ -119,6 +119,19 @@ export const shots = [
 
   // Browse and library
   { name: "browse", path: "/browse", storage: anime },
+  {
+    name: "global-search-anime",
+    path: "/browse/search?q=ar",
+    storage: anime,
+    ready: "[data-testid=search-row]",
+    // every row filled in
+    setup: (page) =>
+      page.waitForFunction(
+        () =>
+          document.querySelectorAll("[data-testid=search-row]").length === 2 &&
+          !document.querySelector("[data-testid=search-row][data-state=loading]"),
+      ),
+  },
   { name: "source", path: "/browse/1001", storage: anime, ready: "[data-testid=results]" },
   {
     name: "source-filters",
