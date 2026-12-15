@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changelogSection } from "../../../../tools/lib/changelog.mjs";
+import { changelogSection, whatsChanged } from "../../../../tools/lib/changelog.mjs";
 
 /*
  * The release notes' section of CHANGELOG.md (tools/lib/changelog.mjs, used by tools/release-notes.mjs for the
@@ -66,5 +66,39 @@ describe("changelogSection", () => {
 
   it("doesn't let a version's dots match any character", () => {
     expect(changelogSection("## 0x1x1\n\n- Not 0.1.1.\n", "0.1.1")).toBeNull();
+  });
+});
+
+describe("whatsChanged", () => {
+  it("keeps the pull requests and the compare link, with headings like the release text's", () => {
+    const generated = [
+      "\uFEFF## What's Changed",
+      "* Add a thing by @author in https://github.com/owner/name/pull/2",
+      "* Fix a thing by @author in https://github.com/owner/name/pull/3",
+      "",
+      "## New Contributors",
+      "* @author made their first contribution in https://github.com/owner/name/pull/2",
+      "",
+      "",
+      "**Full Changelog**: https://github.com/owner/name/compare/v0.1.0...v0.2.0",
+      "",
+    ].join("\r\n");
+    expect(whatsChanged(generated)).toBe(
+      [
+        "### What's Changed",
+        "* Add a thing by @author in https://github.com/owner/name/pull/2",
+        "* Fix a thing by @author in https://github.com/owner/name/pull/3",
+        "",
+        "### New Contributors",
+        "* @author made their first contribution in https://github.com/owner/name/pull/2",
+        "",
+        "**Full Changelog**: https://github.com/owner/name/compare/v0.1.0...v0.2.0",
+      ].join("\n"),
+    );
+  });
+
+  it("gives nothing for empty notes", () => {
+    expect(whatsChanged("")).toBe("");
+    expect(whatsChanged("\r\n\n")).toBe("");
   });
 });

@@ -1,4 +1,4 @@
-// CHANGELOG.md's section of a version (the heading's match fixed in 0.1.1), used by
+// CHANGELOG.md's section of a version (the heading's match fixed in 0.1.1) and GitHub's What's Changed part, used by
 // tools/release-notes.mjs and tested by app/src/utils/__tests__/changelog.spec.ts.
 //
 // The section is everything under a heading "## X.Y.Z" (also "## [X.Y.Z]", "## X.Y.Z - 2026-11-21" or
@@ -33,4 +33,21 @@ export function changelogSection(changelog, version) {
   const rest = text.slice(m.index + m[0].length);
   const next = rest.search(/^## /m);
   return (next === -1 ? rest : rest.slice(0, next)).trim();
+}
+
+/**
+ * GitHub's generated release notes (the "What's Changed" list of merged pull requests and the "Full Changelog"
+ * compare link, from the REST API's releases/generate-notes) as a part of the release text: its "## " headings
+ * become "### " like the text's other headings, runs of blank lines become one, and a BOM goes.
+ *
+ * @param {string} generated the API's `body` (CRLF or LF)
+ * @returns {string} the part, trimmed; empty when there is nothing in it
+ */
+export function whatsChanged(generated) {
+  return generated
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n/g, '\n')
+    .replace(/^## /gm, '### ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
