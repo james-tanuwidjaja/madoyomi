@@ -44,7 +44,7 @@ const props = defineProps<{
   preference: Preference;
   /** The last change's outcome. */
   status?: PreferenceStatus;
-  /** Who refused a value, in the refusal line ("AnimePahe didn't accept …"). */
+  /** Who refused a value, in the refusal line ("Aster Anime didn't accept …"). */
   owner?: string;
 }>();
 const emit = defineEmits<{ update: [value: PreferenceValue] }>();

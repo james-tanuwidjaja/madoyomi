@@ -27,7 +27,7 @@ import SourceView from "../SourceView.vue";
  * The source page against mocked operations. The result grid needs a size to ask for the next page, so its scroll
  * area is stubbed: 800 x 600, with a content height the tests set (`scrollHeight`).
  */
-const animegg = makeSource();
+const aspenanime = makeSource();
 const noLatest = makeSource({ id: "31", name: "NoLatest", supportsLatest: false });
 const untrusted = makeSource({
   id: "32",
@@ -65,7 +65,7 @@ beforeAll(() => {
   Element.prototype.releasePointerCapture ??= () => {};
 });
 
-async function mountSource(sourceId = animegg.id) {
+async function mountSource(sourceId = aspenanime.id) {
   wrapper = mountView(SourceView, { pinia, queryClient }, { sourceId });
   await flushPromises();
 }
@@ -98,7 +98,7 @@ beforeEach(() => {
   setActivePinia(pinia);
   queryClient = createQueryClient();
   setBackendReady();
-  sources = [animegg, noLatest, untrusted];
+  sources = [aspenanime, noLatest, untrusted];
   filters = serverFixtureFilters;
   scrollHeight = 5000;
   stub("clientWidth", () => 800);
@@ -123,11 +123,11 @@ describe("SourceView", () => {
   it("shows the source's popular entries as cards with covers and links", async () => {
     await mountSource();
 
-    expect(wrapper.find("h1").text()).toBe("AnimeGG");
-    expect(wrapper.text()).toContain("EN · https://www.animegg.org");
+    expect(wrapper.find("h1").text()).toBe("Aspen Anime");
+    expect(wrapper.text()).toContain("EN · https://anime.example.com");
     expect(lastBrowse()).toEqual({
       kind: "anime",
-      sourceId: animegg.id,
+      sourceId: aspenanime.id,
       type: "POPULAR",
       page: 1,
       query: undefined,
@@ -160,10 +160,10 @@ describe("SourceView", () => {
     expect(wrapper.find('[data-testid="search-prompt"]').text()).toContain("Type a search");
     expect(ops.browseSource.mock.calls.length).toBe(calls);
 
-    await search("  frieren ");
+    await search("  saltwind ");
     expect(lastBrowse()).toMatchObject({
       type: "SEARCH",
-      query: "frieren",
+      query: "saltwind",
       filters: undefined,
       page: 1,
     });
@@ -187,22 +187,22 @@ describe("SourceView", () => {
     });
     expect(wrapper.find('[data-testid="filter-count"]').text()).toBe("1");
 
-    await search("frieren");
+    await search("saltwind");
     expect(lastBrowse()).toMatchObject({
-      query: "frieren",
+      query: "saltwind",
       filters: [{ position: 3, checkBoxState: true }],
     });
 
     await wrapper.find('[data-action="clear-filters"]').trigger("click");
     await flushPromises();
-    expect(lastBrowse()).toMatchObject({ query: "frieren", filters: undefined });
+    expect(lastBrowse()).toMatchObject({ query: "saltwind", filters: undefined });
     expect(wrapper.find('[data-testid="filter-count"]').exists()).toBe(false);
   });
 
   it("searches what the box shows: an emptied box drops the search, and Apply takes the box's text", async () => {
     await mountSource();
-    await search("naruto");
-    expect(lastBrowse()).toMatchObject({ type: "SEARCH", query: "naruto" });
+    await search("lantern");
+    expect(lastBrowse()).toMatchObject({ type: "SEARCH", query: "lantern" });
 
     // The box's ×, or deleting the text: no search is left, so the tab asks for one.
     const box = wrapper.find('[data-testid="source-search"]');
@@ -227,9 +227,9 @@ describe("SourceView", () => {
     });
 
     // Text typed but not submitted goes with the filters.
-    await box.setValue(" one piece ");
+    await box.setValue(" small stars ");
     await applyCheckbox();
-    expect(lastBrowse()).toMatchObject({ query: "one piece", filters: undefined });
+    expect(lastBrowse()).toMatchObject({ query: "small stars", filters: undefined });
   });
 
   it("loads the next page near the end, shows each entry once, and says when it's the end", async () => {
@@ -269,7 +269,7 @@ describe("SourceView", () => {
     await mountSource();
 
     const alert = wrapper.find('[role="alert"]');
-    expect(alert.text()).toContain("Couldn't load AnimeGG");
+    expect(alert.text()).toContain("Couldn't load Aspen Anime");
     expect(alert.text()).toContain("The source's website failed or couldn't be reached.");
     expect(alert.text()).toContain("SOURCE_FAILED");
 
@@ -317,11 +317,11 @@ describe("SourceView", () => {
     sources = [makeSource({ isConfigurable: true }), noLatest, untrusted];
     await mountSource();
     expect(wrapper.find('[data-action="source-settings"]').attributes("href")).toBe(
-      `/settings/source/${animegg.id}`,
+      `/settings/source/${aspenanime.id}`,
     );
     wrapper.unmount();
 
-    sources = [animegg, noLatest, untrusted];
+    sources = [aspenanime, noLatest, untrusted];
     queryClient.clear();
     await mountSource();
     expect(wrapper.find('[data-action="source-settings"]').exists()).toBe(false);
@@ -335,13 +335,13 @@ describe("SourceView", () => {
 
   it("keeps each source's tab, search and filters while the app runs", async () => {
     await mountSource();
-    await search("frieren");
+    await search("saltwind");
     wrapper.unmount();
 
     await mountSource();
     expect(wrapper.find('[data-tab="SEARCH"]').attributes("data-state")).toBe("active");
     expect((wrapper.find('[data-testid="source-search"]').element as HTMLInputElement).value).toBe(
-      "frieren",
+      "saltwind",
     );
     wrapper.unmount();
 

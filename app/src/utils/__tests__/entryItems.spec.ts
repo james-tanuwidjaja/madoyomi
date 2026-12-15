@@ -74,10 +74,12 @@ describe("entry items", () => {
     expect(fromEpisode(stopped, live, true).playing).toBe("retrying");
     expect(fromEpisode(stopped, { ...live, episodeId: 1 }, true).playing).toBeUndefined();
     const [c] = makeChapters(1);
-    expect(fromChapter({ ...c, isRead: true, scanlator: "TCB", uploadDate: "0" })).toMatchObject({
+    expect(
+      fromChapter({ ...c, isRead: true, scanlator: "Group B", uploadDate: "0" }),
+    ).toMatchObject({
       number: 1,
       date: 0,
-      scanlator: "TCB",
+      scanlator: "Group B",
       done: true,
       filler: false,
     });
@@ -126,13 +128,15 @@ describe("entry items", () => {
 
   it("lists the scanlators once each, by name, and counts the active filters", () => {
     const items = [
-      item({ id: 1, scanlator: "TCB" }),
-      item({ id: 2, scanlator: "Asura" }),
-      item({ id: 3, scanlator: "TCB" }),
+      item({ id: 1, scanlator: "Group B" }),
+      item({ id: 2, scanlator: "Group A" }),
+      item({ id: 3, scanlator: "Group B" }),
       item({ id: 4 }),
     ];
-    expect(scanlators(items)).toEqual(["Asura", "TCB"]);
+    expect(scanlators(items)).toEqual(["Group A", "Group B"]);
     expect(activeFilterCount(DEFAULT_FILTERS)).toBe(0);
-    expect(activeFilterCount({ progress: "notDone", bookmarked: true, scanlator: "TCB" })).toBe(3);
+    expect(activeFilterCount({ progress: "notDone", bookmarked: true, scanlator: "Group B" })).toBe(
+      3,
+    );
   });
 });

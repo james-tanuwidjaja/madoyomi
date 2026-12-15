@@ -14,7 +14,7 @@ import { showToast } from "../toast";
 /* The Windows toast through a mocked Tauri notification plugin. */
 afterEach(() => vi.clearAllMocks());
 
-const text = { title: "2 new episodes", body: "Oshi no Ko" };
+const text = { title: "2 new episodes", body: "Lumen Drift" };
 
 describe("showToast", () => {
   it("does nothing outside the shell", async () => {

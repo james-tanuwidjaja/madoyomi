@@ -77,7 +77,7 @@ beforeEach(() => {
     entry("anime", 2, "akira", 100),
     entry("anime", 3, "Cowboy Bebop", 200),
   ];
-  libraries.manga = [entry("manga", 9, "One Piece", 50)];
+  libraries.manga = [entry("manga", 9, "Harbor of Small Stars", 50)];
   ops.fetchLibrary.mockImplementation(async (kind: MediaKind) => libraries[kind]);
   categoryLists.anime = [makeDefaultCategory()];
   categoryLists.manga = [makeDefaultCategory()];
@@ -188,7 +188,7 @@ describe("LibraryView", () => {
     await flushPromises();
 
     expect(ops.fetchLibrary).toHaveBeenLastCalledWith("manga", expect.anything());
-    expect(titles()).toEqual(["One Piece"]);
+    expect(titles()).toEqual(["Harbor of Small Stars"]);
     expect(wrapper.text()).toContain("1 saved manga");
   });
 
@@ -237,7 +237,7 @@ describe("LibraryView", () => {
         entry("anime", 1, "Bocchi the Rock!", 300, [1]),
         entry("anime", 2, "akira", 100, [1, 2]),
         entry("anime", 3, "Cowboy Bebop", 200),
-        entry("anime", 4, "Dandadan", 400, [2]),
+        entry("anime", 4, "Hollow Bell Valley", 400, [2]),
       ];
     });
 
@@ -279,11 +279,11 @@ describe("LibraryView", () => {
       await mountLibrary();
 
       // Later's own sort: by title, A to Z
-      expect(titles()).toEqual(["akira", "Dandadan"]);
+      expect(titles()).toEqual(["akira", "Hollow Bell Valley"]);
       expect(wrapper.find('[data-action="library-direction"]').text()).toBe("A to Z");
 
       await wrapper.find('[data-action="library-direction"]').trigger("click");
-      expect(titles()).toEqual(["Dandadan", "akira"]);
+      expect(titles()).toEqual(["Hollow Bell Valley", "akira"]);
       expect(ops.setCategoryMeta).toHaveBeenLastCalledWith(
         "anime",
         2,
@@ -304,7 +304,7 @@ describe("LibraryView", () => {
       );
       // Later kept its own
       await wrapper.findAll('[data-testid="category-tab"]')[2]!.trigger("click");
-      expect(titles()).toEqual(["Dandadan", "akira"]);
+      expect(titles()).toEqual(["Hollow Bell Valley", "akira"]);
     });
 
     it("selects entries by click and Shift+click, and sets their categories at once", async () => {

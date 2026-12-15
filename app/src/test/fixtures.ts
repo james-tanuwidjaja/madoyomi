@@ -19,12 +19,12 @@ import type {
 /** A repo as `ExtensionStoreFields` returns it. */
 export function makeStore(overrides: Partial<ExtensionStore> = {}): ExtensionStore {
   return {
-    indexUrl: "https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.pb",
-    name: "Keiyoushi",
+    indexUrl: "https://example.com/manga-repo/index.pb",
+    name: "Keystone",
     badgeLabel: "",
     type: "MANGA",
     format: "AUTO",
-    signingKey: "9add655a78e96c4ec7a53ef89dccb557cb5d767489fac5e785d671a5a75d4da2",
+    signingKey: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
     signingKeyTrusted: true,
     lastRefreshedAt: "1762480000",
     lastError: null,
@@ -34,20 +34,20 @@ export function makeStore(overrides: Partial<ExtensionStore> = {}): ExtensionSto
   };
 }
 
-export const YUZONO_STORE_URL = "https://github.com/yuzono/anime-repo/raw/repo/index.pb";
+export const ANIME_STORE_URL = "https://example.com/anime-repo/index.pb";
 
 /** An extension as `ExtensionFields` returns it: an anime listing, not installed. */
 export function makeExtension(overrides: Partial<Extension> = {}): Extension {
   return {
-    pkgName: "eu.kanade.tachiyomi.animeextension.en.animegg",
-    name: "AnimeGG",
+    pkgName: "eu.kanade.tachiyomi.animeextension.en.aspenanime",
+    name: "Aspen Anime",
     type: "ANIME",
     lang: "en",
     versionName: "14.3",
     versionCodeLong: "3",
     contentWarning: "SAFE",
-    iconUrl: "/api/v1/extension/icon/animegg.apk",
-    storeIndexUrl: YUZONO_STORE_URL,
+    iconUrl: "/api/v1/extension/icon/aspenanime.apk",
+    storeIndexUrl: ANIME_STORE_URL,
     isInstalled: false,
     hasUpdate: false,
     isObsolete: false,
@@ -67,26 +67,26 @@ export function installed(e: Extension, overrides: Partial<Extension> = {}): Ext
     isInstalled: true,
     isTrusted: true,
     isLoaded: true,
-    signatureHash: "50ab1d722bf6ddac0a4d4b8a02e0c4a2c5d8b8ab3a37b6e0e20a3a9e1ee6aa51",
+    signatureHash: "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
     ...overrides,
   };
 }
 
-/** A source as `SourceFields` returns it: AnimeGG, trusted and loaded. */
+/** A source as `SourceFields` returns it: Aspen Anime, trusted and loaded. */
 export function makeSource(overrides: Partial<Source> = {}): Source {
   return {
     kind: "anime",
     id: "2499283573021220255",
-    name: "AnimeGG",
+    name: "Aspen Anime",
     lang: "en",
     contentWarning: "SAFE",
-    iconUrl: "/api/v1/extension/icon/animegg.apk",
-    baseUrl: "https://www.animegg.org",
+    iconUrl: "/api/v1/extension/icon/aspenanime.apk",
+    baseUrl: "https://anime.example.com",
     supportsLatest: true,
     isConfigurable: false,
     extension: {
-      pkgName: "eu.kanade.tachiyomi.animeextension.en.animegg",
-      name: "AnimeGG",
+      pkgName: "eu.kanade.tachiyomi.animeextension.en.aspenanime",
+      name: "Aspen Anime",
       isTrusted: true,
       isLoaded: true,
     },
@@ -108,19 +108,19 @@ export function makePage(from: number, n: number, hasNextPage: boolean, kind: Me
   };
 }
 
-/** A stored anime of AnimeGG (see {@link makeSource}), fetched (`initialized`) and not in the library. */
+/** A stored anime of Aspen Anime (see {@link makeSource}), fetched (`initialized`) and not in the library. */
 export function makeAnime(overrides: Partial<Anime> = {}): Anime {
   return {
     id: 12,
     sourceId: "2499283573021220255",
-    url: "/series/one-piece",
-    title: "One Piece",
+    url: "/series/harbor-of-small-stars",
+    title: "Harbor of Small Stars",
     thumbnailUrl: "/api/v1/anime/12/thumbnail",
     initialized: true,
     inLibrary: false,
     inLibraryAt: "0",
     artist: null,
-    author: "Toei Animation",
+    author: "Studio Example",
     description: "Pirates.",
     genre: ["Action", "Adventure"],
     status: "ONGOING",
@@ -131,19 +131,19 @@ export function makeAnime(overrides: Partial<Anime> = {}): Anime {
   };
 }
 
-/** A stored manga of MangaPill, fetched and not in the library. */
+/** A stored manga of Maple Manga, fetched and not in the library. */
 export function makeManga(overrides: Partial<Manga> = {}): Manga {
   return {
     id: 34,
     sourceId: "3436757651215440337",
-    url: "/manga/2/one-piece",
-    title: "One Piece",
+    url: "/manga/2/harbor-of-small-stars",
+    title: "Harbor of Small Stars",
     thumbnailUrl: "/api/v1/manga/34/thumbnail",
     initialized: true,
     inLibrary: false,
     inLibraryAt: "0",
-    artist: "Eiichiro Oda",
-    author: "Eiichiro Oda",
+    artist: "A. N. Author",
+    author: "A. N. Author",
     description: "Pirates.",
     genre: ["Action"],
     status: "ONGOING",
@@ -197,16 +197,16 @@ export function makeChapters(n: number, mangaId = 34): Chapter[] {
   });
 }
 
-/** MangaPill as a manga source. */
+/** Maple Manga as a manga source. */
 export function makeMangaSource(overrides: Partial<Source> = {}): Source {
   return makeSource({
     kind: "manga",
     id: "3436757651215440337",
-    name: "MangaPill",
-    baseUrl: "https://mangapill.com",
+    name: "Maple Manga",
+    baseUrl: "https://manga.example.com",
     extension: {
-      pkgName: "eu.kanade.tachiyomi.extension.en.mangapill",
-      name: "MangaPill",
+      pkgName: "eu.kanade.tachiyomi.extension.en.maplemanga",
+      name: "Maple Manga",
       isTrusted: true,
       isLoaded: true,
     },
@@ -236,7 +236,7 @@ export function makePlaybackSession(overrides: Partial<PlaybackSession> = {}): P
     id: "s1",
     episodeId: 1001,
     animeId: 12,
-    title: "One Piece - Episode 1",
+    title: "Harbor of Small Stars - Episode 1",
     videoTitle: "1080p",
     state: "RUNNING",
     startedAt: "1",
@@ -334,7 +334,7 @@ export function makeDownloadItem(overrides: Partial<DownloadItem> = {}): Downloa
     state: "QUEUED",
     entryId: 34,
     itemId: 5001,
-    entryTitle: "Kingdom",
+    entryTitle: "Amber Tide",
     itemName: "Chapter 1",
     progressDone: 0,
     progressTotal: 0,

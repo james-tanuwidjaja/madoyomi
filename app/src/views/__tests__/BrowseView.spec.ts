@@ -20,10 +20,10 @@ vi.mock("../../api/operations", async (importOriginal) => ({
 
 import BrowseView from "../BrowseView.vue";
 
-const animegg = makeSource();
-const allanime = makeSource({ id: "11", name: "AllAnime", lang: "all" });
-const flv = makeSource({ id: "12", name: "AnimeFLV", lang: "es" });
-const jkanime = makeSource({ id: "13", name: "JKAnime", lang: "es" });
+const aspenanime = makeSource();
+const alderanime = makeSource({ id: "11", name: "Alder Anime", lang: "all" });
+const flv = makeSource({ id: "12", name: "Amber Anime", lang: "es" });
+const juniperanime = makeSource({ id: "13", name: "Juniper Anime", lang: "es" });
 const stranger = makeSource({
   id: "14",
   name: "Stranger",
@@ -50,13 +50,13 @@ const local = makeSource({
     isLoaded: false,
   },
 });
-const mangapill = makeSource({
+const maplemanga = makeSource({
   kind: "manga",
   id: "21",
-  name: "MangaPill",
+  name: "Maple Manga",
   extension: {
-    pkgName: "eu.kanade.tachiyomi.extension.en.mangapill",
-    name: "MangaPill",
+    pkgName: "eu.kanade.tachiyomi.extension.en.maplemanga",
+    name: "Maple Manga",
     isTrusted: true,
     isLoaded: true,
   },
@@ -86,7 +86,10 @@ beforeEach(() => {
   setActivePinia(pinia);
   queryClient = createQueryClient();
   setBackendReady();
-  lists = { anime: [animegg, allanime, flv, jkanime, stranger, broken], manga: [local, mangapill] };
+  lists = {
+    anime: [aspenanime, alderanime, flv, juniperanime, stranger, broken],
+    manga: [local, maplemanga],
+  };
   ops.fetchSources.mockReset();
   ops.fetchSources.mockImplementation(async (kind: string) => lists[kind]);
 });
@@ -102,30 +105,34 @@ describe("BrowseView", () => {
 
     expect(ops.fetchSources).toHaveBeenCalledWith("anime", expect.anything());
     expect(groups()).toEqual([
-      { key: "lang:all", title: "All languages", names: ["AllAnime"] },
-      { key: "lang:en", title: "EN", names: ["AnimeGG", "Broken", "Stranger"] },
-      { key: "lang:es", title: "ES", names: ["AnimeFLV", "JKAnime"] },
+      { key: "lang:all", title: "All languages", names: ["Alder Anime"] },
+      { key: "lang:en", title: "EN", names: ["Aspen Anime", "Broken", "Stranger"] },
+      { key: "lang:es", title: "ES", names: ["Amber Anime", "Juniper Anime"] },
     ]);
-    expect(row(animegg.id).find("a").attributes("href")).toBe(`/browse/${animegg.id}`);
+    expect(row(aspenanime.id).find("a").attributes("href")).toBe(`/browse/${aspenanime.id}`);
   });
 
   it("pins sources to the top, in pin order, and keeps the pins across sessions", async () => {
     await mountBrowse();
 
     await row(flv.id).find('[data-action="pin"]').trigger("click");
-    await row(animegg.id).find('[data-action="pin"]').trigger("click");
+    await row(aspenanime.id).find('[data-action="pin"]').trigger("click");
 
-    expect(groups()[0]).toEqual({ key: "pinned", title: "Pinned", names: ["AnimeFLV", "AnimeGG"] });
+    expect(groups()[0]).toEqual({
+      key: "pinned",
+      title: "Pinned",
+      names: ["Amber Anime", "Aspen Anime"],
+    });
     // a pinned source shows once, with its language
     expect(
       groups()
         .flatMap((g) => g.names)
-        .filter((n) => n === "AnimeGG"),
+        .filter((n) => n === "Aspen Anime"),
     ).toHaveLength(1);
     expect(row(flv.id).find(".row-sub").text()).toContain("ES");
     expect(row(flv.id).find('[data-action="pin"]').attributes("aria-pressed")).toBe("true");
     expect(JSON.parse(localStorage.getItem(PINNED_SOURCES_KEY)!)).toEqual({
-      anime: [flv.id, animegg.id],
+      anime: [flv.id, aspenanime.id],
       manga: [],
     });
 
@@ -135,17 +142,20 @@ describe("BrowseView", () => {
     setActivePinia(pinia);
     setBackendReady();
     await mountBrowse();
-    expect(groups()[0].names).toEqual(["AnimeFLV", "AnimeGG"]);
+    expect(groups()[0].names).toEqual(["Amber Anime", "Aspen Anime"]);
 
     // unpinned, it goes back to its language
     await row(flv.id).find('[data-action="pin"]').trigger("click");
-    expect(groups()[0].names).toEqual(["AnimeGG"]);
-    expect(groups().find((g) => g.key === "lang:es")?.names).toEqual(["AnimeFLV", "JKAnime"]);
+    expect(groups()[0].names).toEqual(["Aspen Anime"]);
+    expect(groups().find((g) => g.key === "lang:es")?.names).toEqual([
+      "Amber Anime",
+      "Juniper Anime",
+    ]);
   });
 
   it("keeps pins per kind", async () => {
     await mountBrowse();
-    await row(animegg.id).find('[data-action="pin"]').trigger("click");
+    await row(aspenanime.id).find('[data-action="pin"]').trigger("click");
 
     useMediaKindStore().set("manga");
     await flushPromises();
@@ -158,7 +168,7 @@ describe("BrowseView", () => {
     await mountBrowse();
 
     expect(groups()).toEqual([
-      { key: "lang:en", title: "EN", names: ["MangaPill"] },
+      { key: "lang:en", title: "EN", names: ["Maple Manga"] },
       { key: "builtIn", title: "Built in", names: ["Local source"] },
     ]);
     const localRow = row("0");
@@ -189,13 +199,16 @@ describe("BrowseView", () => {
   });
 
   it("links a configurable source to its settings", async () => {
-    lists.anime = [makeSource({ id: "21", name: "KickAssAnime", isConfigurable: true }), animegg];
+    lists.anime = [
+      makeSource({ id: "21", name: "Kestrel Anime", isConfigurable: true }),
+      aspenanime,
+    ];
     await mountBrowse();
 
     expect(row("21").find('[data-action="source-settings"]').attributes("href")).toBe(
       "/settings/source/21",
     );
-    expect(row(animegg.id).find('[data-action="source-settings"]').exists()).toBe(false);
+    expect(row(aspenanime.id).find('[data-action="source-settings"]').exists()).toBe(false);
   });
 
   it("says when there are no sources yet", async () => {

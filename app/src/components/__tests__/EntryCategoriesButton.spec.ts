@@ -35,7 +35,7 @@ beforeEach(async () => {
   queryClient = createQueryClient();
   setBackendReady();
   ops.fetchLibrary.mockResolvedValue([
-    makeLibraryEntry({ kind: "manga", id: 34, title: "Kingdom", categoryIds: [2] }),
+    makeLibraryEntry({ kind: "manga", id: 34, title: "Amber Tide", categoryIds: [2] }),
   ]);
   const categories = [
     makeDefaultCategory(),
@@ -67,7 +67,7 @@ describe("EntryCategoriesButton", () => {
 
     await button.trigger("click");
     await flushPromises();
-    expect(q('[data-testid="category-picker"]')!.textContent).toContain("“Kingdom”");
+    expect(q('[data-testid="category-picker"]')!.textContent).toContain("“Amber Tide”");
     const boxes = () => [
       ...document.body.querySelectorAll<HTMLInputElement>('[data-testid="picker-choice"] input'),
     ];

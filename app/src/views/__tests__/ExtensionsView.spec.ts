@@ -8,7 +8,7 @@ import { ApiError } from "../../api/client";
 import { LOCAL_SOURCE_PKG, type Extension } from "../../api/types";
 import { useEventsStore } from "../../stores/events";
 import { useMediaKindStore } from "../../stores/mediaKind";
-import { installed, makeExtension, makeStore, YUZONO_STORE_URL } from "../../test/fixtures";
+import { installed, makeExtension, makeStore, ANIME_STORE_URL } from "../../test/fixtures";
 import { mountView, setBackendReady } from "../../test/mountView";
 
 const ops = vi.hoisted(() => ({
@@ -27,10 +27,14 @@ import ExtensionsView from "../ExtensionsView.vue";
 
 const pkg = (name: string) => `eu.kanade.tachiyomi.animeextension.${name}`;
 
-const animegg = installed(makeExtension({ pkgName: pkg("en.animegg"), name: "AnimeGG" }));
-const flv = makeExtension({ pkgName: pkg("es.animeflv"), name: "AnimeFLV", lang: "es" });
+const aspenanime = installed(makeExtension({ pkgName: pkg("en.aspenanime"), name: "Aspen Anime" }));
+const flv = makeExtension({ pkgName: pkg("es.amberanime"), name: "Amber Anime", lang: "es" });
 const hentai = makeExtension({ pkgName: pkg("en.hx"), name: "HX", contentWarning: "NSFW" });
-const allanime = makeExtension({ pkgName: pkg("all.allanime"), name: "AllAnime", lang: "all" });
+const alderanime = makeExtension({
+  pkgName: pkg("all.alderanime"),
+  name: "Alder Anime",
+  lang: "all",
+});
 const outdated = installed(
   makeExtension({ pkgName: pkg("en.outdated"), name: "Outdated", hasUpdate: true }),
 );
@@ -39,7 +43,7 @@ const untrusted = installed(makeExtension({ pkgName: pkg("en.stranger"), name: "
   isLoaded: false,
   signatureHash: "deadbeef".repeat(8),
 });
-const gappy = installed(makeExtension({ pkgName: pkg("en.gappy"), name: "Gappy" }), {
+const garnet = installed(makeExtension({ pkgName: pkg("en.garnet"), name: "Garnet" }), {
   compatIssues: [
     {
       kind: "MISSING_CLASS",
@@ -79,10 +83,10 @@ beforeEach(() => {
   setActivePinia(pinia);
   queryClient = createQueryClient();
   setBackendReady();
-  list = [animegg, flv, hentai, allanime, outdated, untrusted, gappy, local];
+  list = [aspenanime, flv, hentai, alderanime, outdated, untrusted, garnet, local];
   ops.fetchExtensions.mockImplementation(async () => list);
   ops.fetchExtensionStores.mockResolvedValue([
-    makeStore({ indexUrl: YUZONO_STORE_URL, name: "Yuzono Anime", type: "ANIME" }),
+    makeStore({ indexUrl: ANIME_STORE_URL, name: "Yarrow Anime", type: "ANIME" }),
   ]);
 });
 
@@ -99,19 +103,19 @@ describe("ExtensionsView", () => {
 
     expect(ops.fetchExtensions).toHaveBeenCalledWith("anime", expect.anything());
     // 18+ is hidden by default; the Local source's fake extension never shows
-    expect(names()).toEqual(["AllAnime", "AnimeFLV"]);
+    expect(names()).toEqual(["Alder Anime", "Amber Anime"]);
     expect(tab("available").text()).toBe("Available 2");
     expect(tab("installed").text()).toBe("Installed 4");
     expect(tab("updates").text()).toBe("Updates 1");
 
     await openTab("installed");
     // what needs attention first: untrusted, then updatable
-    expect(names()).toEqual(["Stranger", "Outdated", "AnimeGG", "Gappy"]);
+    expect(names()).toEqual(["Stranger", "Outdated", "Aspen Anime", "Garnet"]);
     expect(row(untrusted.pkgName).find('[data-testid="badge-untrusted"]').exists()).toBe(true);
     expect(row(untrusted.pkgName).find('[data-action="trust"]').exists()).toBe(true);
-    expect(row(animegg.pkgName).find('[data-action="trust"]').exists()).toBe(false);
-    expect(row(animegg.pkgName).text()).toContain("Yuzono Anime");
-    expect(row(gappy.pkgName).find('[data-action="compat-issues"]').text()).toBe("1 API gap");
+    expect(row(aspenanime.pkgName).find('[data-action="trust"]').exists()).toBe(false);
+    expect(row(aspenanime.pkgName).text()).toContain("Yarrow Anime");
+    expect(row(garnet.pkgName).find('[data-action="compat-issues"]').text()).toBe("1 API gap");
 
     await openTab("updates");
     expect(names()).toEqual(["Outdated"]);
@@ -121,10 +125,10 @@ describe("ExtensionsView", () => {
   it("searches, filters by language and shows 18+ on request", async () => {
     await mountExtensions();
 
-    await wrapper.find('[data-testid="extension-search"]').setValue("flv");
-    expect(names()).toEqual(["AnimeFLV"]);
-    await wrapper.find('[data-testid="extension-search"]').setValue("allanime");
-    expect(names()).toEqual(["AllAnime"]); // by package name too
+    await wrapper.find('[data-testid="extension-search"]').setValue("amber");
+    expect(names()).toEqual(["Amber Anime"]);
+    await wrapper.find('[data-testid="extension-search"]').setValue("alderanime");
+    expect(names()).toEqual(["Alder Anime"]); // by package name too
     await wrapper.find('[data-testid="extension-search"]').setValue("");
 
     const lang = wrapper.find('[data-testid="extension-lang"]');
@@ -135,12 +139,12 @@ describe("ExtensionsView", () => {
       "Multi-language",
     ]);
     await lang.setValue("es");
-    expect(names()).toEqual(["AnimeFLV"]);
+    expect(names()).toEqual(["Amber Anime"]);
     await lang.setValue("");
 
     await wrapper.find('[data-testid="extension-nsfw"]').trigger("click");
     await flushPromises();
-    expect(names()).toEqual(["AllAnime", "AnimeFLV", "HX"]);
+    expect(names()).toEqual(["Alder Anime", "Amber Anime", "HX"]);
     expect(localStorage.getItem("madoyomi.showNsfw")).toBe("true");
 
     await wrapper.find('[data-testid="extension-search"]').setValue("nothing like it");
@@ -193,7 +197,7 @@ describe("ExtensionsView", () => {
     await flushPromises();
 
     expect(ops.fetchExtensions).toHaveBeenCalledTimes(2);
-    expect(names()).toEqual(["AllAnime"]);
+    expect(names()).toEqual(["Alder Anime"]);
     expect(document.body.querySelector('[data-testid="trust-dialog"]')).toBeNull();
   });
 
@@ -243,22 +247,22 @@ describe("ExtensionsView", () => {
     await mountExtensions();
     await openTab("installed");
 
-    await row(animegg.pkgName).find('[data-action="uninstall"]').trigger("click");
+    await row(aspenanime.pkgName).find('[data-action="uninstall"]').trigger("click");
     await flushPromises();
 
-    expect(ops.updateExtension).toHaveBeenCalledExactlyOnceWith(animegg.pkgName, "uninstall");
+    expect(ops.updateExtension).toHaveBeenCalledExactlyOnceWith(aspenanime.pkgName, "uninstall");
   });
 
   it("points to the tab where the search finds something", async () => {
     await mountExtensions();
 
-    await wrapper.find('[data-testid="extension-search"]').setValue("animegg");
+    await wrapper.find('[data-testid="extension-search"]').setValue("aspenanime");
     const none = wrapper.find('[data-testid="extensions-none"]');
     expect(none.text()).toBe("Nothing matches here. 1 under Installed");
 
     await none.find('[data-action="show-installed"]').trigger("click");
     await flushPromises();
-    expect(names()).toEqual(["AnimeGG"]);
+    expect(names()).toEqual(["Aspen Anime"]);
   });
 
   it("starts the search over when the kind changes", async () => {

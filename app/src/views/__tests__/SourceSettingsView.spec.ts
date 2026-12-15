@@ -28,16 +28,16 @@ import SourceSettingsView from "../SourceSettingsView.vue";
 
 const pahe = makeSource({
   id: "42",
-  name: "AnimePahe",
+  name: "Aster Anime",
   isConfigurable: true,
   extension: {
-    pkgName: "eu.kanade.tachiyomi.animeextension.en.animepahe",
-    name: "AnimePahe",
+    pkgName: "eu.kanade.tachiyomi.animeextension.en.asteranime",
+    name: "Aster Anime",
     isTrusted: true,
     isLoaded: true,
   },
 });
-const plain = makeSource({ id: "43", name: "AnimeGG", isConfigurable: false });
+const plain = makeSource({ id: "43", name: "Aspen Anime", isConfigurable: false });
 const untrusted = makeSource({
   id: "44",
   name: "Stranger",
@@ -81,8 +81,8 @@ afterEach(() => {
 describe("SourceSettingsView", () => {
   it("shows the source's preferences, and sends a change by its position", async () => {
     await mountSettings();
-    expect(wrapper.find("h1").text()).toBe("AnimePahe");
-    expect(wrapper.text()).toContain("Anime source · EN · AnimePahe");
+    expect(wrapper.find("h1").text()).toBe("Aster Anime");
+    expect(wrapper.text()).toContain("Anime source · EN · Aster Anime");
     expect(ops.fetchSourcePreferences).toHaveBeenCalledWith("anime", "42", expect.anything());
     expect(wrapper.findAll("[data-preference]")).toHaveLength(6); // one is hidden
     expect(wrapper.find("[data-action='browse-source']").attributes("href")).toBe("/browse/42");
@@ -108,7 +108,7 @@ describe("SourceSettingsView", () => {
     await flushPromises();
 
     expect(wrapper.find("[data-position='1'] [data-testid='preference-refused']").text()).toBe(
-      "AnimePahe didn't accept that value and kept off.",
+      "Aster Anime didn't accept that value and kept off.",
     );
     expect(wrapper.find("[data-position='1'] [role='switch']").attributes("aria-checked")).toBe(
       "false",
@@ -135,7 +135,7 @@ describe("SourceSettingsView", () => {
 
     await mountSettings(plain.id);
     expect(wrapper.find("[data-testid='source-not-configurable']").text()).toBe(
-      "AnimeGG has no settings of its own.",
+      "Aspen Anime has no settings of its own.",
     );
     expect(ops.fetchSourcePreferences).not.toHaveBeenCalled();
   });
@@ -145,7 +145,7 @@ describe("SourceSettingsView", () => {
       new ApiError({ kind: "graphql", code: "LOAD_FAILED", message: "no class" }),
     );
     await mountSettings();
-    expect(wrapper.find("[role='alert']").text()).toContain("Couldn't load AnimePahe's settings");
+    expect(wrapper.find("[role='alert']").text()).toContain("Couldn't load Aster Anime's settings");
 
     await wrapper.find("[role='alert'] button").trigger("click");
     await flushPromises();

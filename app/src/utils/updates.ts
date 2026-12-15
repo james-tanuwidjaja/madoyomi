@@ -70,8 +70,8 @@ export function updatesRoute(item: UpdatesItem): string {
 }
 
 /**
- * The toast after a check that found something: "3 new episodes, 1 new chapter" and the entries ("Oshi no Ko,
- * Kingdom and 2 more"). Null when it found nothing.
+ * The toast after a check that found something: "3 new episodes, 1 new chapter" and the entries ("Lumen Drift,
+ * Amber Tide and 2 more"). Null when it found nothing.
  */
 export function toastText(check: LibraryCheck): { title: string; body: string } | null {
   if (check.newEpisodes + check.newChapters === 0) return null;

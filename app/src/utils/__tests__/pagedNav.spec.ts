@@ -243,7 +243,7 @@ describe("the next and previous chapter", () => {
     expect(adjacentChapter(chapters, chapters[2]!, -1)?.id).toBe(2);
   });
 
-  it("goes chapter by chapter when a source's numbers are wrong (MangaPill's 'Group 2 Chapter 385' is 2)", () => {
+  it("goes chapter by chapter when a source's numbers are wrong (Maple Manga's 'Group 2 Chapter 385' is 2)", () => {
     const chapters = makeChapters(5).map((ch) => ({ ...ch, chapterNumber: 2 }));
     expect(adjacentChapter(chapters, chapters[2]!, 1)?.id).toBe(chapters[3]!.id);
     expect(adjacentChapter(chapters, chapters[2]!, -1)?.id).toBe(chapters[1]!.id);

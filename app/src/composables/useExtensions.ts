@@ -105,7 +105,7 @@ export interface AddRepoOutcome {
   existed: boolean;
 }
 
-/** The first kind to try for a URL: anime if it says so (yuzono's `anime-repo`), else manga (the server's default). */
+/** The first kind to try for a URL: anime if it says so (like `anime-repo`), else manga (the server's default). */
 export function guessRepoKind(indexUrl: string): MediaKind {
   return /anime/i.test(indexUrl) ? "anime" : "manga";
 }

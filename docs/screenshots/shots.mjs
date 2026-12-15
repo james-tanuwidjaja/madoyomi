@@ -204,8 +204,7 @@ export const shots = [
     path: "/settings",
     storage: anime,
     ready: "section[aria-labelledby=settings-player]",
-    // Up to the preferred quality: the rows below it give example server names
-    clip: settingsSection("player", "Preferred server"),
+    clip: settingsSection("player"),
   },
   {
     name: "video-picker",

@@ -1072,8 +1072,7 @@ const unknown = computed(
             <label class="text" for="settings-server">
               <span>Preferred server</span>
               <span class="summary">
-                Servers (and videos) whose name contains this go first, e.g. VidStreaming. Empty:
-                the source's order.
+                Servers (and videos) whose name contains this go first. Empty: the source's order.
               </span>
             </label>
             <input

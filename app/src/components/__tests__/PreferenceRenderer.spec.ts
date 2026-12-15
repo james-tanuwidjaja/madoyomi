@@ -32,7 +32,7 @@ function mountRenderer(
 ) {
   const changes: SourcePreferenceChange[] = [];
   wrapper = mount(PreferenceRenderer, {
-    props: { preferences, status, owner: "AnimePahe", onChange: (c) => changes.push(c) },
+    props: { preferences, status, owner: "Aster Anime", onChange: (c) => changes.push(c) },
     attachTo: document.body,
   });
   return changes;
@@ -176,7 +176,7 @@ describe("PreferenceRenderer", () => {
     });
 
     expect(at(0).find("[data-testid='preference-refused']").text()).toBe(
-      "AnimePahe didn't accept that value and kept 1080p.",
+      "Aster Anime didn't accept that value and kept 1080p.",
     );
     expect(at(1).find("[data-testid='preference-saving']").exists()).toBe(true);
     const error = at(2).find("[role='alert']");

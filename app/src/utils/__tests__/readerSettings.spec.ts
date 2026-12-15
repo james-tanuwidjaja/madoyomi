@@ -120,7 +120,7 @@ describe("the mode by content", () => {
   it("knows a webtoon site by its source's name", () => {
     expect(isWebtoonSource("Webtoons.com")).toBe(true);
     expect(isWebtoonSource("WEBTOON XYZ")).toBe(true);
-    expect(isWebtoonSource("MangaPill")).toBe(false);
+    expect(isWebtoonSource("Maple Manga")).toBe(false);
     expect(isWebtoonSource(null)).toBe(false);
     expect(isWebtoonSource(undefined)).toBe(false);
   });
@@ -143,7 +143,7 @@ describe("the mode by content", () => {
       resolveReaderMode({
         manga: null,
         genres: ["Fantasy"],
-        sourceName: "MangaPill",
+        sourceName: "Maple Manga",
         global: "double",
       }),
     ).toEqual({ mode: "double", origin: { kind: "default" } });

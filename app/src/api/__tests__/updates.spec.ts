@@ -25,7 +25,7 @@ import { makeLibraryCheck } from "../../test/fixtures";
 /* The library update calls over a mocked client. */
 afterEach(() => vi.clearAllMocks());
 
-const entry = { id: 4, title: "Frieren", thumbnailUrl: null, inLibrary: true };
+const entry = { id: 4, title: "Saltwind Diaries", thumbnailUrl: null, inLibrary: true };
 
 describe("library update operations", () => {
   it("starts a check of a kind, or of one category", async () => {

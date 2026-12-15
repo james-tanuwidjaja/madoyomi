@@ -243,7 +243,7 @@ type OrderedChapter = Pick<Chapter, "id" | "sourceOrder" | "chapterNumber" | "sc
  * The chapter after (`dir` 1) or before (-1) `current` in the source's order (upstream's `sourceOrder`, 1 for the
  * oldest). Another group's copy of the current chapter (the same number, another scanlator) is skipped, and among
  * the copies of the chapter that follows (a run of the same number), the current one's scanlator is preferred,
- * else the nearest. A chapter of the same group is never skipped, so a source whose numbers are wrong (MangaPill's
+ * else the nearest. A chapter of the same group is never skipped, so a source whose numbers are wrong (one whose
  * "Group 2 Chapter 385" is number 2) still goes chapter by chapter, as Mihon does by default. A chapter without a
  * number (-1) is never a copy.
  */

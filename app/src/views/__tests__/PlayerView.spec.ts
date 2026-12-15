@@ -113,7 +113,9 @@ afterEach(() => {
 describe("PlayerView", () => {
   it("shows the session over a transparent page, and the video window while it is open", async () => {
     await mountPlayer();
-    expect(find('[data-testid="player-title"]')!.textContent).toBe("One Piece - Episode 1");
+    expect(find('[data-testid="player-title"]')!.textContent).toBe(
+      "Harbor of Small Stars - Episode 1",
+    );
     expect(find('[data-testid="player-time"]')!.textContent).toContain("1:23 / 24:00");
     expect(document.documentElement.classList.contains("player-active")).toBe(true);
     expect(useInAppPlayerStore().active).toBe(true);

@@ -6,6 +6,8 @@ While pull requests come in, each change a user would notice gets a line under *
 
 ## Unreleased
 
+- The video picker now says whether the episode will play in the Madoyomi window or in mpv's own window (it always said mpv's own window).
+
 ## 0.2.0
 
 - Episodes can now play inside the Madoyomi window, with Madoyomi's own controls: the seek bar with chapters, skip ahead, previous and next episode, volume, speed, subtitle and audio tracks, subtitle timing, and fullscreen.

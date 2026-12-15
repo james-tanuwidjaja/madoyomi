@@ -18,6 +18,7 @@ const ops = vi.hoisted(() => ({
   fetchHosterVideos: vi.fn(),
   playEpisode: vi.fn(),
   fetchPlayerSettings: vi.fn(),
+  fetchPlayerWindowSupport: vi.fn(),
 }));
 
 vi.mock("../../api/operations", async (importOriginal) => ({
@@ -67,7 +68,7 @@ function session(over: Partial<PlaybackSession> = {}): PlaybackSession {
     id: "s1",
     episodeId: 1001,
     animeId: 12,
-    title: "One Piece - Episode 1",
+    title: "Harbor of Small Stars - Episode 1",
     videoTitle: "1080p",
     state: "RUNNING",
     startedAt: "1700000000000",
@@ -101,7 +102,7 @@ async function open(episode: Episode = makeEpisodes(1)[0]!, failure: PickerFailu
       open: true,
       episode,
       sourceId: SOURCE,
-      sourceName: "AnimeGG",
+      sourceName: "Aspen Anime",
       failure,
       "onUpdate:open": vi.fn(),
     },
@@ -117,6 +118,7 @@ beforeEach(() => {
   queryClient = createQueryClient();
   setBackendReady();
   ops.fetchPlayerSettings.mockResolvedValue(DEFAULT_PLAYER_SETTINGS);
+  ops.fetchPlayerWindowSupport.mockResolvedValue({ available: true, message: null });
   ops.playEpisode.mockImplementation(async (r: { episodeId: number }) =>
     session({ episodeId: r.episodeId }),
   );
@@ -134,11 +136,11 @@ describe("VideoPicker", () => {
   it("lists the hosters and their videos with quality and track counts, the source's pick preselected", async () => {
     ops.fetchEpisodeVideos.mockResolvedValue([
       hoster(0, {
-        name: "VidStreaming",
+        name: "VireoStream",
         videos: [
-          video(0, { videoTitle: "VidStreaming", resolution: 720 }),
+          video(0, { videoTitle: "VireoStream", resolution: 720 }),
           video(1, {
-            videoTitle: "VidStreaming",
+            videoTitle: "VireoStream",
             resolution: 1080,
             preferred: true,
             subtitleTracks: [{ lang: "English" }, { lang: "Spanish" }],
@@ -152,7 +154,7 @@ describe("VideoPicker", () => {
 
     expect(ops.fetchEpisodeVideos).toHaveBeenCalledWith(1001);
     const names = qa(".hoster-name").map((n) => n.textContent);
-    expect(names).toEqual(["VidStreaming", "BirdStream"]);
+    expect(names).toEqual(["VireoStream", "BirdStream"]);
     const first = hosterEl(0).querySelectorAll('[data-testid="picker-video"]')[1]!;
     expect(first.textContent).toContain("1080p");
     expect(first.textContent).toContain("2 subtitles");
@@ -179,7 +181,7 @@ describe("VideoPicker", () => {
     ops.fetchEpisodeVideos.mockImplementationOnce(() => new Promise((_, r) => (fail = r)));
     await open();
     expect(q('[data-testid="picker-loading"]')!.textContent).toContain(
-      "Fetching the videos from AnimeGG",
+      "Fetching the videos from Aspen Anime",
     );
     expect(action("confirm-play")!.disabled).toBe(true);
 
@@ -451,21 +453,21 @@ describe("VideoPicker: the player settings", () => {
   const sorted = () => [
     hoster(0, {
       sourceIndex: 1,
-      name: "Filemoon",
+      name: "Finchmoon",
       videos: [
         video(0, {
-          videoTitle: "Filemoon 720p",
+          videoTitle: "Finchmoon 720p",
           resolution: 720,
           sourceIndex: 1,
           matchesPreference: true,
         }),
-        video(1, { videoTitle: "Filemoon 1080p", resolution: 1080, sourceIndex: 0 }),
+        video(1, { videoTitle: "Finchmoon 1080p", resolution: 1080, sourceIndex: 0 }),
       ],
     }),
     hoster(1, {
       sourceIndex: 0,
-      name: "VidStreaming",
-      videos: [video(0, { videoTitle: "VidStreaming 1080p", resolution: 1080, preferred: true })],
+      name: "VireoStream",
+      videos: [video(0, { videoTitle: "VireoStream 1080p", resolution: 1080, preferred: true })],
     }),
   ];
   const videoEl = (h: number, v: number) =>
@@ -474,7 +476,7 @@ describe("VideoPicker: the player settings", () => {
   it("marks and preselects the preference's pick, and keeps the source's pick on the source's first hoster", async () => {
     ops.fetchEpisodeVideos.mockResolvedValue(sorted());
     await open();
-    expect(qa(".hoster-name").map((n) => n.textContent)).toEqual(["Filemoon", "VidStreaming"]);
+    expect(qa(".hoster-name").map((n) => n.textContent)).toEqual(["Finchmoon", "VireoStream"]);
     expect(videoEl(0, 0).querySelector('[data-testid="preference-pick"]')).not.toBeNull();
     expect(videoEl(1, 0).querySelector('[data-testid="source-pick"]')).not.toBeNull();
     expect(qa('[data-testid="preference-pick"]')).toHaveLength(1);
@@ -483,8 +485,8 @@ describe("VideoPicker: the player settings", () => {
 
   it("preselects the remembered choice over the preference's", async () => {
     useVideoChoicesStore().remember(SOURCE, {
-      hosterName: "VidStreaming",
-      videoTitle: "VidStreaming 1080p",
+      hosterName: "VireoStream",
+      videoTitle: "VireoStream 1080p",
       resolution: 1080,
     });
     ops.fetchEpisodeVideos.mockResolvedValue(sorted());
@@ -492,6 +494,32 @@ describe("VideoPicker: the player settings", () => {
     expect(checkedVideo()).toBe(videoEl(1, 0));
     expect(videoEl(1, 0).querySelector('[data-testid="last-used"]')).not.toBeNull();
     expect(videoEl(0, 0).querySelector('[data-testid="preference-pick"]')).not.toBeNull();
+  });
+
+  it("says where the episode plays: the Madoyomi window, else mpv's own as set or when the app's can't show video", async () => {
+    const description = () =>
+      q('[data-testid="video-picker"] .dialog-description')!
+        .textContent!.replace(/\s+/g, " ")
+        .trim();
+    ops.fetchEpisodeVideos.mockResolvedValue([hoster(0)]);
+    await open();
+    expect(description()).toBe("Choose a video. It plays in the Madoyomi window.");
+    wrapper!.unmount();
+    queryClient.clear();
+
+    ops.fetchPlayerSettings.mockResolvedValue({ ...DEFAULT_PLAYER_SETTINGS, window: "SEPARATE" });
+    await open();
+    expect(description()).toBe("Choose a video. It plays in mpv's own window.");
+    wrapper!.unmount();
+    queryClient.clear();
+
+    ops.fetchPlayerSettings.mockResolvedValue(DEFAULT_PLAYER_SETTINGS);
+    ops.fetchPlayerWindowSupport.mockResolvedValue({
+      available: false,
+      message: "No video window",
+    });
+    await open();
+    expect(description()).toBe("Choose a video. It plays in mpv's own window.");
   });
 
   it("offers to resume up to the backend's watched threshold", async () => {

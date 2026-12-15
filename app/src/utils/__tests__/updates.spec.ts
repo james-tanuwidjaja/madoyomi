@@ -80,22 +80,22 @@ describe("toastText", () => {
       toastText(
         finished({
           newEpisodes: 1,
-          found: [{ entry: entry("ANIME", 1, "Oshi no Ko"), newCount: 1 }],
+          found: [{ entry: entry("ANIME", 1, "Lumen Drift"), newCount: 1 }],
         }),
       ),
-    ).toEqual({ title: "1 new episode", body: "Oshi no Ko" });
+    ).toEqual({ title: "1 new episode", body: "Lumen Drift" });
     expect(
       toastText(
         finished({
           newEpisodes: 2,
           newChapters: 3,
           found: [
-            { entry: entry("ANIME", 1, "Oshi no Ko"), newCount: 2 },
-            { entry: entry("MANGA", 7, "Kingdom"), newCount: 3 },
+            { entry: entry("ANIME", 1, "Lumen Drift"), newCount: 2 },
+            { entry: entry("MANGA", 7, "Amber Tide"), newCount: 3 },
           ],
         }),
       ),
-    ).toEqual({ title: "2 new episodes, 3 new chapters", body: "Oshi no Ko and Kingdom" });
+    ).toEqual({ title: "2 new episodes, 3 new chapters", body: "Lumen Drift and Amber Tide" });
     expect(
       toastText(
         finished({
