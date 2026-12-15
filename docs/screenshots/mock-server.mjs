@@ -366,12 +366,13 @@ export function startMockServer({ port = 0, host = "127.0.0.1" } = {}) {
           JSON.stringify({ data: execute(query, variables).data }),
         );
       } catch (e) {
+        // The details go to the console only: the answer carries no error text (or stack)
         console.error("[mock]", e);
         return send(
           res,
           200,
           "application/json",
-          JSON.stringify({ errors: [{ message: String(e) }] }),
+          JSON.stringify({ errors: [{ message: "The mock backend couldn't answer this query." }] }),
         );
       }
     }
