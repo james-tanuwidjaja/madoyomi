@@ -2,7 +2,8 @@
 #
 # - A pushed tag vX.Y.Z (it must be v + VERSION) runs the tests, builds the signed release and uploads the NSIS
 #   installer, its updater signature, the MSI, latest.json and SHA256SUMS.txt to a DRAFT release, with the notes
-#   from CHANGELOG.md's "## X.Y.Z" section. Publishing the draft is done by hand.
+#   from CHANGELOG.md's "## X.Y.Z" section and GitHub's generated What's Changed list and Full Changelog link.
+#   Publishing the draft is done by hand.
 # - Run workflow (workflow_dispatch) is a dry run: the same tests and signed build, the small files kept as the run's
 #   artifact, no release.
 # Windows only. The toolchain is the dev desktop's (CONTRIBUTING.md "Prerequisites"); the JDK's
@@ -113,12 +114,25 @@ jobs:
           "release=$($release.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
           "Madoyomi **$v** ($(if ($release) { "release, tag $env:GITHUB_REF_NAME" } else { 'dry run' })), commit ``$env:GITHUB_SHA``" >> $env:GITHUB_STEP_SUMMARY
 
-      - name: Release notes (CHANGELOG.md)
+      - name: Release notes (CHANGELOG.md, What's Changed)
         env:
+          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
           RELEASE: ${{ steps.version.outputs.release }}
         run: |
-          node tools/release-notes.mjs $env:VERSION --repo $env:GITHUB_REPOSITORY --notes "$env:RUNNER_TEMP\notes.txt" --body "$env:RUNNER_TEMP\body.md"
+          # On a tag, GitHub's generated notes (the merged pull requests since the last release, their authors and the
+          # compare link) go into the release text after the section. Without them the release still goes out.
+          $changes = @()
+          if ($env:RELEASE -eq 'true') {
+            $generated = gh api -X POST "repos/$env:GITHUB_REPOSITORY/releases/generate-notes" -f "tag_name=v$env:VERSION" --jq .body
+            if ($LASTEXITCODE -eq 0) {
+              $generated | Set-Content -Encoding utf8 "$env:RUNNER_TEMP\changes.md"
+              $changes = @('--changes', "$env:RUNNER_TEMP\changes.md")
+            } else {
+              Write-Output "::warning::GitHub's generated notes failed; the release text has no What's Changed"
+            }
+          }
+          node tools/release-notes.mjs $env:VERSION --repo $env:GITHUB_REPOSITORY --notes "$env:RUNNER_TEMP\notes.txt" --body "$env:RUNNER_TEMP\body.md" @changes
           if ($LASTEXITCODE -ne 0) {
             if ($env:RELEASE -eq 'true') { throw "CHANGELOG.md needs a '## $env:VERSION' section" }
             Write-Output "::warning::no '## $env:VERSION' section in CHANGELOG.md; the dry run uses a placeholder"
