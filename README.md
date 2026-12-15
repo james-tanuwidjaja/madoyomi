@@ -1,3 +1,6 @@
+> [!TIP]
+> **Wanted: a logo.** Madoyomi doesn't have a logo yet; the app still uses Tauri's default icon. If you'd like to design one, say hello in [Discussions → Ideas](https://github.com/james-tanuwidjaja/madoyomi/discussions/categories/ideas). It's needed as the app and installer icon (it has to read well at 16 px), on the release page and at the top of this README.
+
 <div align="center">
 
 # Madoyomi
@@ -24,7 +27,7 @@ Use one installer per PC: the MSI refuses to install while the per-user copy is 
 
 The installers aren't code-signed yet, so Windows SmartScreen may say "Windows protected your PC". Choose **More info → Run anyway**.
 
-Updating, uninstalling and where your data lives: see [Installing](https://github.com/james-tanuwidjaja/madoyomi/wiki/Installing) in the wiki.
+A step-by-step [user guide](https://james-tanuwidjaja.github.io/madoyomi/) with screenshots covers installing, adding a repo, reading, watching, downloads, backups, updating, uninstalling and where your data lives (also in [Installing](https://github.com/james-tanuwidjaja/madoyomi/wiki/Installing) in the wiki).
 
 ## Features
 
@@ -47,6 +50,7 @@ Ideas and help are welcome in [Discussions → Ideas](https://github.com/james-t
 
 ## Help and community
 
+- **[User guide](https://james-tanuwidjaja.github.io/madoyomi/):** step by step with screenshots, from installing to backups, with troubleshooting and an FAQ.
 - **[Wiki](https://github.com/james-tanuwidjaja/madoyomi/wiki):** installing, getting started, FAQ and troubleshooting.
 - **[Discussions](https://github.com/james-tanuwidjaja/madoyomi/discussions):** questions (Q&A), ideas, polls and show and tell.
 - **[Issues](https://github.com/james-tanuwidjaja/madoyomi/issues/new/choose):** bug reports and feature requests. Security problems go through [SECURITY.md](SECURITY.md) instead.
@@ -54,10 +58,6 @@ Ideas and help are welcome in [Discussions → Ideas](https://github.com/james-t
 ## Contributing
 
 Pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has how to build and test, the pull request flow, and the ground rules.
-
-### Wanted: a logo
-
-Madoyomi doesn't have a logo yet; the app still uses Tauri's default icon. If you'd like to design one, say hello in [Discussions → Ideas](https://github.com/james-tanuwidjaja/madoyomi/discussions/categories/ideas). It's needed as the app and installer icon (it has to read well at 16 px), on the release page and at the top of this README.
 
 ## Contributors
 

@@ -13,7 +13,8 @@
 ## Checklist
 
 - [ ] No links to extension repos or content, and no extension repo URLs added (code, tests, docs).
-- [ ] No binaries added (APKs, jars, `.pb` files, installers, logs, zips, heap dumps).
+- [ ] No binaries added (APKs, jars, `.pb` files, installers, logs, zips, heap dumps). User guide screenshots are the one exception: small PNGs in `docs/public/screenshots/` with no real title, cover, repo or site in them.
 - [ ] Edits to upstream code are marked `// Madoyomi:` and listed in `server/UPSTREAM.md`.
 - [ ] Docs updated where behaviour or commands changed (README.md, CONTRIBUTING.md, app/README.md).
+- [ ] User guide (`docs/`) updated where users would see the change, with its screenshots recaptured, and `pnpm check-links` passes in `docs/`.
 - [ ] A line under `## Unreleased` in `CHANGELOG.md` if users would notice this change (not needed for cleanups, tests or docs).

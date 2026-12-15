@@ -29,7 +29,7 @@ vi.mock("../../api/operations", async (importOriginal) => ({
 import MangaDetailsView from "../MangaDetailsView.vue";
 
 /* A manga's details against mocked operations (refreshManga's own two-step logic is in entries.spec.ts). */
-const mangapill = makeMangaSource();
+const maplemanga = makeMangaSource();
 
 let pinia: Pinia;
 let queryClient: QueryClient;
@@ -58,7 +58,7 @@ beforeEach(() => {
   resetAutoRefresh();
   stored = makeManga();
   chapters = makeChapters(3);
-  ops.fetchSources.mockResolvedValue([mangapill]);
+  ops.fetchSources.mockResolvedValue([maplemanga]);
   ops.fetchDownloadQueue.mockResolvedValue({
     items: [],
     mangaDone: 0,
@@ -100,10 +100,10 @@ describe("MangaDetailsView", () => {
   it("shows the stored details and chapters", async () => {
     await mountDetails();
 
-    expect(wrapper.find('[data-testid="entry-title"]').text()).toBe("One Piece");
+    expect(wrapper.find('[data-testid="entry-title"]').text()).toBe("Harbor of Small Stars");
     // the author and the artist are the same person: named once
-    expect(wrapper.find('[data-testid="entry-people"]').text()).toBe("Eiichiro Oda");
-    expect(wrapper.find('[data-testid="entry-source"]').text()).toBe("MangaPill");
+    expect(wrapper.find('[data-testid="entry-people"]').text()).toBe("A. N. Author");
+    expect(wrapper.find('[data-testid="entry-source"]').text()).toBe("Maple Manga");
     expect(names()).toEqual(["Chapter 3", "Chapter 2", "Chapter 1"]);
     expect(ops.refreshManga).not.toHaveBeenCalled();
   });
@@ -139,7 +139,7 @@ describe("MangaDetailsView", () => {
     await flushPromises();
 
     expect(wrapper.find('[data-testid="refresh-error"]').text()).toContain(
-      "Couldn't refresh from MangaPill",
+      "Couldn't refresh from Maple Manga",
     );
     expect(names()).toHaveLength(3);
   });
@@ -161,10 +161,13 @@ describe("MangaDetailsView", () => {
   });
 
   it("filters the chapters by scanlator", async () => {
-    chapters = makeChapters(3).map((c, i) => ({ ...c, scanlator: i === 1 ? "Asura" : "TCB" }));
+    chapters = makeChapters(3).map((c, i) => ({
+      ...c,
+      scanlator: i === 1 ? "Group A" : "Group B",
+    }));
     await mountDetails();
 
-    await wrapper.find('[data-testid="item-scanlator"]').setValue("Asura");
+    await wrapper.find('[data-testid="item-scanlator"]').setValue("Group A");
     expect(names()).toEqual(["Chapter 2"]);
   });
 

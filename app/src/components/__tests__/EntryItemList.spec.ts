@@ -42,7 +42,7 @@ function stub(
 
 async function mountEpisodes(episodes: Episode[], animeId = 12) {
   wrapper = mount(EpisodeList, {
-    props: { animeId, episodes, sourceId: "2196071447214431390", sourceName: "AnimeGG" },
+    props: { animeId, episodes, sourceId: "2196071447214431390", sourceName: "Aspen Anime" },
     // EpisodeList's Play is a vue-query mutation
     global: { plugins: [pinia, [VueQueryPlugin, { queryClient: new QueryClient() }]] },
     attachTo: document.body,
@@ -123,7 +123,7 @@ describe("EpisodeList / ChapterList", () => {
     const chapters = makeChapters(4).map((c, i) => ({
       ...c,
       isBookmarked: i % 2 === 0,
-      scanlator: i < 2 ? "TCB Scans" : "Asura",
+      scanlator: i < 2 ? "Group B Scans" : "Group A",
     }));
     wrapper = mount(ChapterList, {
       props: { mangaId: 34, chapters },
@@ -142,8 +142,12 @@ describe("EpisodeList / ChapterList", () => {
     expect(wrapper.find('[data-testid="item-count"]').text()).toBe("4 chapters · 2 shown");
 
     const scanlator = wrapper.find('[data-testid="item-scanlator"]');
-    expect(scanlator.findAll("option").map((o) => o.text())).toEqual(["All", "Asura", "TCB Scans"]);
-    await scanlator.setValue("TCB Scans");
+    expect(scanlator.findAll("option").map((o) => o.text())).toEqual([
+      "All",
+      "Group A",
+      "Group B Scans",
+    ]);
+    await scanlator.setValue("Group B Scans");
     expect(names()).toEqual(["Chapter 1"]);
 
     await wrapper.find('[data-testid="item-progress"]').setValue("done");

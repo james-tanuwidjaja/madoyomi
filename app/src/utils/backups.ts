@@ -80,7 +80,7 @@ const STEP_TEXT: Record<RestoreStep, string> = {
   MANGA: "Restoring the manga",
 };
 
-/** The status line: "Restoring the anime: 2 of 5, Oshi no Ko", "Restored", "The restore failed". */
+/** The status line: "Restoring the anime: 2 of 5, Lumen Drift", "Restored", "The restore failed". */
 export function restoreStatusText(s: RestoreStatus): string {
   if (s.state === "SUCCESS") {
     return s.problems.length > 0

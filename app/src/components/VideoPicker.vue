@@ -12,7 +12,12 @@ import {
 import type { Episode, HosterChoice, PlaybackSession, VideoChoice } from "../api/types";
 import type { PickerFailure } from "../composables/useNextEpisode";
 import { noVideoError, useEpisodeVideos, usePlayEpisode } from "../composables/usePlayback";
-import { useWatchedThreshold } from "../composables/usePlayerSettings";
+import {
+  DEFAULT_PLAYER_SETTINGS,
+  usePlayerSettings,
+  usePlayerWindowSupport,
+  useWatchedThreshold,
+} from "../composables/usePlayerSettings";
 import { usePlaybackStore } from "../stores/playback";
 import { useVideoChoicesStore } from "../stores/videoChoices";
 import { episodeProgress, formatClock, resumePoint } from "../utils/progress";
@@ -72,6 +77,14 @@ const lastUsed = computed(() => matchChoice(videos.hosters.value, remembered.val
 const sourcePick = computed(() => firstPlayable(videos.hosters.value));
 const prefPick = computed(() => preferencePick(videos.hosters.value));
 const threshold = useWatchedThreshold();
+const playerSettings = usePlayerSettings();
+const windowSupport = usePlayerWindowSupport();
+/** Where the episode plays: the Madoyomi window when the settings ask for it and it can show video here. */
+const playsInApp = computed(
+  () =>
+    (playerSettings.data.value?.window ?? DEFAULT_PLAYER_SETTINGS.window) === "APP" &&
+    windowSupport.data.value?.available !== false,
+);
 
 const progress = computed(() =>
   props.episode ? episodeProgress(props.episode, playback.session) : null,
@@ -202,7 +215,8 @@ const busy = computed(() => play.isPending.value);
       <DialogContent class="dialog picker" data-testid="video-picker">
         <DialogTitle class="dialog-title">{{ episode?.name ?? "Play" }}</DialogTitle>
         <DialogDescription class="dialog-description">
-          Choose a video. It plays in mpv's own window.
+          Choose a video. It plays
+          {{ playsInApp ? "in the Madoyomi window" : "in mpv's own window" }}.
         </DialogDescription>
 
         <div v-if="failure" class="failure" data-testid="picker-failure">

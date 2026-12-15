@@ -67,9 +67,9 @@ import SettingsView from "../SettingsView.vue";
 
 /* Settings over mocked sources and a mocked shell: the theme, the backend's folders, the sources with settings. */
 
-const kaa = makeSource({ id: "41", name: "KickAssAnime", isConfigurable: true });
-const pahe = makeSource({ id: "42", name: "AnimePahe", isConfigurable: true });
-const plain = makeSource({ id: "43", name: "AnimeGG", isConfigurable: false });
+const kaa = makeSource({ id: "41", name: "Kestrel Anime", isConfigurable: true });
+const pahe = makeSource({ id: "42", name: "Aster Anime", isConfigurable: true });
+const plain = makeSource({ id: "43", name: "Aspen Anime", isConfigurable: false });
 const untrusted = makeSource({
   id: "44",
   name: "Stranger",
@@ -311,8 +311,8 @@ describe("SettingsView", () => {
     await mountSettings();
     const rows = wrapper.findAll("[data-testid='settings-source']");
     expect(rows.map((r) => r.text())).toEqual([
-      expect.stringContaining("AnimePahe"),
-      expect.stringContaining("KickAssAnime"),
+      expect.stringContaining("Aster Anime"),
+      expect.stringContaining("Kestrel Anime"),
     ]);
     expect(rows[0].attributes("href")).toBe("/settings/source/42");
     expect(wrapper.find("[data-testid='settings-sources-unknown']").text()).toContain(
@@ -408,11 +408,11 @@ describe("SettingsView: Player", () => {
   it("saves the preferred server when the field is left, trimmed, and not when it didn't change", async () => {
     await mountSettings();
     const input = wrapper.find('[data-testid="server-input"]');
-    await input.setValue("  VidStreaming ");
+    await input.setValue("  VireoStream ");
     await input.trigger("blur");
     await flushPromises();
-    expect(ops.setPlayerSettings).toHaveBeenCalledWith({ preferredServer: "VidStreaming" });
-    expect(el<HTMLInputElement>("server-input").value).toBe("VidStreaming");
+    expect(ops.setPlayerSettings).toHaveBeenCalledWith({ preferredServer: "VireoStream" });
+    expect(el<HTMLInputElement>("server-input").value).toBe("VireoStream");
     ops.setPlayerSettings.mockClear();
     await input.trigger("keydown", { key: "Enter" });
     await flushPromises();
@@ -731,7 +731,7 @@ describe("SettingsView: Backup", () => {
       current: 7,
       total: 7,
       title: null,
-      problems: ["Repo Keiyoushi: no answer"],
+      problems: ["Repo Keystone: no answer"],
       startedAt: 1_700_000_000_000,
       finishedAt: 1_700_000_009_000,
     });
@@ -739,7 +739,7 @@ describe("SettingsView: Backup", () => {
     const status = wrapper.find('[data-testid="restore-status"]');
     expect(status.text()).toContain("Restored, with 1 problem");
     expect(wrapper.find('[data-testid="restore-problems"]').text()).toBe(
-      "Repo Keiyoushi: no answer",
+      "Repo Keystone: no answer",
     );
   });
 });

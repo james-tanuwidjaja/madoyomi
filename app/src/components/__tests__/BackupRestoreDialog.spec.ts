@@ -46,14 +46,14 @@ function report(overrides: Partial<BackupReport> = {}): BackupReport {
       {
         indexUrl: "https://repo.example/index.min.json",
         kind: "ANIME",
-        name: "Yuzono",
+        name: "Yarrow",
         signingKey: KEY,
         added: false,
       },
       {
         indexUrl: "https://other.example/index.pb",
         kind: "MANGA",
-        name: "Keiyoushi",
+        name: "Keystone",
         signingKey: KEY,
         added: true,
       },
@@ -61,9 +61,9 @@ function report(overrides: Partial<BackupReport> = {}): BackupReport {
     certificates: [{ hash: CERT, trusted: false }],
     extensions: [
       {
-        pkgName: "eu.kanade.tachiyomi.animeextension.en.kickassanime",
+        pkgName: "eu.kanade.tachiyomi.animeextension.en.kestrelanime",
         kind: "ANIME",
-        name: "KickAssAnime",
+        name: "Kestrel Anime",
         versionName: "14.50",
         repoUrl: "https://repo.example/index.min.json",
         signatureHash: KEY,
@@ -171,7 +171,7 @@ describe("BackupRestoreDialog", () => {
       settings: false,
       repos: [],
       certificates: [CERT],
-      extensions: ["eu.kanade.tachiyomi.animeextension.en.kickassanime"],
+      extensions: ["eu.kanade.tachiyomi.animeextension.en.kestrelanime"],
     });
     expect(dialog()).toBeNull();
   });

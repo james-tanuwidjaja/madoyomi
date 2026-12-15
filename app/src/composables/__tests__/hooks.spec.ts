@@ -95,7 +95,7 @@ describe("useSourceBrowse", () => {
   it("starts over at page 1 when the search changes", async () => {
     setReady();
     ops.browseSource.mockImplementation(async (p: { page: number }) => page(p.page, true));
-    const query = ref("naruto");
+    const query = ref("lantern");
 
     const { result, unmount: u } = withSetup(
       () =>
@@ -113,11 +113,11 @@ describe("useSourceBrowse", () => {
     await result.fetchNextPage();
     expect(result.data.value?.pages).toHaveLength(2);
 
-    query.value = "bleach";
+    query.value = "comet";
     await nextTick();
     await vi.waitFor(() =>
       expect(ops.browseSource).toHaveBeenLastCalledWith(
-        expect.objectContaining({ query: "bleach", page: 1 }),
+        expect.objectContaining({ query: "comet", page: 1 }),
       ),
     );
     await vi.waitFor(() => expect(result.data.value?.pages).toHaveLength(1));
@@ -156,12 +156,8 @@ describe("addRepoDetectingKind", () => {
     new ApiError({ kind: "graphql", code: "REPO_TYPE_MISMATCH", message: "mismatch", details });
 
   it("guesses anime from the URL, and manga otherwise", () => {
-    expect(
-      guessRepoKind("https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json"),
-    ).toBe("anime");
-    expect(
-      guessRepoKind("https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.pb"),
-    ).toBe("manga");
+    expect(guessRepoKind("https://example.com/anime-repo/index.min.json")).toBe("anime");
+    expect(guessRepoKind("https://example.com/manga-repo/index.pb")).toBe("manga");
   });
 
   it("tries the other kind once after a package mismatch", async () => {

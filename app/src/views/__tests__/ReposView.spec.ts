@@ -5,7 +5,7 @@ import type { QueryClient } from "@tanstack/vue-query";
 
 import { createQueryClient } from "../../api/realtime";
 import { ApiError } from "../../api/client";
-import { makeStore, YUZONO_STORE_URL } from "../../test/fixtures";
+import { makeStore, ANIME_STORE_URL } from "../../test/fixtures";
 import { mountView, setBackendReady } from "../../test/mountView";
 
 const ops = vi.hoisted(() => ({
@@ -22,17 +22,17 @@ vi.mock("../../api/operations", async (importOriginal) => ({
 
 import ReposView from "../ReposView.vue";
 
-const KEIYOUSHI_URL = "https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.pb";
-const YUZONO_URL = "https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json";
+const MANGA_REPO_URL = "https://example.com/manga-repo/index.pb";
+const ANIME_REPO_URL = "https://example.com/anime-repo/index.min.json";
 
-const yuzono = makeStore({
-  indexUrl: YUZONO_STORE_URL,
-  name: "Yuzono Anime",
+const yarrow = makeStore({
+  indexUrl: ANIME_STORE_URL,
+  name: "Yarrow Anime",
   type: "ANIME",
   extensions: { totalCount: 249 },
 });
-const keiyoushi = makeStore({
-  indexUrl: KEIYOUSHI_URL,
+const keystone = makeStore({
+  indexUrl: MANGA_REPO_URL,
   signingKey: "",
   signingKeyTrusted: false,
   lastError: "HTTP 503",
@@ -62,9 +62,9 @@ function mismatch() {
     code: "REPO_TYPE_MISMATCH",
     message: "249 of 249 extensions in … are not manga extensions",
     details: {
-      indexUrl: YUZONO_STORE_URL,
+      indexUrl: ANIME_STORE_URL,
       type: "MANGA",
-      packages: ["eu.kanade.tachiyomi.animeextension.en.animegg"],
+      packages: ["eu.kanade.tachiyomi.animeextension.en.aspenanime"],
     },
   });
 }
@@ -74,7 +74,7 @@ beforeEach(() => {
   setActivePinia(pinia);
   queryClient = createQueryClient();
   setBackendReady();
-  ops.fetchExtensionStores.mockResolvedValue([keiyoushi, yuzono]);
+  ops.fetchExtensionStores.mockResolvedValue([keystone, yarrow]);
 });
 
 afterEach(() => {
@@ -88,31 +88,31 @@ describe("ReposView", () => {
     await mountRepos();
 
     const anime = wrapper.find('[data-testid="repo-list-anime"]');
-    expect(anime.text()).toContain("Yuzono Anime");
-    expect(anime.text()).toContain(YUZONO_STORE_URL);
+    expect(anime.text()).toContain("Yarrow Anime");
+    expect(anime.text()).toContain(ANIME_STORE_URL);
     expect(anime.text()).toContain("249 extensions");
     expect(anime.find('[data-testid="repo-key"]').text()).toBe("Signing key trusted");
 
     const manga = wrapper.find('[data-testid="repo-list-manga"]');
-    expect(manga.text()).toContain("Keiyoushi");
+    expect(manga.text()).toContain("Keystone");
     expect(manga.find('[data-testid="repo-key"]').text()).toBe("No signing key");
     expect(manga.find('[data-testid="repo-error"]').text()).toContain("HTTP 503");
   });
 
   it("adds a repo with its type guessed from the URL", async () => {
     ops.fetchExtensionStores.mockResolvedValue([]);
-    ops.addRepo.mockResolvedValue(keiyoushi);
+    ops.addRepo.mockResolvedValue(keystone);
     await mountRepos();
 
-    await addRepo(KEIYOUSHI_URL);
+    await addRepo(MANGA_REPO_URL);
 
     expect(ops.addRepo).toHaveBeenCalledExactlyOnceWith({
-      indexUrl: KEIYOUSHI_URL,
+      indexUrl: MANGA_REPO_URL,
       kind: "manga",
       format: undefined,
     });
     const added = wrapper.find('[data-testid="repo-added"]').text();
-    expect(added).toContain("Added Keiyoushi as a manga repo (type detected)");
+    expect(added).toContain("Added Keystone as a manga repo (type detected)");
     expect(added).not.toContain("stored as");
     // the list is fetched again
     expect(ops.fetchExtensionStores).toHaveBeenCalledTimes(2);
@@ -120,7 +120,7 @@ describe("ReposView", () => {
 
   it("tries the other type when the server says the guess is wrong, and shows the stored URL", async () => {
     ops.fetchExtensionStores.mockResolvedValue([]);
-    ops.addRepo.mockRejectedValueOnce(mismatch()).mockResolvedValueOnce(yuzono);
+    ops.addRepo.mockRejectedValueOnce(mismatch()).mockResolvedValueOnce(yarrow);
     await mountRepos();
 
     await addRepo("https://example.org/repo/index.min.json");
@@ -128,24 +128,24 @@ describe("ReposView", () => {
     expect(ops.addRepo.mock.calls.map((c) => c[0].kind)).toEqual(["manga", "anime"]);
     const added = wrapper.find('[data-testid="repo-added"]').text();
     expect(added).toContain("as an anime repo (type detected)");
-    expect(added).toContain(`stored as ${YUZONO_STORE_URL}`);
+    expect(added).toContain(`stored as ${ANIME_STORE_URL}`);
   });
 
   it("says Updated for a repo that was already there", async () => {
-    ops.addRepo.mockResolvedValue(yuzono);
+    ops.addRepo.mockResolvedValue(yarrow);
     await mountRepos();
 
-    await addRepo(YUZONO_URL);
+    await addRepo(ANIME_REPO_URL);
 
     expect(ops.addRepo).toHaveBeenCalledWith(expect.objectContaining({ kind: "anime" }));
-    expect(wrapper.find('[data-testid="repo-added"]').text()).toContain("Updated Yuzono Anime");
+    expect(wrapper.find('[data-testid="repo-added"]').text()).toContain("Updated Yarrow Anime");
   });
 
   it("uses the chosen type as is, and shows a mismatch readably", async () => {
     ops.addRepo.mockRejectedValue(mismatch());
     await mountRepos();
 
-    await addRepo(YUZONO_URL, "manga");
+    await addRepo(ANIME_REPO_URL, "manga");
 
     expect(ops.addRepo).toHaveBeenCalledOnce();
     expect(ops.addRepo).toHaveBeenCalledWith(expect.objectContaining({ kind: "manga" }));
@@ -176,22 +176,22 @@ describe("ReposView", () => {
     await mountRepos();
     const dialog = () =>
       document.body.querySelector<HTMLElement>('[data-testid="remove-repo-dialog"]');
-    const yuzonoRow = () => rows().find((r) => r.attributes("data-url") === YUZONO_STORE_URL)!;
+    const yarrowRow = () => rows().find((r) => r.attributes("data-url") === ANIME_STORE_URL)!;
 
-    await yuzonoRow().find('[data-action="remove-repo"]').trigger("click");
+    await yarrowRow().find('[data-action="remove-repo"]').trigger("click");
     await flushPromises();
-    expect(dialog()!.textContent).toContain("Remove Yuzono Anime?");
+    expect(dialog()!.textContent).toContain("Remove Yarrow Anime?");
     dialog()!.querySelector<HTMLButtonElement>('[data-action="cancel-remove"]')!.click();
     await flushPromises();
     expect(dialog()).toBeNull();
     expect(ops.removeRepo).not.toHaveBeenCalled();
 
-    await yuzonoRow().find('[data-action="remove-repo"]').trigger("click");
+    await yarrowRow().find('[data-action="remove-repo"]').trigger("click");
     await flushPromises();
     dialog()!.querySelector<HTMLButtonElement>('[data-action="confirm-remove"]')!.click();
     await flushPromises();
 
-    expect(ops.removeRepo).toHaveBeenCalledExactlyOnceWith(YUZONO_STORE_URL);
+    expect(ops.removeRepo).toHaveBeenCalledExactlyOnceWith(ANIME_STORE_URL);
     expect(dialog()).toBeNull();
   });
 

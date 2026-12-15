@@ -62,7 +62,7 @@ vi.mock("../../api/operations", async (importOriginal) => ({
 import AnimeDetailsView from "../AnimeDetailsView.vue";
 
 /* An anime's details against mocked operations: the stored data, the refresh, the library and the seasons. */
-const animegg = makeSource();
+const aspenanime = makeSource();
 
 let pinia: Pinia;
 let queryClient: QueryClient;
@@ -115,7 +115,7 @@ function session(episodeId: number): PlaybackSession {
     id: "s1",
     episodeId,
     animeId: 12,
-    title: "One Piece - Episode 3",
+    title: "Harbor of Small Stars - Episode 3",
     videoTitle: "1080p",
     state: "RUNNING",
     startedAt: "1700000000000",
@@ -155,7 +155,7 @@ beforeEach(() => {
   });
   stored = makeAnime();
   episodes = makeEpisodes(3);
-  ops.fetchSources.mockResolvedValue([animegg]);
+  ops.fetchSources.mockResolvedValue([aspenanime]);
   ops.fetchAnime.mockImplementation(async () => stored);
   ops.fetchEpisodes.mockImplementation(async () => episodes);
   ops.fetchSeasons.mockResolvedValue([]);
@@ -179,12 +179,12 @@ describe("AnimeDetailsView", () => {
   it("shows the stored details and the episodes, newest first, without asking the source", async () => {
     await mountDetails();
 
-    expect(wrapper.find('[data-testid="entry-title"]').text()).toBe("One Piece");
-    expect(wrapper.find('[data-testid="entry-people"]').text()).toBe("Toei Animation");
+    expect(wrapper.find('[data-testid="entry-title"]').text()).toBe("Harbor of Small Stars");
+    expect(wrapper.find('[data-testid="entry-people"]').text()).toBe("Studio Example");
     expect(wrapper.find('[data-testid="entry-status"]').text()).toBe("Ongoing");
-    expect(wrapper.find('[data-testid="entry-source"]').text()).toBe("AnimeGG");
+    expect(wrapper.find('[data-testid="entry-source"]').text()).toBe("Aspen Anime");
     expect(wrapper.find('[data-testid="entry-source"]').attributes("href")).toBe(
-      `/browse/${animegg.id}`,
+      `/browse/${aspenanime.id}`,
     );
     expect(wrapper.findAll(".genres .badge").map((g) => g.text())).toEqual(["Action", "Adventure"]);
     expect(wrapper.find('[data-testid="entry-cover"]').attributes("src")).toBe(
@@ -229,10 +229,10 @@ describe("AnimeDetailsView", () => {
 
     expect(ops.refreshAnime).toHaveBeenCalledWith(12);
     const error = wrapper.find('[data-testid="refresh-error"]');
-    expect(error.text()).toContain("Couldn't refresh from AnimeGG");
+    expect(error.text()).toContain("Couldn't refresh from Aspen Anime");
     expect(error.text()).toContain("SOURCE_FAILED");
     expect(error.text()).toContain("HTTP error 503");
-    expect(wrapper.find('[data-testid="entry-title"]').text()).toBe("One Piece");
+    expect(wrapper.find('[data-testid="entry-title"]').text()).toBe("Harbor of Small Stars");
     expect(names()).toHaveLength(3);
 
     // Try again: this time it works, and the notice goes
@@ -260,7 +260,7 @@ describe("AnimeDetailsView", () => {
   it("adds to and removes from the library, marking the cached browse cards", async () => {
     const browseKey = queryKeys.browse({
       kind: "anime",
-      sourceId: animegg.id,
+      sourceId: aspenanime.id,
       type: "POPULAR",
       query: null,
       filters: null,
@@ -297,10 +297,10 @@ describe("AnimeDetailsView", () => {
   });
 
   it("lists a Seasons entry's seasons as cards that open their own details", async () => {
-    stored = makeAnime({ id: 40, fetchType: "Seasons", title: "Monogatari" });
+    stored = makeAnime({ id: 40, fetchType: "Seasons", title: "Moss Knight" });
     ops.fetchSeasons.mockResolvedValue([
-      { id: 41, title: "Bakemonogatari", thumbnailUrl: null, inLibrary: false, seasonNumber: 1 },
-      { id: 42, title: "Nisemonogatari", thumbnailUrl: null, inLibrary: true, seasonNumber: 2 },
+      { id: 41, title: "Willow and Wire", thumbnailUrl: null, inLibrary: false, seasonNumber: 1 },
+      { id: 42, title: "Orbit Bakery", thumbnailUrl: null, inLibrary: true, seasonNumber: 2 },
     ]);
     await mountDetails(40);
 
@@ -312,19 +312,19 @@ describe("AnimeDetailsView", () => {
   });
 
   it("links a season to the entry it belongs to", async () => {
-    const parent = makeAnime({ id: 40, fetchType: "Seasons", title: "Monogatari" });
-    stored = makeAnime({ id: 41, parentId: 40, seasonNumber: 1, title: "Bakemonogatari" });
+    const parent = makeAnime({ id: 40, fetchType: "Seasons", title: "Moss Knight" });
+    stored = makeAnime({ id: 41, parentId: 40, seasonNumber: 1, title: "Willow and Wire" });
     ops.fetchAnime.mockImplementation(async (id: number) => (id === 40 ? parent : stored));
     await mountDetails(41);
 
     const context = wrapper.find('[data-testid="season-of"]');
-    expect(context.text()).toBe("Season 1 of Monogatari");
+    expect(context.text()).toBe("Season 1 of Moss Knight");
     expect(context.find("a").attributes("href")).toBe("/anime/40");
   });
 
   it("doesn't refresh from an untrusted source, and points to Extensions", async () => {
     ops.fetchSources.mockResolvedValue([
-      makeSource({ extension: { ...animegg.extension, isTrusted: false, isLoaded: false } }),
+      makeSource({ extension: { ...aspenanime.extension, isTrusted: false, isLoaded: false } }),
     ]);
     stored = makeAnime({ initialized: false });
     await mountDetails();
@@ -534,7 +534,7 @@ describe("AnimeDetailsView: the next episode and failed videos", () => {
     episodes = makeEpisodes(3).map((e) =>
       e.id === 1002 ? { ...e, lastSecondSeen: "600000", totalSeconds: "1500000" } : e,
     );
-    useVideoChoicesStore().remember(animegg.id, {
+    useVideoChoicesStore().remember(aspenanime.id, {
       hosterName: "Main",
       videoTitle: "720p",
       resolution: 720,
@@ -577,7 +577,7 @@ describe("AnimeDetailsView: the next episode and failed videos", () => {
       startSeconds: null,
     });
     // what auto-play played is remembered, as a play from the picker is
-    expect(useVideoChoicesStore().choiceOf(animegg.id)).toEqual({
+    expect(useVideoChoicesStore().choiceOf(aspenanime.id)).toEqual({
       hosterName: "Main",
       videoTitle: "1080p",
       resolution: 1080,
@@ -779,7 +779,7 @@ describe("AnimeDetailsView: the player settings", () => {
       expect.objectContaining({ episodeId: 1002, hosterIndex: 1, videoIndex: 0 }),
     );
 
-    useVideoChoicesStore().remember(animegg.id, {
+    useVideoChoicesStore().remember(aspenanime.id, {
       hosterName: "Main",
       videoTitle: "720p",
       resolution: 720,

@@ -4,7 +4,7 @@ import { flushPromises, type VueWrapper } from "@vue/test-utils";
 import type { QueryClient } from "@tanstack/vue-query";
 
 import { createQueryClient } from "../../api/realtime";
-import { makeExtension, makeStore, YUZONO_STORE_URL } from "../../test/fixtures";
+import { makeExtension, makeStore, ANIME_STORE_URL } from "../../test/fixtures";
 import { mountView, setBackendReady } from "../../test/mountView";
 
 const ops = vi.hoisted(() => ({
@@ -20,7 +20,7 @@ vi.mock("../../api/operations", async (importOriginal) => ({
 
 import TrustDialog from "../TrustDialog.vue";
 
-const HASH = "50ab1d722bf6ddac0a4d4b8a02e0c4a2c5d8b8ab3a37b6e0e20a3a9e1ee6aa51";
+const HASH = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
 const untrusted = makeExtension({
   isInstalled: true,
   isTrusted: false,
@@ -48,7 +48,7 @@ beforeEach(() => {
   queryClient = createQueryClient();
   setBackendReady();
   ops.fetchExtensionStores.mockResolvedValue([
-    makeStore({ indexUrl: YUZONO_STORE_URL, name: "Yuzono Anime", type: "ANIME" }),
+    makeStore({ indexUrl: ANIME_STORE_URL, name: "Yarrow Anime", type: "ANIME" }),
   ]);
 });
 
@@ -66,9 +66,9 @@ describe("TrustDialog", () => {
     const d = dialog()!;
     expect(d).not.toBeNull();
     expect(d.querySelector('[data-testid="trust-pkg"]')!.textContent).toBe(untrusted.pkgName);
-    expect(d.textContent).toContain("AnimeGG");
+    expect(d.textContent).toContain("Aspen Anime");
     expect(d.textContent).toContain("14.7");
-    expect(d.querySelector('[data-testid="trust-repo"]')!.textContent).toContain("Yuzono Anime");
+    expect(d.querySelector('[data-testid="trust-repo"]')!.textContent).toContain("Yarrow Anime");
     expect(d.querySelector('[data-testid="trust-hash"]')!.textContent).toBe(HASH);
     expect(d.querySelector('[data-testid="trust-warning"]')!.textContent).toContain(
       "full access to this PC",

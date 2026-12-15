@@ -1,0 +1,345 @@
+// The user guide's content screenshots (docs/public/screenshots/<name>.png), in the order the guide uses them.
+//
+// - path: the app route; ready: what to wait for (default: the page's <main>).
+// - storage: localStorage before the app loads; state: the mock backend's switches (mock-server.mjs);
+//   status: the backend status the shell reports (tauri-shim.mjs); update: the app update check's outcome.
+// - setup(page): clicks and typing before the shot.
+// - element: shoot only this element; clip(page): shoot this rectangle.
+
+import { PLACEHOLDER_URL, videoFrameUrl } from "./shot-helpers.mjs";
+
+const anime = { "madoyomi.kind": "anime" };
+const manga = { "madoyomi.kind": "manga" };
+const reader = (mode) => ({ ...manga, "madoyomi.reader": JSON.stringify({ mode }) });
+
+/** A Settings section, from its heading down to the end of its rows (or to the row titled `until`). */
+const settingsSection = (id, until) => async (page) => {
+  return page.evaluate(
+    ({ id, until }) => {
+      const section = document.querySelector(`section[aria-labelledby="settings-${id}"]`);
+      section.scrollIntoView({ block: "start" });
+      window.scrollBy(0, -16);
+      const box = section.getBoundingClientRect();
+      let bottom = box.bottom;
+      if (until) {
+        const row = [...section.querySelectorAll("*")].find(
+          (el) => el.children.length === 0 && el.textContent.trim() === until,
+        );
+        // stop above the row's own box (and its divider), not just above its label
+        bottom =
+          (row.closest(".row") ?? row.closest("li, label, div")).getBoundingClientRect().top - 2;
+      } else bottom += 12;
+      const top = Math.max(0, box.top - 12);
+      return { x: Math.max(0, box.left - 16), y: top, width: box.width + 32, height: bottom - top };
+    },
+    { id, until },
+  );
+};
+
+const clickText = (page, text, role = "button") =>
+  page.getByRole(role, { name: text, exact: true }).first().click();
+
+export const shots = [
+  // Welcome, Install
+  {
+    name: "library-anime",
+    path: "/library",
+    storage: { ...anime, "madoyomi.libraryCategory": "" },
+  },
+  {
+    name: "first-launch-starting",
+    path: "/library",
+    storage: anime,
+    status: { state: "starting", elapsedMs: 6000, baseUrl: null },
+    ready: "text=Starting the backend",
+  },
+  {
+    name: "first-launch",
+    path: "/library",
+    storage: anime,
+    state: { empty: true },
+    ready: "[data-testid=library-empty]",
+  },
+
+  // Add a repo
+  {
+    name: "extensions-empty",
+    path: "/extensions",
+    storage: anime,
+    state: { empty: true },
+    ready: "[data-testid=extensions-empty]",
+  },
+  {
+    name: "repos-add",
+    path: "/repos",
+    storage: anime,
+    state: { empty: true },
+    ready: "[data-testid=repo-url]",
+    setup: (page) => page.fill("[data-testid=repo-url]", PLACEHOLDER_URL),
+  },
+  {
+    name: "repos-added",
+    path: "/repos",
+    storage: anime,
+    state: { empty: true },
+    ready: "[data-testid=repo-url]",
+    setup: async (page) => {
+      await page.fill("[data-testid=repo-url]", PLACEHOLDER_URL);
+      await page.click("[data-action=add-repo]");
+      await page.waitForSelector("[data-testid=repo-added]");
+      await page.waitForSelector("[data-testid=repo-row]");
+    },
+  },
+
+  // Extensions
+  {
+    name: "extensions-available",
+    path: "/extensions",
+    storage: anime,
+    ready: "[data-testid=extension-list]",
+  },
+  {
+    name: "extensions-installed",
+    path: "/extensions",
+    storage: anime,
+    ready: "[data-testid=extension-list]",
+    setup: (page) => page.click("[data-tab=installed]"),
+  },
+  {
+    name: "trust-dialog",
+    path: "/extensions",
+    storage: anime,
+    ready: "[data-testid=extension-list]",
+    setup: async (page) => {
+      await page.click("[data-tab=installed]");
+      await clickText(page, "Trust\u2026");
+      await page.waitForSelector("[data-testid=trust-dialog]");
+    },
+  },
+
+  // Browse and library
+  { name: "browse", path: "/browse", storage: anime },
+  { name: "source", path: "/browse/1001", storage: anime, ready: "[data-testid=results]" },
+  {
+    name: "source-filters",
+    path: "/browse/1001",
+    storage: anime,
+    ready: "[data-testid=results]",
+    setup: async (page) => {
+      await clickText(page, "Filters");
+      await page.getByRole("dialog").waitFor();
+      // The genres group, open
+      await page
+        .getByRole("dialog")
+        .getByText("Genres")
+        .first()
+        .click()
+        .catch(() => {});
+    },
+  },
+  { name: "details-add", path: "/anime/14", ready: "text=Add to library" },
+  {
+    name: "library-categories",
+    path: "/library",
+    storage: anime,
+    setup: async (page) => {
+      await page.click("[data-action=manage-categories]");
+      await page.getByRole("dialog").waitFor();
+    },
+  },
+  {
+    name: "category-picker",
+    path: "/anime/1",
+    setup: async (page) => {
+      await page
+        .getByRole("button", { name: /^Categories/ })
+        .first()
+        .click();
+      await page.getByRole("dialog").waitFor();
+    },
+  },
+  {
+    name: "source-settings",
+    path: "/settings/source/1001",
+    storage: anime,
+    ready: "text=Preferred quality",
+  },
+
+  // Reading manga
+  { name: "manga-details", path: "/manga/101", storage: manga },
+  { name: "reader-single", path: "/manga/101/read/10110", storage: reader("paged"), ready: "img" },
+  { name: "reader-double", path: "/manga/101/read/10110", storage: reader("double"), ready: "img" },
+  {
+    name: "reader-webtoon",
+    path: "/manga/101/read/10110",
+    storage: reader("webtoon"),
+    ready: "img",
+  },
+  {
+    name: "reader-chapter-end",
+    path: "/manga/101/read/10110",
+    storage: reader("paged"),
+    ready: "img",
+    setup: async (page) => {
+      await page.keyboard.press("End");
+      await page.waitForTimeout(300);
+      await page.keyboard.press("PageDown");
+      await page.getByText(/^Finished:/).waitFor();
+    },
+  },
+  {
+    name: "reader-settings",
+    path: "/manga/101/read/10110",
+    storage: reader("paged"),
+    ready: "img",
+    setup: async (page) => {
+      await clickText(page, "Settings");
+      await page.getByRole("dialog").waitFor();
+    },
+  },
+
+  // Watching anime
+  {
+    name: "settings-player",
+    path: "/settings",
+    storage: anime,
+    ready: "section[aria-labelledby=settings-player]",
+    clip: settingsSection("player"),
+  },
+  {
+    name: "video-picker",
+    path: "/anime/1",
+    setup: async (page) => {
+      await page.getByRole("button", { name: "Play Episode 5", exact: true }).click();
+      await page.waitForSelector("[data-testid=video-picker]");
+      await page.getByText("You stopped at").waitFor();
+    },
+  },
+  {
+    name: "player",
+    path: "/anime/1/watch",
+    state: { playing: "APP" },
+    ready: "body",
+    setup: async (page, { backendUrl }) => {
+      await page.addStyleTag({ content: videoFrameCss(backendUrl) });
+      await page.mouse.move(640, 400);
+      await page.mouse.move(660, 420);
+    },
+    settle: 600,
+  },
+  {
+    name: "player-subtitles",
+    path: "/anime/1/watch",
+    state: { playing: "APP" },
+    ready: "body",
+    setup: async (page, { backendUrl }) => {
+      await page.addStyleTag({ content: videoFrameCss(backendUrl) });
+      await page.mouse.move(640, 400);
+      await page.getByRole("button", { name: "Subtitles", exact: true }).click();
+    },
+    settle: 600,
+  },
+
+  // Downloads
+  {
+    name: "details-downloads",
+    path: "/anime/1",
+    setup: (page) => page.getByText("Episode 6", { exact: true }).scrollIntoViewIfNeeded(),
+  },
+  { name: "downloads", path: "/downloads", storage: anime },
+  {
+    name: "settings-downloads",
+    path: "/settings",
+    storage: anime,
+    ready: "section[aria-labelledby=settings-downloads]",
+    clip: settingsSection("downloads"),
+  },
+
+  // Updates and history
+  { name: "library-update", path: "/library", storage: anime, state: { updating: true } },
+  {
+    name: "settings-updates",
+    path: "/settings",
+    storage: anime,
+    ready: "section[aria-labelledby=settings-updates]",
+    clip: settingsSection("updates"),
+  },
+  { name: "updates", path: "/updates", storage: anime },
+  { name: "history", path: "/history", storage: anime },
+
+  // Backups
+  {
+    name: "settings-backup",
+    path: "/settings",
+    storage: anime,
+    ready: "section[aria-labelledby=settings-backup]",
+    clip: settingsSection("backup"),
+  },
+  {
+    name: "backup-restore",
+    path: "/settings",
+    storage: anime,
+    ready: "section[aria-labelledby=settings-backup]",
+    setup: async (page) => {
+      await page.getByRole("button", { name: "Restore\u2026", exact: true }).first().click();
+      await page.getByText("Restore this backup?").waitFor();
+      await page
+        .getByText("Reading the backup")
+        .waitFor({ state: "detached" })
+        .catch(() => {});
+    },
+  },
+
+  // App updates and data
+  {
+    name: "settings-general",
+    path: "/settings",
+    storage: anime,
+    ready: "section[aria-labelledby=settings-general]",
+    clip: settingsSection("general"),
+  },
+  {
+    name: "app-update",
+    path: "/library",
+    storage: anime,
+    update: {
+      result: "available",
+      update: {
+        version: "0.3.0",
+        currentVersion: "0.2.0",
+        notes:
+          "- Library updates can skip a category.\n- The reader remembers the zoom of each chapter.\n- Downloads resume after the PC wakes from sleep.",
+        date: "2026-11-27T12:00:00Z",
+        canInstall: true,
+      },
+    },
+    setup: (page) => page.getByText("Madoyomi 0.3.0 is out").waitFor(),
+  },
+  {
+    name: "settings-backend",
+    path: "/settings",
+    storage: anime,
+    ready: "section[aria-labelledby=settings-backend]",
+    clip: settingsSection("backend"),
+  },
+
+  // Troubleshooting
+  {
+    name: "backend-failed",
+    path: "/library",
+    storage: anime,
+    status: {
+      state: "failed",
+      attempt: 3,
+      baseUrl: null,
+      error: "The backend exited with code 1 before it was ready",
+      exitCode: 1,
+    },
+    ready: "text=The backend could not start",
+  },
+];
+
+/** The "video" under the in-window player: mpv draws there in the app; here a still frame does. */
+function videoFrameCss(backendUrl) {
+  return `html.player-active, html.player-active body { background: #000 url("${videoFrameUrl(backendUrl)}") center / cover no-repeat !important; }`;
+}

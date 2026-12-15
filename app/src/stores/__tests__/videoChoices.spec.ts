@@ -14,17 +14,21 @@ describe("videoChoices", () => {
     const store = useVideoChoicesStore();
     expect(store.choiceOf("1")).toBeNull();
 
-    store.remember("1", { hosterName: "VidStreaming", videoTitle: "1080p", resolution: 1080 });
-    store.remember("2", { hosterName: "Main", videoTitle: "[DUBBED] AnimeGG", resolution: null });
-    expect(store.choiceOf("1")?.hosterName).toBe("VidStreaming");
+    store.remember("1", { hosterName: "VireoStream", videoTitle: "1080p", resolution: 1080 });
+    store.remember("2", {
+      hosterName: "Main",
+      videoTitle: "[DUBBED] Aspen Anime",
+      resolution: null,
+    });
+    expect(store.choiceOf("1")?.hosterName).toBe("VireoStream");
     expect(JSON.parse(localStorage.getItem(VIDEO_CHOICES_KEY)!)).toEqual({
-      "1": { hosterName: "VidStreaming", videoTitle: "1080p", resolution: 1080 },
-      "2": { hosterName: "Main", videoTitle: "[DUBBED] AnimeGG", resolution: null },
+      "1": { hosterName: "VireoStream", videoTitle: "1080p", resolution: 1080 },
+      "2": { hosterName: "Main", videoTitle: "[DUBBED] Aspen Anime", resolution: null },
     });
 
     // a new session reads them back
     setActivePinia(createPinia());
-    expect(useVideoChoicesStore().choiceOf("2")?.videoTitle).toBe("[DUBBED] AnimeGG");
+    expect(useVideoChoicesStore().choiceOf("2")?.videoTitle).toBe("[DUBBED] Aspen Anime");
   });
 
   it("ignores stored entries it can't read", () => {

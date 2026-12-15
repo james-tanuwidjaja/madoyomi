@@ -81,7 +81,7 @@ describe("noVideoError", () => {
     const e = noVideoError([
       hoster(0, { videos: [] }),
       hoster(1, {
-        name: "Vidstream",
+        name: "Vireostream",
         state: "ERROR",
         videos: [],
         errorCode: "SOURCE_FAILED",
@@ -90,7 +90,7 @@ describe("noVideoError", () => {
     ]);
     expect(e).toBeInstanceOf(ApiError);
     expect((e as ApiError).code).toBe("SOURCE_FAILED");
-    expect(e.message).toBe("Vidstream: HTTP error 403");
+    expect(e.message).toBe("Vireostream: HTTP error 403");
   });
 
   it("says there is no video otherwise", () => {
@@ -159,14 +159,14 @@ describe("videoFacts", () => {
     expect(
       videoFacts(
         video(0, {
-          videoTitle: "VidStreaming",
+          videoTitle: "VireoStream",
           resolution: 1080,
           subtitleTracks: [{ lang: "English" }, { lang: "Spanish" }],
           audioTracks: [{ lang: "Japanese" }],
         }),
       ),
     ).toEqual(["1080p", "2 subtitles", "1 audio track"]);
-    expect(videoFacts(video(0, { videoTitle: "AnimeGG:1080p", resolution: 1080 }))).toEqual([]);
+    expect(videoFacts(video(0, { videoTitle: "Aspen Anime:1080p", resolution: 1080 }))).toEqual([]);
   });
 });
 
@@ -175,18 +175,18 @@ describe("the preference", () => {
   const sorted = () => [
     hoster(0, {
       sourceIndex: 1,
-      name: "Filemoon",
+      name: "Finchmoon",
       videos: [
         video(0, { sourceIndex: 2, matchesPreference: true }),
         video(1, { sourceIndex: 0 }),
         video(2, { sourceIndex: 1 }),
       ],
     }),
-    hoster(1, { sourceIndex: 0, name: "VidStreaming", videos: [video(0), video(1)] }),
+    hoster(1, { sourceIndex: 0, name: "VireoStream", videos: [video(0), video(1)] }),
   ];
 
   it("keeps the source's pick on the source's first hoster and video, whatever the list's order", () => {
-    expect(firstPlayable(sorted())).toMatchObject({ hosterName: "VidStreaming", videoIndex: 0 });
+    expect(firstPlayable(sorted())).toMatchObject({ hosterName: "VireoStream", videoIndex: 0 });
     const reordered = hoster(0, {
       videos: [video(0, { sourceIndex: 1 }), video(1, { sourceIndex: 0 })],
     });
@@ -194,7 +194,7 @@ describe("the preference", () => {
   });
 
   it("picks the first video that matches it, in the list's order", () => {
-    expect(preferencePick(sorted())).toMatchObject({ hosterName: "Filemoon", videoIndex: 0 });
+    expect(preferencePick(sorted())).toMatchObject({ hosterName: "Finchmoon", videoIndex: 0 });
     const later = [
       hoster(0, { videos: [video(0), video(1)] }),
       hoster(1, { videos: [video(0), video(1, { matchesPreference: true })] }),
@@ -209,10 +209,10 @@ describe("the preference", () => {
   });
 
   it("ranks the remembered choice first, then the preference, then the source's pick", () => {
-    expect(initialPick(sorted(), null)).toMatchObject({ hosterName: "Filemoon", videoIndex: 0 });
+    expect(initialPick(sorted(), null)).toMatchObject({ hosterName: "Finchmoon", videoIndex: 0 });
     expect(
-      initialPick(sorted(), { hosterName: "VidStreaming", videoTitle: "v1", resolution: null }),
-    ).toMatchObject({ hosterName: "VidStreaming", videoIndex: 1 });
+      initialPick(sorted(), { hosterName: "VireoStream", videoTitle: "v1", resolution: null }),
+    ).toMatchObject({ hosterName: "VireoStream", videoIndex: 1 });
     expect(
       initialPick([hoster(0, { videos: [video(0), video(1, { preferred: true })] })], null),
     ).toMatchObject({ videoIndex: 1 });
@@ -220,11 +220,11 @@ describe("the preference", () => {
 
   it("falls back to the hoster's preference video when the remembered video isn't there", () => {
     const pick = matchChoice(sorted(), {
-      hosterName: "Filemoon",
+      hosterName: "Finchmoon",
       videoTitle: "gone",
       resolution: 4320,
     });
-    expect(pick).toMatchObject({ hosterName: "Filemoon", videoIndex: 0 });
+    expect(pick).toMatchObject({ hosterName: "Finchmoon", videoIndex: 0 });
     expect(bestOf(sorted()[1]!)?.index).toBe(0);
     expect(bestOf(hoster(0, { videos: [] }))).toBeNull();
   });
@@ -232,7 +232,7 @@ describe("the preference", () => {
 
 describe("hosterLabel", () => {
   it("shows a hoster's own name, and none for the backend's placeholder of a source without hosters", () => {
-    expect(hosterLabel("VidStreaming")).toBe("VidStreaming");
+    expect(hosterLabel("VireoStream")).toBe("VireoStream");
     expect(hosterLabel("no_hoster_list")).toBeNull();
     expect(hosterLabel("  ")).toBeNull();
   });

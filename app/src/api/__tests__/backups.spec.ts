@@ -182,10 +182,10 @@ describe("backup wording", () => {
       step: "ANIME",
       current: 2,
       total: 5,
-      title: "Oshi no Ko",
+      title: "Lumen Drift",
       problems: [],
     } as unknown as RestoreStatus;
-    expect(restoreStatusText(s)).toBe("Restoring the anime: 2 of 5, Oshi no Ko");
+    expect(restoreStatusText(s)).toBe("Restoring the anime: 2 of 5, Lumen Drift");
     expect(restoreStatusText({ ...s, step: null })).toBe("Starting the restore…");
     expect(restoreStatusText({ ...s, state: "SUCCESS" })).toBe("Restored");
     expect(restoreStatusText({ ...s, state: "FAILURE" })).toBe("The restore failed");

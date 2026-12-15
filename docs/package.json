@@ -1,0 +1,38 @@
+{
+  "name": "madoyomi-docs",
+  "private": true,
+  "version": "0.0.0",
+  "description": "The Madoyomi user guide site (GitHub Pages)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check-links": "node ../tools/check-docs-links.mjs",
+    "test": "node --test ../tools/check-docs-links.test.mjs",
+    "mock": "node screenshots/mock-server.mjs",
+    "screenshots": "node screenshots/capture.mjs"
+  },
+  "dependencies": {
+    "vue": "^3.5.44",
+    "vue-router": "^5.4.0"
+  },
+  "devDependencies": {
+    "@types/markdown-it": "^14.2.0",
+    "@types/node": "^26.6.6",
+    "@vitejs/plugin-vue": "^6.0.10",
+    "graphql": "^17.1.0",
+    "markdown-it": "^14.3.3",
+    "markdown-it-anchor": "^10.1.0",
+    "playwright-core": "^1.66.0",
+    "prettier": "^3.9.10",
+    "typescript": "~6.0.3",
+    "vite": "^8.3.5",
+    "vue-tsc": "^3.3.14",
+    "ws": "^8.23.2"
+  },
+  "license": "MPL-2.0"
+}

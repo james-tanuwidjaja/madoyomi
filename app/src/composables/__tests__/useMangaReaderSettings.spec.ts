@@ -48,7 +48,7 @@ beforeEach(() => {
   queryClient = createQueryClient();
   setBackendReady();
   meta = [];
-  sourceName = "MangaPill";
+  sourceName = "Maple Manga";
   ops.fetchMangaReaderMeta.mockImplementation(async (): Promise<MangaReaderMeta> => ({
     mangaId: 34,
     meta: [...meta],

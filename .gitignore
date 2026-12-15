@@ -15,6 +15,11 @@ Thumbs.db
 # Node / frontend (see also app/.gitignore)
 node_modules/
 
+# User guide site build (docs/), and Playwright's output if a capture leaves any
+dist-docs/
+docs/test-results/
+docs/playwright-report/
+
 # Rust / Tauri
 target/
 

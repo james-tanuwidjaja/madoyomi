@@ -38,7 +38,7 @@ const node = (overrides: Partial<DownloadItemNode> = {}): DownloadItemNode => ({
   state: "DOWNLOADING",
   entryId: 51,
   itemId: 900,
-  entryTitle: "Kingdom",
+  entryTitle: "Amber Tide",
   itemName: "Chapter 892",
   progressDone: 4,
   progressTotal: 20,

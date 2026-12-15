@@ -112,7 +112,7 @@ beforeEach(() => {
   loaderSizes.clear();
 
   ops.fetchManga.mockResolvedValue(makeManga());
-  ops.fetchMangaReaderMeta.mockResolvedValue({ mangaId: 34, meta: [], sourceName: "MangaPill" });
+  ops.fetchMangaReaderMeta.mockResolvedValue({ mangaId: 34, meta: [], sourceName: "Maple Manga" });
   ops.setMangaMeta.mockResolvedValue(undefined);
   ops.deleteMangaMeta.mockResolvedValue(undefined);
   ops.fetchChapters.mockImplementation(async () => chapters);
@@ -182,7 +182,7 @@ describe("ReaderView", () => {
     expect(wrapper.find('[data-testid="page-count"]').text()).toBe("5 / 10");
     expect(wrapper.find('[data-testid="reader-chapter"]').text()).toBe("Chapter 1");
     expect(pageQuery()).toBe("5");
-    expect(document.title).toBe("Chapter 1 · One Piece · Madoyomi");
+    expect(document.title).toBe("Chapter 1 · Harbor of Small Stars · Madoyomi");
   });
 
   it("opens the page in ?page=, and a read chapter at its start", async () => {
@@ -993,7 +993,7 @@ describe("ReaderView settings", () => {
 
     answer({
       mangaId: 34,
-      sourceName: "MangaPill",
+      sourceName: "Maple Manga",
       meta: [
         { key: "madoyomi.reader.mode", value: "double" },
         { key: "madoyomi.reader.direction", value: "ltr" },
@@ -1024,7 +1024,11 @@ describe("ReaderView settings", () => {
     wrapper.unmount();
     queryClient.clear();
 
-    ops.fetchMangaReaderMeta.mockResolvedValue({ mangaId: 34, meta: [], sourceName: "MangaPill" });
+    ops.fetchMangaReaderMeta.mockResolvedValue({
+      mangaId: 34,
+      meta: [],
+      sourceName: "Maple Manga",
+    });
     useReaderStore().set({ mode: "double", direction: "ltr" });
     await mountReader();
     expect(reader().attributes("data-mode")).toBe("double");
@@ -1035,7 +1039,7 @@ describe("ReaderView settings", () => {
     ops.fetchManga.mockResolvedValue(makeManga({ genre: ["Manhwa"] }));
     ops.fetchMangaReaderMeta.mockResolvedValue({
       mangaId: 34,
-      sourceName: "MangaPill",
+      sourceName: "Maple Manga",
       meta: [{ key: "madoyomi.reader.mode", value: "paged" }],
     });
     await mountReader();
@@ -1068,7 +1072,7 @@ describe("ReaderView settings", () => {
   it("changes the global settings from the sheet, and resets the manga's own", async () => {
     ops.fetchMangaReaderMeta.mockResolvedValue({
       mangaId: 34,
-      sourceName: "MangaPill",
+      sourceName: "Maple Manga",
       meta: [{ key: "madoyomi.reader.direction", value: "ltr" }],
     });
     await mountReader();

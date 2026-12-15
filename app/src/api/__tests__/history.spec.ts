@@ -24,7 +24,7 @@ afterEach(() => vi.clearAllMocks());
 
 const entry = {
   id: 4,
-  title: "Frieren",
+  title: "Saltwind Diaries",
   thumbnailUrl: "/api/v1/anime/4/thumbnail",
   inLibrary: true,
 };
