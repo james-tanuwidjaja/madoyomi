@@ -6,6 +6,8 @@ While pull requests come in, each change a user would notice gets a line under *
 
 ## Unreleased
 
+- Reinstalling an extension right after uninstalling it works without restarting Madoyomi.
+
 ## 0.5.0
 
 - Migrate a title to another source, keeping its progress, categories and history: Migrate on the title's page, or Browse → Migrate to move several titles of one source at once. Copy keeps the old title in your library too.

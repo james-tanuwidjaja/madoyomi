@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.network.NetworkHelper
 import madoyomi.core.anime.AnimeGetSource
 import madoyomi.core.anime.model.table.AnimeSourceTable
 import madoyomi.exthost.ExtensionKind
+import madoyomi.exthost.JarFileCache
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -31,8 +32,8 @@ fun interface ExtensionUnloader {
         /**
          * Unregisters the extension's sources from their cache (manga: upstream's `GetSource`; anime: [AnimeGetSource])
          * and closes its jar's class loader, the same way upstream's uninstall does, after stopping the threads the
-         * extension left running ([ExtensionThreads]). The jar's load permit
-         * ([ExtensionLoadGate]) goes too, so nothing can reload it without a new check.
+         * extension left running ([ExtensionThreads]), and drops the jar from the JDK's jar cache ([JarFileCache]). The
+         * jar's load permit ([ExtensionLoadGate]) goes too, so nothing can reload it without a new check.
          */
         val default =
             ExtensionUnloader { extension ->
@@ -83,6 +84,9 @@ fun interface ExtensionUnloader {
                                 .evictAll()
                         }
                     }
+                    // the loader no longer holds the jar, but a `jar:` URL read of it outside the loader (extension or
+                    // library code) leaves it open in the JDK's jar cache, which on Windows blocks deleting it
+                    JarFileCache.evict(path)
                 }
             }
     }
