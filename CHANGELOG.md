@@ -6,6 +6,8 @@ While pull requests come in, each change a user would notice gets a line under *
 
 ## Unreleased
 
+## 0.5.1
+
 - Reinstalling an extension right after uninstalling it works without restarting Madoyomi.
 
 ## 0.5.0
