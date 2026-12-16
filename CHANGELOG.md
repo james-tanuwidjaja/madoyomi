@@ -9,6 +9,7 @@ While pull requests come in, each change a user would notice gets a line under *
 ## 0.5.0
 
 - Migrate a title to another source, keeping its progress, categories and history: Migrate on the title's page, or Browse → Migrate to move several titles of one source at once. Copy keeps the old title in your library too.
+- Manga extensions rebuilt for the newest extension version load again.
 
 ## 0.4.0
 

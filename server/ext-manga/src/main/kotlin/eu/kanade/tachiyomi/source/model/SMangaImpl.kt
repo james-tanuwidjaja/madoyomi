@@ -27,4 +27,13 @@ class SMangaImpl : SManga {
     override var initialized: Boolean = false
 
     override var memo: JsonObject = JsonObject.EMPTY
+
+    // Madoyomi: tachiyomix 1.7's members (SManga).
+    override var banner: String? = null
+
+    override var contentRating: SManga.ContentRating? = null
+
+    override var trackers: Map<SManga.Tracker, String> = emptyMap()
+
+    override var readingMode: SManga.ReadingMode? = null
 }
