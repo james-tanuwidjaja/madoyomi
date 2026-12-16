@@ -9,7 +9,9 @@ import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.SMangaUpdate
+import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -19,7 +21,7 @@ import kotlin.test.assertTrue
 
 /**
  * The tachiyomix 1.7 members of the manga source API that extensions rebuilt against it use: what they keep in the
- * 1.6 fields Madoyomi stores, and SMangaUpdate's suspend shape next to its 1.6 one.
+ * 1.6 fields Madoyomi stores, the members it only holds, and SMangaUpdate's suspend shape next to its 1.6 one.
  */
 class MangaApi17Test {
     @Test
@@ -65,6 +67,55 @@ class MangaApi17Test {
         assertEquals(listOf("Drama", "Romance"), manga.genres)
         manga.genres = emptyList()
         assertNull(manga.genre)
+    }
+
+    @Test
+    fun `a manga keeps its banner, content rating, trackers and reading mode, and copy keeps them`() {
+        val manga =
+            SManga.create().apply {
+                url = "/m/1"
+                title = "A"
+            }
+        assertNull(manga.banner)
+        assertNull(manga.contentRating)
+        assertEquals(emptyMap(), manga.trackers)
+        assertNull(manga.readingMode)
+
+        manga.banner = "https://example.com/b.jpg"
+        manga.contentRating = SManga.ContentRating.Teen
+        manga.trackers = mapOf(SManga.Tracker.AniList to "42")
+        manga.readingMode = SManga.ReadingMode.LongStrip
+
+        val copy = manga.copy()
+        assertEquals("https://example.com/b.jpg", copy.banner)
+        assertEquals(SManga.ContentRating.Teen, copy.contentRating)
+        assertEquals(mapOf(SManga.Tracker.AniList to "42"), copy.trackers)
+        assertEquals(SManga.ReadingMode.LongStrip, copy.readingMode)
+    }
+
+    @Suppress("ktlint:standard:property-naming") // SManga's own snake_case names
+    @Test
+    fun `an extension's own 1_6 SManga class gets the defaults`() {
+        val own =
+            object : SManga {
+                override var url = "/m/2"
+                override var title = "B"
+                override var thumbnail_url: String? = null
+                override var artist: String? = null
+                override var author: String? = null
+                override var status = SManga.UNKNOWN
+                override var description: String? = null
+                override var genre: String? = null
+                override var update_strategy = UpdateStrategy.ALWAYS_UPDATE
+                override var initialized = false
+                override var memo = JsonObject(emptyMap())
+            }
+        own.banner = "ignored"
+        own.contentRating = SManga.ContentRating.Mature
+        assertNull(own.banner)
+        assertNull(own.contentRating)
+        assertEquals(emptyMap(), own.trackers)
+        assertNull(own.readingMode)
     }
 
     @Test

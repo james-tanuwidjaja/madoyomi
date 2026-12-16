@@ -674,13 +674,15 @@ GraphQL: `downloadsFolder`, `setDownloadsFolder(input: {path, mode: MOVE | START
 
 ### Manga extension API: tachiyomix 1.7 members
 
-Manga extensions rebuilt against Mihon's source-api 1.7 (still versioned 1.6.x) reference members that upstream's 1.6 API lacks, so they failed to link (`ExtensionLinkCheck`) and threw `NoSuchMethodError` at runtime. Madoyomi adds just the members they use, in Mihon's shape, keeping the data in the 1.6 fields upstream stores. Madoyomi shows no chapter thumbnail and plays no music. Test: `core/.../madoyomi/core/extension/MangaApi17Test.kt`, and the link check of the pinned test APK.
+Manga extensions rebuilt against Mihon's source-api 1.7 (still versioned 1.6.x) reference members that upstream's 1.6 API lacks, so they failed to link (`ExtensionLinkCheck`) and threw `NoSuchMethodError` at runtime. Madoyomi adds just the members they use, in Mihon's shape, keeping the data in the 1.6 fields upstream stores. Madoyomi shows no chapter thumbnail or banner and plays no music. Test: `core/.../madoyomi/core/extension/MangaApi17Test.kt`, and the link check of the pinned test APK.
 
 | File | Change |
 |---|---|
 | `ext-manga/.../source/model/SChapter.kt` | `thumbnail` (and the `Thumbnail(url, aspectRatio)` class), `scanlators` and `hasMusic`, with default accessors so an extension's own `SChapter` class still works: `scanlators` reads and writes `scanlator` (joined with ", "), the other two hold nothing. `copyFrom` is unchanged |
 | `ext-manga/.../source/model/SChapterImpl.kt` | stores `thumbnail` and `hasMusic` |
 | `ext-manga/.../source/model/SManga.kt` | `fun getGenres(): List<String>?` became `var genres: List<String>`, read from and written to `genre` (the JVM getter keeps its name and type; empty instead of null) |
+| `ext-manga/.../source/model/SManga.kt` | `banner`, `contentRating`, `trackers` and `readingMode` (and the `ContentRating`, `ReadingMode` and `Tracker` enums), with default accessors that hold nothing so an extension's own `SManga` class still works; `copy()` copies them. Madoyomi doesn't show or use them yet |
+| `ext-manga/.../source/model/SMangaImpl.kt` | stores `banner`, `contentRating`, `trackers` and `readingMode` |
 | `ext-manga/.../source/model/Page.kt` | `var musicKey: String? = null` |
 | `ext-manga/.../source/model/SMangaUpdate.kt` | Mihon's 1.7 class: `manga`, `chapters` and `related` are suspend functions; the `(SManga, List<SChapter>)` constructor and the old `getManga()`/`getChapters()` stay for 1.6 extensions |
 | `core/.../manga/impl/Manga.kt` | calls `mangaUpdate.manga()` and `.chapters()` |
