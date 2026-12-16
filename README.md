@@ -32,13 +32,13 @@ A step-by-step [user guide](https://james-tanuwidjaja.github.io/madoyomi/) with 
 ## Features
 
 - **Repos and extensions:** add the Aniyomi (anime) and Mihon (manga) repos you choose, then install, update and trust their extensions. Madoyomi ships with none.
-- **Library with categories:** a library per kind, with category tabs, sorts (including the newest releases first) and unread/unwatched badges.
+- **Library with categories:** a library per kind, with category tabs, search, filters (unread or unwatched, downloaded, started), sorts (including the newest releases first) and unread/unwatched badges.
 - **Search all sources:** one search across all your anime sources, or all your manga sources, with results coming in source by source.
 - **Updates and history:** check your library for new episodes and chapters, now or on a schedule; see what you watched or read last and resume it.
 - **The reader:** single page, double page or a webtoon strip, with zoom, saved progress, the next chapter following on, and a mode per manga.
 - **Playback in mpv:** inside the Madoyomi window with its own controls (seek bar with chapters, skip, tracks, speed, subtitle delay, fullscreen), or in a separate mpv window with mpv's own (Settings → Player, "Play episodes"); a video picker with your last choice per source, subtitles and audio tracks, resume, the volume kept, and the next episode starting by itself.
-- **Downloads:** chapters as CBZ files and episodes as video files with their subtitles, to read and watch offline.
-- **Backups:** your library, progress, history, repos, extensions and settings in one file, now or on a schedule. Restores the manga of a Mihon or Aniyomi backup too.
+- **Downloads:** chapters as CBZ files and episodes as video files with their subtitles, to read and watch offline; optionally the next few downloaded ahead while you read or watch, and deleted once finished.
+- **Backups:** your library, progress, history, repos, extensions and settings in one file, now or on a schedule. Restores the library of a Mihon or Aniyomi backup too (an Aniyomi backup's anime included).
 - **App updater:** opt-in update checks, with the release notes and signed updates.
 
 ## Roadmap

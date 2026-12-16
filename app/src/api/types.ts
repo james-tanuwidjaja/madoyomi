@@ -1019,6 +1019,15 @@ export interface DownloadSettings {
   ffmpegPath: string;
   /** The yt-dlp to fall back on; "" looks for one (`MADOYOMI_YTDLP`, then PATH). */
   ytDlpPath: string;
+  /**
+   * Download ahead (since 0.4.0): opening a chapter or playing an episode of a library title queues the next this
+   * many unread or unwatched ones; 0 is off, else 2, 3, 5 or 10.
+   */
+  downloadAhead: number;
+  /** Delete a downloaded chapter once it was read in the reader and left; bookmarked ones are kept. */
+  deleteAfterReading: boolean;
+  /** Delete a downloaded episode once it was watched in the player and playback ended; bookmarked ones are kept. */
+  deleteAfterWatching: boolean;
 }
 
 /** Ffmpeg or yt-dlp as the backend finds it now (Settings → Downloads). */

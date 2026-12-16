@@ -36,6 +36,10 @@ export interface ListItem {
    * couldn't open the video.
    */
   playing?: "playing" | "paused" | "retrying";
+  /** Anime only: the backend's route for the preview image the source gives the episode (null: none). */
+  preview?: string | null;
+  /** Anime only: the summary the source gives the episode. */
+  summary?: string | null;
 }
 
 /**
@@ -63,6 +67,8 @@ export function fromEpisode(e: Episode, live?: PlaybackSession | null, retrying 
     filler: e.fillermark,
     progress: episodeProgress(e, live),
     downloaded: e.downloaded ?? false,
+    preview: e.previewUrl || null,
+    summary: e.summary?.trim() || null,
     ...(playing ? { playing } : {}),
   };
 }

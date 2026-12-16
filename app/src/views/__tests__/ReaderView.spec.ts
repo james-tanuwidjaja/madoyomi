@@ -23,6 +23,8 @@ const ops = vi.hoisted(() => ({
   fetchMangaReaderMeta: vi.fn(),
   setMangaMeta: vi.fn(),
   deleteMangaMeta: vi.fn(),
+  readerOpenedChapter: vi.fn(),
+  readerLeftChapter: vi.fn(),
 }));
 vi.mock("../../api/operations", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -115,6 +117,8 @@ beforeEach(() => {
   ops.fetchMangaReaderMeta.mockResolvedValue({ mangaId: 34, meta: [], sourceName: "Maple Manga" });
   ops.setMangaMeta.mockResolvedValue(undefined);
   ops.deleteMangaMeta.mockResolvedValue(undefined);
+  ops.readerOpenedChapter.mockResolvedValue(0);
+  ops.readerLeftChapter.mockResolvedValue(false);
   ops.fetchChapters.mockImplementation(async () => chapters);
   ops.fetchChapterPages.mockImplementation(async (id: number): Promise<ChapterPages> => {
     const chapter = chapters.find((c) => c.id === id)!;

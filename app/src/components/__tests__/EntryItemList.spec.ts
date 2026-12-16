@@ -190,6 +190,28 @@ describe("EpisodeList / ChapterList", () => {
     expect(row("Episode 4").find('[data-testid="item-progress-text"]').exists()).toBe(false);
   });
 
+  it("shows an episode's preview image and summary when the source gives them", async () => {
+    const [e1, e2] = makeEpisodes(2);
+    await mountEpisodes([
+      { ...e1!, previewUrl: "https://example.com/p1.jpg", summary: "  The first one.  " },
+      { ...e2!, previewUrl: null, summary: null },
+    ]);
+    const row = (name: string) => rows().find((r) => r.find(".name").text() === name)!;
+
+    const img = row("Episode 1").find('[data-testid="item-preview"]');
+    expect(img.attributes("src")).toBe("https://example.com/p1.jpg");
+    expect(img.attributes("loading")).toBe("lazy");
+    const summary = row("Episode 1").find('[data-testid="item-summary"]');
+    expect(summary.text()).toBe("The first one.");
+    expect(summary.attributes("title")).toBe("The first one.");
+    expect(row("Episode 2").find('[data-testid="item-preview"]').exists()).toBe(false);
+    expect(row("Episode 2").find('[data-testid="item-summary"]').exists()).toBe(false);
+
+    // an image that fails to load is hidden
+    await img.trigger("error");
+    expect(row("Episode 1").find('[data-testid="item-preview"]').exists()).toBe(false);
+  });
+
   it("follows the episode mpv plays live, from the playback store", async () => {
     await mountEpisodes(makeEpisodes(2));
     const playback = usePlaybackStore();

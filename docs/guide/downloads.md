@@ -35,6 +35,8 @@ Under **Settings → Downloads**:
 
 - **Downloads at once**, and **Downloads at once from one source**: more is faster, but some sites limit how much one visitor fetches.
 - **Download new episodes and chapters**: when a library update finds new ones in a category whose **Downloads** switch is on (in the Library's **Categories** dialog), they're queued on their own.
+- **Download ahead**: **Off**, or **Next 2**, **3**, **5** or **10**. When you open a chapter or play an episode of a title in your library, that many of the following unread chapters or unwatched episodes are queued, so the next ones are ready offline. Ones already downloaded or in the queue count too and aren't queued again.
+- **Delete chapters after reading** and **Delete episodes after watching** (both off at first): a downloaded chapter is deleted once you've read it to the end in the reader and moved on to another chapter or closed the reader; a downloaded episode once it's marked watched in the player and playback ends. Bookmarked chapters and episodes are kept, and marking one read or watched in the list doesn't delete anything.
 - **Download folder**: where the files go: a folder in `%APPDATA%\Madoyomi` by default. **Change…** picks another folder and asks whether to **Move my downloads** there or **Start an empty folder**. **Use the default** goes back.
 - **ffmpeg** and **yt-dlp**: the tools that download some videos. Both come with Madoyomi; **Check** shows their versions.
 

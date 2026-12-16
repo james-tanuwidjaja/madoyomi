@@ -11,9 +11,13 @@ import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import io.javalin.Javalin
 import io.javalin.json.JavalinJackson3
 import madoyomi.core.anime.AnimeThumbnails
+import madoyomi.core.anime.model.table.EpisodeTable
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.update
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import suwayomi.tachidesk.server.JavalinSetup
+import suwayomi.tachidesk.server.database.dbTransaction
 import suwayomi.tachidesk.server.user.UserType
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import tools.jackson.module.kotlin.readValue
@@ -31,8 +35,8 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 
 /**
- * `GET /api/v1/anime/{animeId}/thumbnail` on a bare Javalin with [AnimeHttp] and upstream's exception handlers, against
- * a loopback image host that records what it was sent.
+ * `GET /api/v1/anime/{animeId}/thumbnail` and `GET /api/v1/episode/{episodeId}/preview` on a bare Javalin with
+ * [AnimeHttp] and upstream's exception handlers, against a loopback image host that records what it was sent.
  */
 class AnimeThumbnailTest : AnimeApiTest() {
     private val png: ByteArray =
@@ -95,9 +99,11 @@ class AnimeThumbnailTest : AnimeApiTest() {
         images.stop(0)
     }
 
-    private fun get(animeId: Any): HttpResponse<ByteArray> =
+    private fun get(animeId: Any): HttpResponse<ByteArray> = fetch("/api/v1/anime/$animeId/thumbnail")
+
+    private fun fetch(path: String): HttpResponse<ByteArray> =
         http.send(
-            HttpRequest.newBuilder(URI("http://127.0.0.1:${app.port()}/api/v1/anime/$animeId/thumbnail")).GET().build(),
+            HttpRequest.newBuilder(URI("http://127.0.0.1:${app.port()}$path")).GET().build(),
             HttpResponse.BodyHandlers.ofByteArray(),
         )
 
@@ -156,5 +162,31 @@ class AnimeThumbnailTest : AnimeApiTest() {
         assertEquals("NOT_FOUND", get(424_242).errorBody()["code"])
         assertEquals(400, get("abc").statusCode())
         assertEquals(emptyList(), requests.toList())
+    }
+
+    @Test
+    fun `an episode's preview comes from the source with its headers, and a new URL is fetched again`() {
+        val source = ThumbSource().also(::register)
+        val anime = entry(source, null)
+        val episode = episodeRow(anime, "/e/1")
+        val withoutPreview = episodeRow(anime, "/e/2", order = 2)
+
+        fun setPreview(url: String) = dbTransaction { EpisodeTable.update({ EpisodeTable.id eq episode }) { it[previewUrl] = url } }
+        setPreview("$imageBase/preview/1.png")
+        val first = fetch("/api/v1/episode/$episode/preview")
+        assertEquals(200, first.statusCode())
+        assertEquals("image/png", first.headers().firstValue("content-type").orElse(null))
+        assertContentEquals(png, first.body())
+        assertEquals(listOf("/preview/1.png" to "$imageBase/"), requests.toList(), "the source's Referer was sent")
+        assertEquals(200, fetch("/api/v1/episode/$episode/preview").statusCode())
+        assertEquals(1, requests.size, "served from the cache")
+
+        setPreview("$imageBase/preview/1b.png")
+        assertEquals(200, fetch("/api/v1/episode/$episode/preview").statusCode())
+        assertEquals(listOf("/preview/1.png", "/preview/1b.png"), requests.map { it.first })
+
+        assertEquals("NOT_FOUND", json.readValue<Map<String, Any?>>(fetch("/api/v1/episode/$withoutPreview/preview").body())["code"])
+        assertEquals(404, fetch("/api/v1/episode/424242/preview").statusCode())
+        assertEquals(400, fetch("/api/v1/episode/abc/preview").statusCode())
     }
 }

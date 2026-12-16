@@ -12,6 +12,12 @@ import { useUpdateMarks } from "../composables/useLibraryUpdates";
 import { useBackendStore } from "../stores/backend";
 import { useLibraryCategoryStore } from "../stores/libraryCategory";
 import {
+  activeLibraryFilters,
+  filterLibrary,
+  useLibraryFiltersStore,
+  type LibraryFilters,
+} from "../stores/libraryFilters";
+import {
   naturalDesc,
   sortLibrary,
   useLibrarySortStore,
@@ -49,11 +55,17 @@ import VirtualGrid from "../components/VirtualGrid.vue";
  *
  * "Update library" checks the kind's library for new items ("Update <tab>" only the open category),
  * and a card an update check found new items in shows "N new" until the entry is opened.
+ *
+ * Search and filters (since 0.4.0): the search box finds titles in the open tab by every word typed (case and
+ * accents ignored; cleared when the kind changes or the page is left), and "Unread/Unwatched", "Downloaded" and
+ * "Started" show only those titles (stores/libraryFilters.ts; kept per kind on this device). The tabs' counts stay
+ * the whole category's.
  */
 const backend = useBackendStore();
 const mediaKind = useMediaKindStore();
 const sorts = useLibrarySortStore();
 const tabStore = useLibraryCategoryStore();
+const filterStore = useLibraryFiltersStore();
 
 const kind = computed(() => mediaKind.kind);
 const library = useLibrary(kind);
@@ -101,9 +113,24 @@ function toggleDirection() {
   setSort(sort.value.by, !sort.value.desc);
 }
 
-const shown = computed(() =>
+const search = ref("");
+watch(kind, () => (search.value = ""));
+const filters = computed(() => filterStore.filters[kind.value]);
+function setFilter(key: keyof LibraryFilters, on: boolean) {
+  filterStore.set(kind.value, { ...filters.value, [key]: on });
+}
+const filtering = computed(
+  () => activeLibraryFilters(filters.value) > 0 || search.value.trim() !== "",
+);
+function clearFilters() {
+  search.value = "";
+  filterStore.clear(kind.value);
+}
+
+const inTab = computed(() =>
   current.value ? entriesIn(all.value, current.value.category) : all.value,
 );
+const shown = computed(() => filterLibrary(inTab.value, filters.value, search.value));
 const entries = computed(() => sortLibrary(shown.value, sort.value));
 const subtitle = computed(() =>
   library.data.value
@@ -111,7 +138,13 @@ const subtitle = computed(() =>
     : undefined,
 );
 const resetKey = computed(() =>
-  JSON.stringify([kind.value, current.value?.category.id ?? null, sort.value]),
+  JSON.stringify([
+    kind.value,
+    current.value?.category.id ?? null,
+    sort.value,
+    filters.value,
+    search.value.trim(),
+  ]),
 );
 const directionLabel = computed(() => {
   const desc = sort.value.desc;
@@ -124,6 +157,11 @@ const verbs = computed(() =>
     ? { unread: "Unwatched", last: "Last watched" }
     : { unread: "Unread", last: "Last read" },
 );
+const filterLabels = computed(() => ({
+  unread: verbs.value.unread,
+  downloaded: "Downloaded",
+  started: "Started",
+}));
 
 // ---------------------------------------------------------------------------------------------------------------
 // Selection
@@ -282,6 +320,39 @@ function onKeydown(event: KeyboardEvent) {
           Categories
         </button>
       </div>
+      <div v-if="!selecting" class="filters" data-testid="library-filters">
+        <input
+          v-model="search"
+          type="search"
+          class="field search"
+          :placeholder="`Search your ${kind}`"
+          :aria-label="`Search your ${kind} library`"
+          data-testid="library-search"
+          @keydown.esc.stop="search = ''"
+        />
+        <span class="label">Show only</span>
+        <label v-for="(label, key) in filterLabels" :key="key" class="check">
+          <input
+            type="checkbox"
+            :checked="filters[key]"
+            :data-testid="`library-filter-${key}`"
+            @change="setFilter(key, ($event.target as HTMLInputElement).checked)"
+          />
+          {{ label }}
+        </label>
+        <button
+          v-if="filtering"
+          type="button"
+          class="btn"
+          data-action="clear-library-filters"
+          @click="clearFilters"
+        >
+          Clear
+        </button>
+        <span v-if="filtering" class="muted" data-testid="library-shown">
+          {{ formatCount(entries.length, "title", "titles") }} shown
+        </span>
+      </div>
       <div v-else class="bulk" role="toolbar" aria-label="Selected" data-testid="library-bulk">
         <span data-testid="selected-count">{{
           selected.length
@@ -326,7 +397,17 @@ function onKeydown(event: KeyboardEvent) {
         />
       </div>
 
-      <p v-if="entries.length === 0" class="muted" data-testid="category-empty">
+      <p
+        v-if="entries.length === 0 && inTab.length > 0"
+        class="muted"
+        data-testid="library-no-match"
+      >
+        No titles match the search or filters.
+        <button type="button" class="btn" data-action="clear-library-filters" @click="clearFilters">
+          Clear
+        </button>
+      </p>
+      <p v-else-if="entries.length === 0" class="muted" data-testid="category-empty">
         Nothing in {{ current?.category.name }} yet. Use Select, then Set categories, to add
         entries.
       </p>
@@ -411,6 +492,7 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 .toolbar,
+.filters,
 .bulk {
   display: flex;
   flex-wrap: wrap;
@@ -432,6 +514,17 @@ function onKeydown(event: KeyboardEvent) {
 
 .spacer {
   flex: 1;
+}
+
+.search {
+  width: 16rem;
+  max-width: 100%;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .danger {

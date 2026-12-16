@@ -181,6 +181,12 @@ describe("BackupRestoreDialog", () => {
       report({
         format: "TACHIYOMI",
         createdAt: null,
+        anime: 0,
+        seasons: 0,
+        episodes: 0,
+        watchedEpisodes: 0,
+        animeHistory: 0,
+        animeCategories: 0,
         repos: [],
         certificates: [],
         extensions: [],
@@ -193,6 +199,23 @@ describe("BackupRestoreDialog", () => {
     expect(q('[data-testid="restore-trust"]')).toBeNull();
     expect(q('[data-testid="restore-settings"]')).toBeNull();
     expect(q('[data-action="confirm-restore"]')!.textContent!.trim()).toBe("Restore");
+  });
+
+  it("shows the anime of an Aniyomi .tachibk", async () => {
+    ops.validateBackup.mockResolvedValue(
+      report({
+        format: "TACHIYOMI",
+        createdAt: null,
+        repos: [],
+        certificates: [],
+        extensions: [],
+        missingSources: [],
+      }),
+    );
+    await open();
+    expect(q('[data-testid="restore-tachibk"]')!.textContent).toContain("Aniyomi backup's anime");
+    expect(q('[data-testid="restore-anime"]')).not.toBeNull();
+    expect(q('[data-testid="restore-settings"]')).toBeNull();
   });
 
   it("says why a file can't be read", async () => {

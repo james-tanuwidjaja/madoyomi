@@ -37,7 +37,7 @@ To keep a backup somewhere safe, copy the file out of the backup folder (**Show*
 
 ## From Mihon or Aniyomi
 
-Madoyomi can read a Mihon or Aniyomi backup (`.tachibk`): click **Restore from a file…** and pick it. Only its **manga** part comes in: the library, categories, chapters and history. Anime from an Aniyomi backup isn't imported yet.
+Madoyomi can read a Mihon or Aniyomi backup (`.tachibk`): click **Restore from a file…** and pick it. Its library comes in: the manga and, from an Aniyomi backup, the anime too (with their seasons), with their categories, chapters and episodes, what you read and watched, where you stopped, bookmarks and history. Settings, trackers and extensions in such a backup aren't read: install the extensions in Madoyomi from your repos.
 
 Titles whose source isn't installed in Madoyomi still come back, listed under **Sources not installed here**: install the extension for that source and they open again.
 

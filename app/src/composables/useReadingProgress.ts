@@ -17,6 +17,9 @@ import { writeChapters } from "./useEntries";
  *
  * In the double-page mode the reader gives the spread's last page as the position, so the furthest page
  * seen is saved and the last spread marks the chapter read.
+ *
+ * `settled()` writes what is pending and waits for the saves on their way (since 0.4.0: the reader's
+ * "Delete after reading" asks the backend only once the read mark is in).
  */
 
 export const PROGRESS_DEBOUNCE_MS = 1000;
@@ -46,6 +49,8 @@ export function useReadingProgress(opts: ReadingProgressOptions) {
   let timer: ReturnType<typeof setTimeout> | null = null;
   /** Chapters this reader marked read (so the last page doesn't mark them twice). */
   const markedRead = new Set<number>();
+  /** The saves on their way. */
+  const inflight = new Set<Promise<unknown>>();
 
   function schedule(ms: number) {
     if (timer) clearTimeout(timer);
@@ -53,7 +58,7 @@ export function useReadingProgress(opts: ReadingProgressOptions) {
   }
 
   function send(id: number, patch: ChapterPatch) {
-    save(id, patch).then(
+    const sent = save(id, patch).then(
       (chapter) => {
         error.value = null;
         writeChapters(queryClient, chapter.mangaId, [chapter]);
@@ -74,6 +79,14 @@ export function useReadingProgress(opts: ReadingProgressOptions) {
         }
       },
     );
+    inflight.add(sent);
+    void sent.finally(() => inflight.delete(sent));
+  }
+
+  /** Writes what is pending, then waits for every save on its way (a failed one too). */
+  async function settled(): Promise<void> {
+    flush();
+    await Promise.allSettled([...inflight]);
   }
 
   function flush() {
@@ -130,5 +143,5 @@ export function useReadingProgress(opts: ReadingProgressOptions) {
     flush();
   });
 
-  return { error, flush };
+  return { error, flush, settled };
 }

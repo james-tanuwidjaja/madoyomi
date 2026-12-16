@@ -147,6 +147,9 @@ const DOWNLOAD_SETTINGS_FIELDS = `
   path
   ffmpegPath
   ytDlpPath
+  downloadAhead
+  deleteAfterReading
+  deleteAfterWatching
 `;
 
 export const DOWNLOAD_SETTINGS_QUERY = /* GraphQL */ `
@@ -164,6 +167,9 @@ export const SET_DOWNLOAD_SETTINGS_MUTATION = /* GraphQL */ `
     $autoDownload: Boolean
     $ffmpegPath: String
     $ytDlpPath: String
+    $downloadAhead: Int
+    $deleteAfterReading: Boolean
+    $deleteAfterWatching: Boolean
   ) {
     setDownloadSettings(
       input: {
@@ -172,6 +178,9 @@ export const SET_DOWNLOAD_SETTINGS_MUTATION = /* GraphQL */ `
         autoDownload: $autoDownload
         ffmpegPath: $ffmpegPath
         ytDlpPath: $ytDlpPath
+        downloadAhead: $downloadAhead
+        deleteAfterReading: $deleteAfterReading
+        deleteAfterWatching: $deleteAfterWatching
       }
     ) {
       settings {
@@ -408,6 +417,46 @@ export async function setDownloadSettings(
       patch,
     )
   ).setDownloadSettings.settings;
+}
+
+export const READER_OPENED_CHAPTER_MUTATION = /* GraphQL */ `
+  mutation ReaderOpenedChapter($chapterId: Int!) {
+    readerOpenedChapter(input: { chapterId: $chapterId }) {
+      queued
+    }
+  }
+`;
+
+export const READER_LEFT_CHAPTER_MUTATION = /* GraphQL */ `
+  mutation ReaderLeftChapter($chapterId: Int!) {
+    readerLeftChapter(input: { chapterId: $chapterId }) {
+      deleted
+    }
+  }
+`;
+
+/**
+ * The reader opened a chapter: the backend queues the next unread ones when Download ahead is on and the manga is
+ * in the library. Returns how many were queued.
+ */
+export async function readerOpenedChapter(chapterId: number): Promise<number> {
+  return (
+    await api.gql<{ readerOpenedChapter: { queued: number } }>(READER_OPENED_CHAPTER_MUTATION, {
+      chapterId,
+    })
+  ).readerOpenedChapter.queued;
+}
+
+/**
+ * The reader left a chapter (moved to another or closed): the backend deletes its download when Delete after reading
+ * is on and the chapter is read and not bookmarked. Returns whether it was deleted.
+ */
+export async function readerLeftChapter(chapterId: number): Promise<boolean> {
+  return (
+    await api.gql<{ readerLeftChapter: { deleted: boolean } }>(READER_LEFT_CHAPTER_MUTATION, {
+      chapterId,
+    })
+  ).readerLeftChapter.deleted;
 }
 
 /** ffmpeg and yt-dlp as the backend would use them now; a path given is tried in place of the saved one. */

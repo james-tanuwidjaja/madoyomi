@@ -11,6 +11,7 @@ import { useChapters, useManga } from "../composables/useEntries";
 import { useFullscreen } from "../composables/useFullscreen";
 import { useMangaReaderSettings } from "../composables/useMangaReaderSettings";
 import { usePageLoader } from "../composables/usePageLoader";
+import { useReaderDownloads } from "../composables/useReaderDownloads";
 import { useReadingProgress } from "../composables/useReadingProgress";
 import {
   adjacentChapter,
@@ -316,6 +317,12 @@ watch(
   },
 );
 const progress = useReadingProgress({ chapter, pageCount, position: progressPosition });
+// Download ahead and Delete after reading (Settings > Downloads)
+useReaderDownloads({
+  mangaId: () => props.id,
+  chapterId: () => props.chapterId,
+  settled: () => progress.settled(),
+});
 
 const toolbar = ref(true);
 

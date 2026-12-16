@@ -42,6 +42,9 @@ export const DEFAULT_DOWNLOAD_SETTINGS: Omit<DownloadSettings, "path"> = {
   autoDownload: false,
   ffmpegPath: "",
   ytDlpPath: "",
+  downloadAhead: 0,
+  deleteAfterReading: false,
+  deleteAfterWatching: false,
 };
 
 export function useDownloadQueue() {

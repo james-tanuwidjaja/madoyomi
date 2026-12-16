@@ -41,6 +41,14 @@ data class MadoyomiBackup(
     @ProtoNumber(20007) val extensions: List<ExtensionBackup> = emptyList(),
     @ProtoNumber(20008) val sourcePreferences: List<SourcePreferencesBackup> = emptyList(),
     @ProtoNumber(20009) val settingsFiles: List<SettingsFileBackup> = emptyList(),
+    // Aniyomi's anime part, read from its backups and never written ([BackupFiles.decode] turns it into the fields
+    // above): 501-503 in its current format, 3, 4 and 103 in its older one.
+    @ProtoNumber(501) val aniyomiAnime: List<AniyomiAnime> = emptyList(),
+    @ProtoNumber(502) val aniyomiAnimeCategories: List<AniyomiCategory> = emptyList(),
+    @ProtoNumber(503) val aniyomiAnimeSources: List<AniyomiAnimeSource> = emptyList(),
+    @ProtoNumber(3) val aniyomiLegacyAnime: List<AniyomiAnime> = emptyList(),
+    @ProtoNumber(4) val aniyomiLegacyAnimeCategories: List<AniyomiCategory> = emptyList(),
+    @ProtoNumber(103) val aniyomiLegacyAnimeSources: List<AniyomiAnimeSource> = emptyList(),
 ) {
     companion object {
         const val FIRST_MADOYOMI_FIELD = 20000

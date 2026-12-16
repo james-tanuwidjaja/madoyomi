@@ -41,8 +41,21 @@ describe("entry items", () => {
       filler: true,
       progress: { positionMs: 0, durationMs: 0 },
       downloaded: false,
+      preview: null,
+      summary: null,
     });
     expect(fromEpisode({ ...e, downloaded: true }).downloaded).toBe(true);
+    // the preview route and summary the source gives (a blank summary is none)
+    const withPreview = {
+      ...e,
+      previewUrl: "/api/v1/episode/1001/preview",
+      summary: " A quiet day. ",
+    };
+    expect(fromEpisode(withPreview)).toMatchObject({
+      preview: "/api/v1/episode/1001/preview",
+      summary: "A quiet day.",
+    });
+    expect(fromEpisode({ ...e, summary: "  " }).summary).toBeNull();
     // the stored position, or the live session's for the episode mpv plays
     const stopped = { ...e, lastSecondSeen: "752043", totalSeconds: "1500125" };
     expect(fromEpisode(stopped)).toMatchObject({

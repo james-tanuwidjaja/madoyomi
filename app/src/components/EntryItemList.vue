@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
+import { api } from "../api/client";
 import type { MediaKind } from "../api/types";
+import { useBackendStore } from "../stores/backend";
 import { useItemListStore } from "../stores/itemList";
 import {
   activeFilterCount,
@@ -32,6 +34,9 @@ import VirtualList from "./VirtualList.vue";
  * (ChapterList), a click on a row (not on its checkbox or buttons) emits `open` with its id: it opens the reader.
  *
  * A row with `downloaded` has a "Downloaded" badge, and the `tools` slot adds controls to the toolbar.
+ *
+ * An episode row with a `preview` shows that image at its start (hidden when it fails to load), and one with a
+ * `summary` shows it below the name, two lines at most (the whole text in its tooltip).
  */
 const props = defineProps<{
   kind: MediaKind;
@@ -164,6 +169,25 @@ function selectAllShown() {
 function clearSelection() {
   selected.value = [];
   anchor.value = null;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Previews
+
+const backend = useBackendStore();
+/** Rows whose preview image failed to load, so they show none. */
+const failedPreviews = reactive(new Set<number>());
+watch(
+  () => props.entryId,
+  () => failedPreviews.clear(),
+);
+
+function previewSrc(item: ListItem): string | null {
+  // reading the store makes the URL follow a backend restart (as useAssetUrl)
+  void backend.ready;
+  void backend.info;
+  if (!item.preview || failedPreviews.has(item.id)) return null;
+  return api.assetUrl(item.preview);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -310,8 +334,24 @@ const countLine = computed(() => {
             data-testid="item-select"
             @click="onSelect($event, item.id)"
           />
+          <img
+            v-if="previewSrc(item)"
+            class="preview"
+            :src="previewSrc(item)!"
+            alt=""
+            loading="lazy"
+            data-testid="item-preview"
+            @error="failedPreviews.add(item.id)"
+          />
           <div class="text">
             <span class="name">{{ item.name }}</span>
+            <span
+              v-if="item.summary"
+              class="summary"
+              :title="item.summary"
+              data-testid="item-summary"
+              >{{ item.summary }}</span
+            >
             <span class="sub">
               <span v-if="item.playing" class="playing" data-testid="item-playing">{{
                 PLAYING_LABELS[item.playing]
@@ -455,6 +495,25 @@ const countLine = computed(() => {
   display: block;
   height: 100%;
   background: var(--color-accent);
+}
+
+.preview {
+  flex: none;
+  width: 96px;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  object-fit: cover;
+}
+
+.summary {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .row.done .name {

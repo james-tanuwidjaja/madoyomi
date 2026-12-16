@@ -118,6 +118,19 @@ export function iconSvg(name) {
 </svg>`;
 }
 
+/** A 320x180 episode preview: the evening landscape of [videoFrameSvg] in a hue of its own per episode. */
+export function previewSvg(n) {
+  const hue = (n * 47) % 360;
+  const sun = 60 + ((n * 37) % 200);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180">
+<rect width="320" height="180" fill="hsl(${hue} 35% 30%)"/>
+<rect y="76" width="320" height="104" fill="hsl(${hue} 30% 40%)"/>
+<circle cx="${sun}" cy="56" r="22" fill="#f2c26b"/>
+<path d="M0 118 Q 65 82 130 115 T 262 108 T 320 112 V180 H0 Z" fill="hsl(${hue} 35% 20%)"/>
+<path d="M0 140 Q 80 118 160 140 T 320 135 V180 H0 Z" fill="hsl(${hue} 40% 13%)"/>
+</svg>`;
+}
+
 /** A 1280x720 "video frame" for the player: a flat evening landscape. */
 export function videoFrameSvg() {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">

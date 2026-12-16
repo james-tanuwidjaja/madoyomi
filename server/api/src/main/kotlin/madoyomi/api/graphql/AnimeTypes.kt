@@ -190,6 +190,7 @@ class EpisodeType(
     val totalSeconds: Long,
     val fillermark: Boolean,
     val summary: String?,
+    @GraphQLDescription("The proxied preview image (/api/v1/episode/<id>/preview, with the source's headers), null if the source gave none")
     val previewUrl: String?,
 ) : Node {
     @GraphQLDescription("Whether the episode is downloaded: playDownloadedEpisode plays its file")
@@ -212,11 +213,15 @@ class EpisodeType(
         totalSeconds = row[EpisodeTable.totalSeconds],
         fillermark = row[EpisodeTable.fillermark],
         summary = row[EpisodeTable.summary],
-        previewUrl = row[EpisodeTable.previewUrl],
+        previewUrl = row[EpisodeTable.previewUrl]?.takeIf { it.isNotBlank() }?.let { proxyPreviewUrl(row[EpisodeTable.id].value) },
     )
 
     fun anime(dataFetchingEnvironment: DataFetchingEnvironment): CompletableFuture<AnimeType> =
         dataFetchingEnvironment.getValueFromDataLoader("AnimeDataLoader", animeId)
+
+    companion object {
+        fun proxyPreviewUrl(episodeId: Int): String = "/api/v1/episode/$episodeId/preview"
+    }
 }
 
 data class AnimeNodeList(
