@@ -36,7 +36,9 @@ declare module "vue-router" {
  * reader (`/manga/:id/read/:chapterId?page=N`, without the shell), `/history` (the kind's
  * history; `/anime/:id?play=<episodeId>` opens an episode's picker, History's resume), `/updates`
  * (the kind's new episodes or chapters, the library update check), `/anime/:id/watch`, the player view over the
- * details page while an episode plays in the Madoyomi window, and `/browse/search?q=...`, global search.
+ * details page while an episode plays in the Madoyomi window, `/browse/search?q=...`, global search, and the
+ * migration pages: `/anime/:id/migrate` and `/manga/:id/migrate` (one title), `/browse/migrate` (Browse's Migrate
+ * tab) and `/browse/migrate/:sourceId` (several titles of a source).
  */
 export const routes: RouteRecordRaw[] = [
   { path: "/", redirect: "/library" },
@@ -70,6 +72,21 @@ export const routes: RouteRecordRaw[] = [
     name: "global-search",
     component: () => import("../views/GlobalSearchView.vue"),
     meta: { title: "Search", nav: "browse" },
+  },
+  {
+    // Browse's Migrate tab: the library's titles by source
+    path: "/browse/migrate",
+    name: "migrate",
+    component: () => import("../views/MigrateSourcesView.vue"),
+    meta: { title: "Migrate", nav: "browse" },
+  },
+  {
+    // Several titles of one source at once
+    path: "/browse/migrate/:sourceId",
+    name: "migrate-source",
+    component: () => import("../views/MigrateTitlesView.vue"),
+    props: true,
+    meta: { title: "Migrate", nav: "browse", kindScopedTo: "/browse/migrate" },
   },
   {
     path: "/browse/:sourceId",
@@ -108,6 +125,32 @@ export const routes: RouteRecordRaw[] = [
     props: (route) => ({ id: Number(route.params.id) }),
     meta: {
       title: "Manga",
+      nav: "library",
+      navFromPrevious: true,
+      kind: "manga",
+      kindScopedTo: "/library",
+    },
+  },
+  {
+    path: "/anime/:id(\\d+)/migrate",
+    name: "anime-migrate",
+    component: () => import("../views/MigrateEntryView.vue"),
+    props: (route) => ({ kind: "anime", id: Number(route.params.id) }),
+    meta: {
+      title: "Migrate",
+      nav: "library",
+      navFromPrevious: true,
+      kind: "anime",
+      kindScopedTo: "/library",
+    },
+  },
+  {
+    path: "/manga/:id(\\d+)/migrate",
+    name: "manga-migrate",
+    component: () => import("../views/MigrateEntryView.vue"),
+    props: (route) => ({ kind: "manga", id: Number(route.params.id) }),
+    meta: {
+      title: "Migrate",
       nav: "library",
       navFromPrevious: true,
       kind: "manga",

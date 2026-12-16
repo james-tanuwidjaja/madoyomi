@@ -84,6 +84,14 @@ function browse(kind, input) {
         e.title.toLowerCase().includes(input.query.toLowerCase()) &&
         (input.source == null || String(e.sourceId) === String(input.source)),
     );
+  if (kind === "anime" && input?.query?.length >= 8) {
+    const q = input.query.toLowerCase();
+    items = items.concat(
+      data.animeCopies.filter(
+        (e) => e.title.toLowerCase().includes(q) && String(e.sourceId) === String(input.source),
+      ),
+    );
+  }
   items = items.slice((page - 1) * 18, page * 18);
   return { hasNextPage: false, items };
 }
@@ -154,6 +162,18 @@ const root = {
     chapter: data.chaptersOf(Math.floor(input.id / 100)).find((c) => c.id === input.id),
   }),
   updateChapters: () => ({ chapters: [] }),
+  migrateAnime: ({ input }) => ({
+    anime: { id: input.toId },
+    matched: 6,
+    markedDone: 4,
+    downloadsDeleted: 0,
+  }),
+  migrateManga: ({ input }) => ({
+    manga: { id: input.toId },
+    matched: 6,
+    markedDone: 4,
+    downloadsDeleted: 0,
+  }),
 
   // categories
   categories: () => ({ nodes: data.mangaCategories }),

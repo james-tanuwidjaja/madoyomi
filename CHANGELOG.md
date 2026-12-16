@@ -6,6 +6,10 @@ While pull requests come in, each change a user would notice gets a line under *
 
 ## Unreleased
 
+## 0.5.0
+
+- Migrate a title to another source, keeping its progress, categories and history: Migrate on the title's page, or Browse → Migrate to move several titles of one source at once. Copy keeps the old title in your library too.
+
 ## 0.4.0
 
 - Search your library by title, and show only the titles that are unread or unwatched, downloaded, or started. The filters are kept separately for anime and manga.

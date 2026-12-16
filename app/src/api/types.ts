@@ -455,6 +455,8 @@ export interface EntrySummary {
  * never the Default category's; none means it is in Default).
  */
 export interface LibraryEntry extends EntrySummary {
+  /** The entry's source (also one that isn't installed any more): the Migrate tab groups by it. */
+  sourceId: LongString;
   inLibraryAt: number;
   categoryIds: number[];
   /**
@@ -476,6 +478,29 @@ export interface LibraryEntry extends EntrySummary {
    * (`AnimeType.downloadCount`, a Seasons entry's seasons included).
    */
   downloadCount?: number;
+}
+
+/**
+ * What a migration carries over to the new entry (all but `keepOld` and `deleteDownloads` on by default). Migrate
+ * takes the old entry out of the library; Copy (`keepOld`) keeps it.
+ */
+export interface MigrationOptions {
+  /** Read or watched marks, bookmarks and positions, matched by chapter or episode number. */
+  progress: boolean;
+  categories: boolean;
+  /** When the matched chapters were last read or the episodes last played (Migrate moves it). */
+  history: boolean;
+  /** Deletes the old entry's downloads afterwards. */
+  deleteDownloads: boolean;
+}
+
+export interface MigrationResult {
+  targetId: number;
+  /** Chapters or episodes of the new entry with the same number as one of the old entry's. */
+  matched: number;
+  /** Chapters or episodes newly marked read or watched. */
+  markedDone: number;
+  downloadsDeleted: number;
 }
 
 /**

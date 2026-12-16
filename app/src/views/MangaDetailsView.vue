@@ -82,6 +82,15 @@ const notStored = computed(
             {{ entry.inLibrary ? "Remove from library" : "Add to library" }}
           </button>
           <EntryCategoriesButton v-if="entry.inLibrary" :id="id" kind="manga" />
+          <RouterLink
+            v-if="entry.inLibrary"
+            class="btn"
+            :to="`/manga/${id}/migrate`"
+            data-action="migrate"
+            title="Move this manga to another source"
+          >
+            Migrate
+          </RouterLink>
           <button
             type="button"
             class="btn"
