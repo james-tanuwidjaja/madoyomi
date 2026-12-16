@@ -47,6 +47,17 @@ export const shots = [
     storage: { ...anime, "madoyomi.libraryCategory": "" },
   },
   {
+    name: "library-filters",
+    path: "/library",
+    storage: {
+      ...anime,
+      "madoyomi.libraryCategory": "",
+      "madoyomi.libraryFilters": JSON.stringify({
+        anime: { unread: true, downloaded: false, started: true },
+      }),
+    },
+  },
+  {
     name: "first-launch-starting",
     path: "/library",
     storage: anime,

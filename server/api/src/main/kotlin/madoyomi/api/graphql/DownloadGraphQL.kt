@@ -26,6 +26,7 @@ import madoyomi.core.downloads.DownloadsFolder
 import madoyomi.core.downloads.DownloadsFolderChangeState
 import madoyomi.core.downloads.DownloadsFolderMode
 import madoyomi.core.downloads.MangaDownloads
+import madoyomi.core.downloads.ReadingDownloads
 import madoyomi.exthost.ExtensionKind
 import org.dataloader.DataLoader
 import org.dataloader.DataLoaderFactory
@@ -240,8 +241,24 @@ data class DownloadSettingsType(
     val ffmpegPath: String,
     @GraphQLDescription("The yt-dlp to fall back on; empty: looked for (MADOYOMI_YTDLP, then PATH)")
     val ytDlpPath: String,
+    @GraphQLDescription("Download ahead: the unread chapters or unwatched episodes queued after the one opened (0: off; 2, 3, 5 or 10)")
+    val downloadAhead: Int,
+    @GraphQLDescription("Delete a downloaded chapter read in the reader once it is left (bookmarked ones kept)")
+    val deleteAfterReading: Boolean,
+    @GraphQLDescription("Delete a downloaded episode watched in the player once playback ends (bookmarked ones kept)")
+    val deleteAfterWatching: Boolean,
 ) {
-    constructor(s: DownloadSettings, path: String) : this(s.maxParallel, s.perSource, s.autoDownload, path, s.ffmpegPath, s.ytDlpPath)
+    constructor(s: DownloadSettings, path: String) : this(
+        s.maxParallel,
+        s.perSource,
+        s.autoDownload,
+        path,
+        s.ffmpegPath,
+        s.ytDlpPath,
+        s.downloadAhead,
+        s.deleteAfterReading,
+        s.deleteAfterWatching,
+    )
 }
 
 @GraphQLDescription("A program anime downloads use, as the backend finds it now")
@@ -386,6 +403,27 @@ class DownloadQueueMutation {
         val ffmpegPath: String? = null,
         @GraphQLDescription("The yt-dlp to use; empty: look for one")
         val ytDlpPath: String? = null,
+        @GraphQLDescription("0 (off), 2, 3, 5 or 10")
+        val downloadAhead: Int? = null,
+        val deleteAfterReading: Boolean? = null,
+        val deleteAfterWatching: Boolean? = null,
+    )
+
+    data class ReaderChapterInput(
+        val clientMutationId: String? = null,
+        val chapterId: Int,
+    )
+
+    data class ReaderOpenedChapterPayload(
+        val clientMutationId: String?,
+        @GraphQLDescription("How many chapters download ahead queued")
+        val queued: Int,
+    )
+
+    data class ReaderLeftChapterPayload(
+        val clientMutationId: String?,
+        @GraphQLDescription("Whether delete after reading deleted the chapter's download")
+        val deleted: Boolean,
     )
 
     data class SetDownloadSettingsPayload(
@@ -472,10 +510,38 @@ class DownloadQueueMutation {
                         autoDownload = input.autoDownload,
                         ffmpegPath = input.ffmpegPath,
                         ytDlpPath = input.ytDlpPath,
+                        downloadAhead = input.downloadAhead,
+                        deleteAfterReading = input.deleteAfterReading,
+                        deleteAfterWatching = input.deleteAfterWatching,
                     ),
                 ),
             ),
         )
+
+    @RequireAuth
+    @GraphQLDescription("The reader opened a chapter: with Download ahead on and its manga in the library, queues the next unread ones")
+    fun readerOpenedChapter(
+        dataFetchingEnvironment: DataFetchingEnvironment,
+        input: ReaderChapterInput,
+    ): ReaderOpenedChapterPayload =
+        ReaderOpenedChapterPayload(
+            input.clientMutationId,
+            ReadingDownloads.ahead(ExtensionKind.MANGA, userOf(dataFetchingEnvironment), input.chapterId),
+        )
+
+    @RequireAuth
+    @GraphQLDescription(
+        "The reader left a chapter (moved on or closed): with Delete after reading on, deletes its download if it is read and not bookmarked",
+    )
+    fun readerLeftChapter(
+        dataFetchingEnvironment: DataFetchingEnvironment,
+        input: ReaderChapterInput,
+    ): CompletableFuture<ReaderLeftChapterPayload?> {
+        val userId = userOf(dataFetchingEnvironment)
+        return future {
+            ReaderLeftChapterPayload(input.clientMutationId, ReadingDownloads.finished(ExtensionKind.MANGA, userId, input.chapterId))
+        }
+    }
 
     data class SetDownloadsFolderInput(
         val clientMutationId: String? = null,

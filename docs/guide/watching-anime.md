@@ -15,6 +15,8 @@ Copies of Madoyomi set up before version 0.2.0 keep the separate mpv window unti
 
 ## Play an episode
 
+When the source gives them, each episode in the list shows its preview picture and a short summary under its name (point at the summary to read all of it).
+
 1. On the anime's page, click **Play** next to an episode. A partly watched episode shows how much is left under its name.
 2. The video picker lists the source's servers and, under each, its videos (quality). Madoyomi selects one for you:
    - **Preferred** matches your preferred quality and server (Settings → Player),

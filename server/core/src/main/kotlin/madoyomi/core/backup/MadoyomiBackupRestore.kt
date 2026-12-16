@@ -341,7 +341,8 @@ object MadoyomiBackupRestore {
         backup: MadoyomiBackup,
         format: BackupFormat,
     ) = dbTransaction {
-        if (format == BackupFormat.MADOYOMI) {
+        // a Mihon or Suwayomi .tachibk has no anime part and leaves the anime library as it is; an Aniyomi one has
+        if (format == BackupFormat.MADOYOMI || backup.anime.isNotEmpty() || backup.animeCategories.isNotEmpty()) {
             val keep = backup.anime.map { it.source to it.url }.toSet()
             val library =
                 AnimeTable.selectAll().where { AnimeTable.inLibrary eq true }.filter {

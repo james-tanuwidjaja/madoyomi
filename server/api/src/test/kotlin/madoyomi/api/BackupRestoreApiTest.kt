@@ -9,6 +9,8 @@ import android.app.Application
 import android.content.Context
 import de.neonew.exposed.migrations.loadMigrationsFrom
 import de.neonew.exposed.migrations.runMigrations
+import eu.kanade.tachiyomi.animesource.model.AnimeUpdateStrategy
+import eu.kanade.tachiyomi.animesource.model.FetchType
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -22,9 +24,15 @@ import madoyomi.core.anime.model.table.AnimeCategoryTable
 import madoyomi.core.anime.model.table.AnimeHistoryTable
 import madoyomi.core.anime.model.table.AnimeTable
 import madoyomi.core.anime.model.table.EpisodeTable
+import madoyomi.core.backup.AniyomiAnime
+import madoyomi.core.backup.AniyomiAnimeHistory
+import madoyomi.core.backup.AniyomiAnimeSource
+import madoyomi.core.backup.AniyomiCategory
+import madoyomi.core.backup.AniyomiEpisode
 import madoyomi.core.backup.BackupFiles
 import madoyomi.core.backup.BackupScheduler
 import madoyomi.core.backup.BackupSettingsStore
+import madoyomi.core.backup.MadoyomiBackup
 import madoyomi.core.backup.MadoyomiBackupExport
 import madoyomi.core.backup.MadoyomiBackupRestore
 import madoyomi.core.backup.RestoreState
@@ -88,7 +96,8 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * `.madoyomi-backup` files (`madoyomi.core.backup`) through the GraphQL API: the round trip from a data
  * dir with both kinds into a fresh database, field by field, the extension reinstalled from its repo; merge against
- * replace; an extension no repo lists; a file that isn't a backup; the schedule's pruning; a `.tachibk`'s manga part.
+ * replace; an extension no repo lists; a file that isn't a backup; the schedule's pruning; a `.tachibk`'s manga part, and an
+ * Aniyomi one's anime.
  */
 class BackupRestoreApiTest : AnimeApiTest() {
     private lateinit var dir: File
@@ -842,6 +851,136 @@ class BackupRestoreApiTest : AnimeApiTest() {
         val status = restore("library.tachibk")
         assertEquals(RestoreState.SUCCESS, status.state, "problems: ${status.problems}")
         assertEquals(before, snapshot()["manga"])
+    }
+
+    /** An Aniyomi `.tachibk`'s anime part: an entry with a season, in its current fields (501-503) or its older ones. */
+    private fun aniyomiBackup(legacy: Boolean): MadoyomiBackup {
+        val show =
+            AniyomiAnime(
+                source = anime,
+                url = "/a/show",
+                title = "Made-up Show",
+                description = "About it",
+                genre = listOf("Action", "Drama"),
+                status = 1,
+                dateAdded = 1_700_000_000_000,
+                categories = listOf(5L),
+                updateStrategy = 1,
+                memo = """{"k":"v"}""".encodeToByteArray(),
+                id = 10,
+                fetchType = 0,
+            )
+        val season =
+            AniyomiAnime(
+                source = anime,
+                url = "/a/show/s1",
+                title = "Season 1",
+                favorite = false,
+                parentId = 10,
+                id = 11,
+                seasonNumber = 1.0,
+                seasonSourceOrder = 1,
+                episodes =
+                    listOf(
+                        AniyomiEpisode(
+                            url = "/e/1",
+                            name = "Episode 1",
+                            seen = true,
+                            lastSecondSeen = 600_000,
+                            totalSeconds = 1_440_000,
+                            dateFetch = 1_700_000_050_000,
+                            dateUpload = 1_690_000_000_000,
+                            episodeNumber = 1f,
+                            sourceOrder = 1,
+                        ),
+                        AniyomiEpisode(
+                            url = "/e/2",
+                            name = "Episode 2",
+                            bookmark = true,
+                            episodeNumber = 2f,
+                            sourceOrder = 2,
+                            fillermark = true,
+                            summary = "The second one",
+                            previewUrl = "https://example.com/e2.jpg",
+                        ),
+                        AniyomiEpisode(url = "/e/3", name = "Episode 3", episodeNumber = 3f, sourceOrder = 3),
+                    ),
+                history = listOf(AniyomiAnimeHistory("/e/1", 1_700_000_100_000)),
+            )
+        val categories = listOf(AniyomiCategory("Watching", 5))
+        val sources = listOf(AniyomiAnimeSource("Made-up Source", anime))
+        return if (legacy) {
+            MadoyomiBackup(
+                aniyomiLegacyAnime = listOf(show, season),
+                aniyomiLegacyAnimeCategories = categories,
+                aniyomiLegacyAnimeSources = sources,
+            )
+        } else {
+            MadoyomiBackup(aniyomiAnime = listOf(show, season), aniyomiAnimeCategories = categories, aniyomiAnimeSources = sources)
+        }
+    }
+
+    @Test
+    fun `an Aniyomi tachibk restores its anime too, in its current and older format`() {
+        listOf(false, true).forEach { legacy ->
+            freshInstall()
+            val name = if (legacy) "aniyomi-old.tachibk" else "aniyomi.tachibk"
+            File(BackupFiles.dir().also { it.mkdirs() }, name).writeBytes(BackupFiles.encode(aniyomiBackup(legacy)))
+            val report = validate(name).assertNoErrors().dataPath("validateMadoyomiBackup") as Map<*, *>
+            assertEquals("TACHIYOMI", report["format"], name)
+            assertEquals(1, report["anime"], name)
+            assertEquals(1, report["seasons"], name)
+            assertEquals(3, report["episodes"], name)
+            assertEquals(1, report["watchedEpisodes"], name)
+            assertEquals(1, report["animeHistory"], name)
+            assertEquals(1, report["animeCategories"], name)
+            assertEquals(0, report["manga"], name)
+            val status = restore(name)
+            assertEquals(RestoreState.SUCCESS, status.state, "$name problems: ${status.problems}")
+            dbTransaction {
+                val show = AnimeTable.selectAll().where { AnimeTable.url eq "/a/show" }.single()
+                assertTrue(show[AnimeTable.inLibrary], name)
+                assertEquals(1_700_000_000L, show[AnimeTable.addedAt], name)
+                assertEquals("Action, Drama", show[AnimeTable.genre], name)
+                assertEquals(FetchType.Seasons, show[AnimeTable.fetchType], name)
+                assertEquals(AnimeUpdateStrategy.ONLY_FETCH_ONCE, show[AnimeTable.updateStrategy], name)
+                assertEquals(JsonObject(mapOf("k" to JsonPrimitive("v"))), show[AnimeTable.memo], name)
+                val season = AnimeTable.selectAll().where { AnimeTable.url eq "/a/show/s1" }.single()
+                assertFalse(season[AnimeTable.inLibrary], name)
+                assertEquals(show[AnimeTable.id].value, season[AnimeTable.parentId]?.value, name)
+                assertEquals(1.0, season[AnimeTable.seasonNumber], name)
+                val episodes =
+                    EpisodeTable
+                        .selectAll()
+                        .where { EpisodeTable.anime eq season[AnimeTable.id].value }
+                        .associateBy { it[EpisodeTable.url] }
+                assertEquals(3, episodes.size, name)
+                val first = episodes.getValue("/e/1")
+                assertTrue(first[EpisodeTable.watched], name)
+                assertEquals(600_000L, first[EpisodeTable.lastSecondSeen], name)
+                assertEquals(1_440_000L, first[EpisodeTable.totalSeconds], name)
+                assertEquals(1_700_000_050L, first[EpisodeTable.fetchedAt], name)
+                assertEquals(1_690_000_000_000L, first[EpisodeTable.dateUpload], name)
+                val second = episodes.getValue("/e/2")
+                assertTrue(second[EpisodeTable.bookmark], name)
+                assertTrue(second[EpisodeTable.fillermark], name)
+                assertEquals("The second one", second[EpisodeTable.summary], name)
+                assertEquals("https://example.com/e2.jpg", second[EpisodeTable.previewUrl], name)
+                val seen =
+                    AnimeHistoryTable
+                        .selectAll()
+                        .where { AnimeHistoryTable.episode eq first[EpisodeTable.id].value }
+                        .single()[AnimeHistoryTable.lastSeen]
+                assertEquals(1_700_000_100L, seen, name)
+                val watching = AnimeCategoryTable.selectAll().where { AnimeCategoryTable.name eq "Watching" }.single()
+                val members =
+                    AnimeCategoryAnimeTable
+                        .selectAll()
+                        .where { AnimeCategoryAnimeTable.category eq watching[AnimeCategoryTable.id].value }
+                        .map { it[AnimeCategoryAnimeTable.anime].value }
+                assertEquals(listOf(show[AnimeTable.id].value), members, name)
+            }
+        }
     }
 
     companion object {

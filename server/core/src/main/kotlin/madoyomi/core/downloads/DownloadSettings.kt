@@ -41,6 +41,15 @@ data class DownloadSettings(
      * through [DownloadsFolder.change], which moves what is downloaded or starts an empty folder.
      */
     val folder: String = "",
+    /**
+     * Download ahead (since 0.4.0): opening a chapter or playing an episode of a library title queues the next this
+     * many unread chapters or unwatched episodes after it. 0 is off (the default); otherwise one of [AHEAD].
+     */
+    val downloadAhead: Int = 0,
+    /** Delete a downloaded chapter once it was read to the end in the reader and left (bookmarked ones kept). Since 0.4.0. */
+    val deleteAfterReading: Boolean = false,
+    /** Delete a downloaded episode once it was watched in the player and playback ended (bookmarked ones kept). Since 0.4.0. */
+    val deleteAfterWatching: Boolean = false,
 ) {
     /** Only the fields that aren't null change ([DownloadSettingsStore.update]); a blank path clears it. */
     data class Patch(
@@ -49,11 +58,17 @@ data class DownloadSettings(
         val autoDownload: Boolean? = null,
         val ffmpegPath: String? = null,
         val ytDlpPath: String? = null,
+        val downloadAhead: Int? = null,
+        val deleteAfterReading: Boolean? = null,
+        val deleteAfterWatching: Boolean? = null,
     )
 
     companion object {
         val PARALLEL = 1..10
         val PER_SOURCE = 1..3
+
+        /** Download ahead's choices: off, then how many items. */
+        val AHEAD = listOf(0, 2, 3, 5, 10)
     }
 }
 
@@ -118,6 +133,15 @@ object DownloadSettingsStore {
     fun update(patch: DownloadSettings.Patch): DownloadSettings {
         patch.maxParallel?.let { check("maxParallel", it, DownloadSettings.PARALLEL) }
         patch.perSource?.let { check("perSource", it, DownloadSettings.PER_SOURCE) }
+        patch.downloadAhead?.let {
+            if (it !in DownloadSettings.AHEAD) {
+                throw MadoyomiException(
+                    ErrorCode.BAD_REQUEST,
+                    "downloadAhead: must be one of ${DownloadSettings.AHEAD.joinToString()}",
+                    mapOf("field" to "downloadAhead", "value" to it),
+                )
+            }
+        }
         listOf("ffmpegPath" to patch.ffmpegPath, "ytDlpPath" to patch.ytDlpPath).forEach { (field, value) ->
             if (value != null && value.any { it == '\n' || it == '\r' || it == '\u0000' }) {
                 throw MadoyomiException(ErrorCode.BAD_REQUEST, "$field: not a path", mapOf("field" to field))
@@ -133,6 +157,9 @@ object DownloadSettingsStore {
                         autoDownload = patch.autoDownload ?: before.autoDownload,
                         ffmpegPath = patch.ffmpegPath?.let(::cleanPath) ?: before.ffmpegPath,
                         ytDlpPath = patch.ytDlpPath?.let(::cleanPath) ?: before.ytDlpPath,
+                        downloadAhead = patch.downloadAhead ?: before.downloadAhead,
+                        deleteAfterReading = patch.deleteAfterReading ?: before.deleteAfterReading,
+                        deleteAfterWatching = patch.deleteAfterWatching ?: before.deleteAfterWatching,
                     )
                 if (next != before) {
                     write(file().absoluteFile, next)
@@ -143,7 +170,9 @@ object DownloadSettingsStore {
         if (next != before) {
             logger.info {
                 "download settings changed: maxParallel=${next.maxParallel} perSource=${next.perSource} autoDownload=${next.autoDownload}" +
-                    " ffmpeg=${next.ffmpegPath.ifEmpty { "(search)" }} yt-dlp=${next.ytDlpPath.ifEmpty { "(search)" }}"
+                    " ffmpeg=${next.ffmpegPath.ifEmpty { "(search)" }} yt-dlp=${next.ytDlpPath.ifEmpty { "(search)" }}" +
+                    " downloadAhead=${next.downloadAhead} deleteAfterReading=${next.deleteAfterReading}" +
+                    " deleteAfterWatching=${next.deleteAfterWatching}"
             }
             onChange?.invoke(next)
         }
@@ -180,6 +209,7 @@ object DownloadSettingsStore {
             s.copy(
                 maxParallel = s.maxParallel.coerceIn(DownloadSettings.PARALLEL),
                 perSource = s.perSource.coerceIn(DownloadSettings.PER_SOURCE),
+                downloadAhead = s.downloadAhead.takeIf { it in DownloadSettings.AHEAD } ?: 0,
             )
         }.onFailure { logger.warn(it) { "could not read ${file.path}; using the default download settings" } }
             .getOrDefault(DownloadSettings())

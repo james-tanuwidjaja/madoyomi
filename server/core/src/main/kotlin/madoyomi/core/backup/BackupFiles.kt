@@ -25,7 +25,7 @@ import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import java.util.zip.ZipException
 
-/** What a backup file is: Madoyomi's own, or a Mihon/Suwayomi/Aniyomi `.tachibk` (its manga part only). */
+/** What a backup file is: Madoyomi's own, or a Mihon/Suwayomi/Aniyomi `.tachibk` (its manga, and an Aniyomi one's anime). */
 enum class BackupFormat { MADOYOMI, TACHIYOMI }
 
 /** A file in the backups folder. */
@@ -43,7 +43,7 @@ data class BackupFileInfo(
  * Encodes and decodes `.madoyomi-backup` files (gzipped protobuf) and keeps them in `<data dir>/backups`, the folder
  * upstream's own backups used (`ApplicationDirs.automatedBackupRoot`). Manual backups are `Madoyomi_<date>`, scheduled
  * ones `Madoyomi_auto_<date>`, and only those are pruned. A `.tachibk` or `.proto.gz` there is listed too: it can be
- * restored (its manga part).
+ * restored (its manga part, and an Aniyomi backup's anime since 0.4.0).
  */
 object BackupFiles {
     private val logger = KotlinLogging.logger {}
@@ -98,10 +98,38 @@ object BackupFiles {
                 throw notABackup("it isn't a Madoyomi, Mihon or Aniyomi backup")
             }
         return when {
-            backup.info != null -> backup to BackupFormat.MADOYOMI
-            backup.backupManga.isNotEmpty() || backup.backupCategories.isNotEmpty() -> backup to BackupFormat.TACHIYOMI
-            else -> throw notABackup("it holds no library")
+            backup.info != null -> {
+                backup to BackupFormat.MADOYOMI
+            }
+
+            else -> {
+                val converted = withAniyomiAnime(backup)
+                if (converted.backupManga.isEmpty() && converted.backupCategories.isEmpty() && converted.anime.isEmpty()) {
+                    throw notABackup("it holds no library")
+                }
+                converted to BackupFormat.TACHIYOMI
+            }
         }
+    }
+
+    /** A `.tachibk` with an Aniyomi anime part: that part as Madoyomi's own, so the restore handles it as ours. */
+    private fun withAniyomiAnime(backup: MadoyomiBackup): MadoyomiBackup {
+        val legacy = backup.aniyomiAnime.isEmpty() && backup.aniyomiAnimeCategories.isEmpty()
+        val entries = if (legacy) backup.aniyomiLegacyAnime else backup.aniyomiAnime
+        val categories = if (legacy) backup.aniyomiLegacyAnimeCategories else backup.aniyomiAnimeCategories
+        val sources = if (legacy) backup.aniyomiLegacyAnimeSources else backup.aniyomiAnimeSources
+        if (entries.isEmpty() && categories.isEmpty()) return backup
+        return backup.copy(
+            anime = AniyomiBackupConverter.anime(entries, categories),
+            animeCategories = AniyomiBackupConverter.categories(categories),
+            animeSources = AniyomiBackupConverter.animeSources(sources),
+            aniyomiAnime = emptyList(),
+            aniyomiAnimeCategories = emptyList(),
+            aniyomiAnimeSources = emptyList(),
+            aniyomiLegacyAnime = emptyList(),
+            aniyomiLegacyAnimeCategories = emptyList(),
+            aniyomiLegacyAnimeSources = emptyList(),
+        )
     }
 
     fun list(): List<BackupFileInfo> =

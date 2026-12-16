@@ -65,6 +65,16 @@ Entries in no category are in **Default**.
 
 **Library** shows your titles with a tab per category and how many episodes or chapters are left (the number on each cover). Choose the order with **Sort** (date added, date fetched, title, unwatched or unread, last watched or read) and the direction button next to it.
 
+### Search and filters
+
+Above the covers:
+
+- Type in **Search your anime** (or manga) to find titles by name. Every word you type has to be in the title, in any order; capitals and accents don't matter. The search covers the open category tab, and clears when you switch between anime and manga.
+- Tick **Show only** filters to narrow the library down: **Unwatched** (or **Unread**) for titles with something left, **Downloaded** for titles with a downloaded episode or chapter, and **Started** for titles you've watched or read. Ticked filters combine, and Madoyomi remembers them, separately for anime and manga.
+- **Clear** empties the search and unticks the filters.
+
+![The anime library showing only the unwatched titles you've started](/screenshots/library-filters.png)
+
 **Date fetched** puts the titles with the newest episode or chapter first, by the release date their source gives for it. When a source gives no dates, Madoyomi uses the day it first fetched that episode or chapter. Titles you haven't opened or updated yet have nothing to go by and come last. Point at a cover to see its date.
 
 ![The anime library with its categories](/screenshots/library-anime.png)

@@ -6,11 +6,7 @@ Ideas and requests are welcome as [feature requests](https://github.com/james-ta
 
 ## Next
 
-- **Library search and filters**: find a title in your library by its name, and show only the titles that are unread or unwatched, downloaded, or started.
-- **Episode previews**: the thumbnail and summary a source gives an episode, shown in the episode list.
-- **Anime from Aniyomi backups**: restoring an Aniyomi backup brings in its anime too, not only its manga.
-- **Delete after reading or watching**: an option to remove a downloaded chapter or episode once you've finished it.
-- **Download ahead**: download the next few unread chapters or unwatched episodes of a title in one go.
+Nothing yet: what was here shipped in 0.4.0 (see the [changelog](CHANGELOG.md)). The next features will come from **Later** and from your ideas.
 
 ## Later
 

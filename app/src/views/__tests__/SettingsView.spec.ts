@@ -179,6 +179,9 @@ beforeEach(() => {
     path: "D:\\data\\downloads",
     ffmpegPath: "",
     ytDlpPath: "",
+    downloadAhead: 0,
+    deleteAfterReading: false,
+    deleteAfterWatching: false,
   };
   ops.fetchDownloadSettings.mockImplementation(async () => downloadSettings);
   ops.setDownloadSettings.mockImplementation(
@@ -599,6 +602,39 @@ describe("SettingsView: Updates", () => {
     expect(ops.setLibraryUpdateSettings).toHaveBeenLastCalledWith({ skipCompleted: false });
     expect(updateSettings).toMatchObject({ intervalHours: 12, notify: true, skipCompleted: false });
     expect(state("notify-switch")).toBe("checked");
+  });
+});
+
+describe("SettingsView: download ahead and delete after reading or watching", () => {
+  it("are off by default, and each change is saved", async () => {
+    await mountSettings();
+    const ahead = wrapper.find('[data-testid="download-ahead-select"]');
+    expect((ahead.element as HTMLSelectElement).value).toBe("0");
+    expect(ahead.findAll("option").map((o) => o.text())).toEqual([
+      "Off",
+      "Next 2",
+      "Next 3",
+      "Next 5",
+      "Next 10",
+    ]);
+    await ahead.setValue("5");
+    await flushPromises();
+    expect(ops.setDownloadSettings).toHaveBeenLastCalledWith({ downloadAhead: 5 });
+
+    const state = (id: string) => wrapper.find(`[data-testid="${id}"]`).attributes("data-state");
+    expect(state("delete-after-reading-switch")).toBe("unchecked");
+    expect(state("delete-after-watching-switch")).toBe("unchecked");
+    await wrapper.find('[data-testid="delete-after-reading-switch"]').trigger("click");
+    await flushPromises();
+    expect(ops.setDownloadSettings).toHaveBeenLastCalledWith({ deleteAfterReading: true });
+    await wrapper.find('[data-testid="delete-after-watching-switch"]').trigger("click");
+    await flushPromises();
+    expect(ops.setDownloadSettings).toHaveBeenLastCalledWith({ deleteAfterWatching: true });
+    expect(downloadSettings).toMatchObject({
+      downloadAhead: 5,
+      deleteAfterReading: true,
+      deleteAfterWatching: true,
+    });
   });
 });
 

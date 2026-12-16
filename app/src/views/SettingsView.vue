@@ -88,7 +88,9 @@ import PageLayout from "../components/PageLayout.vue";
  *
  * Downloads: how many download at once (all sources, and from one source), the automatic download
  * of the new chapters a library update finds (off by default, the user's decision; the Categories dialog's Downloads
- * flags say which categories), and the folder downloads are saved in (the data dir's, the user's decision), with
+ * flags say which categories), Download ahead (off, or the next 2/3/5/10 items queued while reading or watching a library
+ * title) and Delete chapters after reading / episodes after watching (both off by default; since 0.4.0), and the
+ * folder downloads are saved in (the data dir's, the user's decision), with
  * Show in Explorer. The backend keeps them, for both kinds. New episodes too, and the two programs anime
  * downloads use, ffmpeg (HLS) and yt-dlp (its fallback), each with its path (empty: looked for) and a check, as mpv's.
  *
@@ -179,6 +181,12 @@ const downloads = computed(() =>
 );
 const PARALLEL = Array.from({ length: 10 }, (_, i) => i + 1);
 const PER_SOURCE = [1, 2, 3] as const;
+/** Download ahead's choices: 0 is off. */
+const AHEAD = [0, 2, 3, 5, 10] as const;
+function saveAhead(e: Event) {
+  const v = Number((e.target as HTMLSelectElement).value);
+  if ((AHEAD as readonly number[]).includes(v)) setDownloads.mutate({ downloadAhead: v });
+}
 function saveParallel(e: Event) {
   const v = Number(selectValue(e));
   if (PARALLEL.includes(v)) setDownloads.mutate({ maxParallel: v });
@@ -722,6 +730,62 @@ const unknown = computed(
               <SwitchThumb class="switch-thumb" />
             </SwitchRoot>
           </div>
+          <div class="row">
+            <label class="text" for="settings-download-ahead">
+              <span>Download ahead</span>
+              <span class="summary">
+                Opening a chapter or playing an episode of a title in your library queues the next
+                unread chapters or unwatched episodes after it.
+              </span>
+            </label>
+            <select
+              id="settings-download-ahead"
+              class="field"
+              data-testid="download-ahead-select"
+              :value="downloads.downloadAhead"
+              @change="saveAhead"
+            >
+              <option v-for="n in AHEAD" :key="n" :value="n">
+                {{ n === 0 ? "Off" : `Next ${n}` }}
+              </option>
+            </select>
+          </div>
+          <div class="row">
+            <div class="text">
+              <span id="settings-delete-after-reading">Delete chapters after reading</span>
+              <span class="summary">
+                A downloaded chapter is deleted once you've read it to the end in the reader and
+                moved on. Bookmarked chapters are kept.
+              </span>
+            </div>
+            <SwitchRoot
+              :model-value="downloads.deleteAfterReading"
+              class="switch"
+              aria-labelledby="settings-delete-after-reading"
+              data-testid="delete-after-reading-switch"
+              @update:model-value="(v: boolean) => setDownloads.mutate({ deleteAfterReading: v })"
+            >
+              <SwitchThumb class="switch-thumb" />
+            </SwitchRoot>
+          </div>
+          <div class="row">
+            <div class="text">
+              <span id="settings-delete-after-watching">Delete episodes after watching</span>
+              <span class="summary">
+                A downloaded episode is deleted once it's marked watched in the player and playback
+                ends. Bookmarked episodes are kept.
+              </span>
+            </div>
+            <SwitchRoot
+              :model-value="downloads.deleteAfterWatching"
+              class="switch"
+              aria-labelledby="settings-delete-after-watching"
+              data-testid="delete-after-watching-switch"
+              @update:model-value="(v: boolean) => setDownloads.mutate({ deleteAfterWatching: v })"
+            >
+              <SwitchThumb class="switch-thumb" />
+            </SwitchRoot>
+          </div>
           <DownloadsFolderRow :fallback-path="downloads.path" />
           <div v-for="t in TOOLS" :key="t.key" class="row mpv-row" :data-testid="`tool-${t.tool}`">
             <label class="text" :for="`settings-${t.key}`">
@@ -895,7 +959,7 @@ const unknown = computed(
             <span>Restore</span>
             <span class="summary">
               From a backup below, or from a file: a .madoyomi-backup, or a Mihon or Aniyomi
-              .tachibk (its manga).
+              .tachibk (its manga, and an Aniyomi backup's anime).
             </span>
           </div>
           <input

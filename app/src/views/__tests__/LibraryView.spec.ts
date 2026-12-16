@@ -7,6 +7,7 @@ import { createQueryClient } from "../../api/realtime";
 import { ApiError } from "../../api/client";
 import type { LibraryCategory, LibraryEntry, MediaKind } from "../../api/types";
 import { LIBRARY_CATEGORY_KEY } from "../../stores/libraryCategory";
+import { LIBRARY_FILTERS_KEY } from "../../stores/libraryFilters";
 import { LIBRARY_SORT_KEY } from "../../stores/librarySort";
 import { makeCategory, makeDefaultCategory, makeLibraryCheck } from "../../test/fixtures";
 import { useMediaKindStore } from "../../stores/mediaKind";
@@ -231,6 +232,55 @@ describe("LibraryView", () => {
     await queryClient.invalidateQueries();
     await flushPromises();
     expect(titles()).toEqual(["A", "B"]);
+  });
+
+  it("searches titles and shows only unwatched, downloaded or started ones, kept per kind", async () => {
+    libraries.anime = [
+      { ...entry("anime", 1, "Harbor Lights", 300, [], 4), downloadCount: 2 },
+      entry("anime", 2, "Quiet Harbor", 200, [], 0, 1_700_000_000),
+      entry("anime", 3, "Paper Moon", 100, [], 2, 1_700_000_100),
+    ];
+    await mountLibrary();
+    const search = wrapper.find('[data-testid="library-search"]');
+
+    await search.setValue("harbor");
+    expect(titles()).toEqual(["Harbor Lights", "Quiet Harbor"]);
+    expect(wrapper.find('[data-testid="library-shown"]').text()).toBe("2 titles shown");
+    await search.setValue("");
+
+    await wrapper.find('[data-testid="library-filter-unread"]').setValue(true);
+    expect(titles()).toEqual(["Harbor Lights", "Paper Moon"]);
+    expect(
+      wrapper.find('[data-testid="library-filter-unread"]').element.parentElement!.textContent,
+    ).toContain("Unwatched");
+    await wrapper.find('[data-testid="library-filter-started"]').setValue(true);
+    expect(titles()).toEqual(["Paper Moon"]);
+    await wrapper.find('[data-testid="library-filter-downloaded"]').setValue(true);
+    expect(titles()).toEqual([]);
+    expect(wrapper.find('[data-testid="library-no-match"]').exists()).toBe(true);
+    expect(JSON.parse(localStorage.getItem(LIBRARY_FILTERS_KEY)!).anime).toEqual({
+      unread: true,
+      downloaded: true,
+      started: true,
+    });
+
+    // the manga library has its own filters, and the search is cleared on the switch
+    await search.setValue("moon");
+    useMediaKindStore().set("manga");
+    await flushPromises();
+    expect(titles()).toEqual(["Harbor of Small Stars"]);
+    expect((wrapper.find('[data-testid="library-search"]').element as HTMLInputElement).value).toBe(
+      "",
+    );
+    useMediaKindStore().set("anime");
+    await flushPromises();
+    expect(titles()).toEqual([]);
+
+    await wrapper
+      .find('[data-testid="library-no-match"] [data-action="clear-library-filters"]')
+      .trigger("click");
+    expect(titles()).toEqual(["Harbor Lights", "Quiet Harbor", "Paper Moon"]);
+    expect(wrapper.find('[data-testid="library-shown"]').exists()).toBe(false);
   });
 
   it("shows the other kind's library after the switch", async () => {

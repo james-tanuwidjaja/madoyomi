@@ -73,6 +73,15 @@ watch(
 );
 
 const isMadoyomi = computed(() => report.value?.format === "MADOYOMI");
+/** A Madoyomi backup always says how much anime it has; a .tachibk only when it has some (Aniyomi's, since 0.4.0). */
+const hasAnime = computed(
+  () =>
+    isMadoyomi.value ||
+    (report.value?.anime ?? 0) +
+      (report.value?.seasons ?? 0) +
+      (report.value?.animeCategories ?? 0) >
+      0,
+);
 const newRepos = computed(() => report.value?.repos.filter((r) => !r.added) ?? []);
 const newCertificates = computed(() => report.value?.certificates.filter((c) => !c.trusted) ?? []);
 const newExtensions = computed(() => report.value?.extensions.filter((e) => !e.installed) ?? []);
@@ -127,11 +136,11 @@ async function confirm() {
 
         <template v-else-if="report">
           <p v-if="!isMadoyomi" class="note" data-testid="restore-tachibk">
-            A Mihon, Aniyomi or Suwayomi backup: only its manga part (library, categories, chapters,
-            history) is read.
+            A Mihon, Aniyomi or Suwayomi backup: its library, categories, chapters, episodes and
+            history are read (an Aniyomi backup's anime too), not its settings or extensions.
           </p>
           <dl class="facts" data-testid="restore-summary">
-            <template v-if="isMadoyomi">
+            <template v-if="hasAnime">
               <dt>Anime</dt>
               <dd data-testid="restore-anime">{{ animeSummary(report) }}</dd>
             </template>

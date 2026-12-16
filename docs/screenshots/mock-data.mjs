@@ -309,6 +309,15 @@ const EP_SECONDS = 1440;
 /** Episodes watched per anime (the rest unwatched); the next one is half watched. */
 const watched = { 1: 4, 2: 7, 3: 2, 4: 0, 5: 12, 6: 1, 7: 3, 8: 0 };
 
+const SUMMARIES = [
+  "The crew leaves the first harbor at dawn and finds the lighthouse dark.",
+  "A storm keeps everyone below deck, and an old map turns up in the galley.",
+  "Fog on the strait. The navigator trusts the stars over the compass.",
+  "A market town, a lost cat, and a keeper who won't say why the light went out.",
+  "The ship runs aground on a sandbar; help comes from an unexpected boat.",
+  "Night watch on the open sea, and a song the crew hasn't heard before.",
+];
+
 export function episodesOf(animeId) {
   const seen = watched[animeId] ?? 0;
   return Array.from({ length: EPISODES }, (_, i) => {
@@ -329,8 +338,9 @@ export function episodesOf(animeId) {
       lastSecondSeen:
         n === seen + 1 && seen > 0 ? "612000" : n <= seen ? String(EP_SECONDS * 1000) : "0",
       totalSeconds: n <= seen + 1 ? String(EP_SECONDS * 1000) : "0",
-      summary: null,
-      previewUrl: null,
+      // the first title's source gives each episode a preview and a summary (Episode previews, since 0.4.0)
+      summary: animeId === 1 ? SUMMARIES[(n - 1) % SUMMARIES.length] : null,
+      previewUrl: animeId === 1 ? `/api/v1/mock/preview/${n}.svg` : null,
       downloaded: animeId === 1 && (n === 6 || n === 7),
     };
   });
@@ -585,6 +595,9 @@ export const downloadSettings = {
   path: `${ROAMING}\\downloads`,
   ffmpegPath: "",
   ytDlpPath: "",
+  downloadAhead: 3,
+  deleteAfterReading: false,
+  deleteAfterWatching: true,
 };
 
 export const downloadTools = [

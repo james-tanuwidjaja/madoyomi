@@ -8,6 +8,7 @@ package madoyomi.api
 import io.github.oshai.kotlinlogging.KotlinLogging
 import madoyomi.core.backup.BackupScheduler
 import madoyomi.core.downloads.DownloadQueue
+import madoyomi.core.downloads.ReadingDownloads
 import madoyomi.core.library.LibraryUpdateScheduler
 import madoyomi.core.player.PlaybackSessions
 import madoyomi.core.player.PlayerSettingsStore
@@ -136,10 +137,12 @@ private fun scheduleLibraryUpdates() {
         .onFailure { KotlinLogging.logger {}.warn(it) { "could not schedule the library update check" } }
 }
 
-/** The download queue: what a stop cut off is queued again and the queue goes on. */
+/** The download queue: what a stop cut off is queued again and the queue goes on. Then download ahead and delete after watching. */
 private fun startDownloads() {
     runCatching { DownloadQueue.start() }
         .onFailure { KotlinLogging.logger {}.warn(it) { "could not start the download queue" } }
+    runCatching { ReadingDownloads.start() }
+        .onFailure { KotlinLogging.logger {}.warn(it) { "could not follow playback for the download settings" } }
 }
 
 /** The scheduled backup, from `<data dir>/backup-settings.json` (off by default). */

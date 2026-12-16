@@ -6,6 +6,14 @@ While pull requests come in, each change a user would notice gets a line under *
 
 ## Unreleased
 
+## 0.4.0
+
+- Search your library by title, and show only the titles that are unread or unwatched, downloaded, or started. The filters are kept separately for anime and manga.
+- Episodes show the preview picture and summary their source gives them.
+- Restoring an Aniyomi backup brings in its anime too (with seasons, episodes, progress, categories and history), not only its manga.
+- Download ahead (Settings → Downloads): opening a chapter or playing an episode of a title in your library downloads the next 2, 3, 5 or 10. Off by default.
+- Delete chapters after reading and Delete episodes after watching (Settings → Downloads): a download is deleted once you've finished it in the reader or player. Bookmarked ones are kept. Both off by default.
+
 ## 0.3.0
 
 - Manga extensions updated for the newest extension version work again, with their scanlators and genres.

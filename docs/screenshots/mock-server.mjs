@@ -14,7 +14,7 @@ import { pathToFileURL } from "node:url";
 import { parse, valueFromASTUntyped } from "graphql";
 import { WebSocketServer } from "ws";
 import * as data from "./mock-data.mjs";
-import { coverSvg, iconSvg, pageSvg, videoFrameSvg } from "./art.mjs";
+import { coverSvg, iconSvg, pageSvg, previewSvg, videoFrameSvg } from "./art.mjs";
 
 export const TOKEN = "docs";
 
@@ -203,6 +203,8 @@ const root = {
     downloadQueue: data.downloadQueue,
   }),
   downloadSettings: () => data.downloadSettings,
+  readerOpenedChapter: () => ({ queued: 0 }),
+  readerLeftChapter: () => ({ deleted: false }),
   downloadTools: () => data.downloadTools,
   downloadsFolder: () => data.downloadsFolder,
 
@@ -336,6 +338,7 @@ function asset(path) {
   if ((m = path.match(/^\/api\/v1\/mock\/icon\/(.+)\.svg$/)))
     return iconSvg(decodeURIComponent(m[1]));
   if (path === "/api/v1/mock/video-frame.svg") return videoFrameSvg();
+  if ((m = path.match(/^\/api\/v1\/mock\/preview\/(\d+)\.svg$/))) return previewSvg(Number(m[1]));
   return null;
 }
 
