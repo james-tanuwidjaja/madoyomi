@@ -26,6 +26,7 @@ import madoyomi.exthost.ApkInspection
 import madoyomi.exthost.ApkInspector
 import madoyomi.exthost.Dex2jarRepair
 import madoyomi.exthost.ExtensionKind
+import madoyomi.exthost.JarFileCache
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
@@ -499,6 +500,8 @@ class ExtensionLifecycle(
         }
         jar.parent.createDirectories()
         try {
+            // a jar left over from an uninstall whose delete failed: released from the JDK's jar cache first
+            JarFileCache.evict(jar)
             jar.deleteIfExists()
         } catch (e: Exception) {
             throw MadoyomiException(

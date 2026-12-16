@@ -51,6 +51,8 @@ dependencies {
 tasks {
     test {
         useJUnitPlatform()
+        // ChildFirstURLClassLoaderTest and JarFileCacheTest look into the JDK's jar cache (TestJars.isCached)
+        jvmArgs("--add-opens=java.base/sun.net.www.protocol.jar=ALL-UNNAMED")
         testLogging {
             events("passed", "skipped", "failed")
         }

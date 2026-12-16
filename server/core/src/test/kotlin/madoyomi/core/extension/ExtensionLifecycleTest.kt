@@ -58,6 +58,8 @@ import suwayomi.tachidesk.test.ApplicationTest
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.lang.ref.WeakReference
+import java.net.JarURLConnection
+import java.net.URI
 import java.nio.file.Path
 import java.util.UUID
 import kotlin.io.path.ExperimentalPathApi
@@ -768,6 +770,28 @@ class ExtensionLifecycleTest {
         assertNull(run { GetSource.getSourceOrNull(sourceId) })
 
         // and it installs again
+        assertTrue(run { lifecycle.install(apk.pkg, ExtensionKind.MANGA) }.loaded)
+    }
+
+    @Test
+    fun `uninstalling a manga extension that read its own jar releases the jar, and the same version reinstalls`() {
+        val apk = TestApks.apk(TestApks.MANGAPILL)
+        addRepo(repo(ExtensionKind.MANGA, apk.hash), TestRepo.Entry(apk))
+        run { lifecycle.install(apk.pkg, ExtensionKind.MANGA) }
+        val jar = ExtensionFiles.jarPath(ExtensionKind.MANGA, apk.pkg, apk.inspection.versionName)
+        val loader = assertNotNull(PackageTools.jarLoaderMap[jar.absolutePathString()])
+        val entry = row(apk.pkg)!![ExtensionTable.classFQName].replace('.', '/') + ".class"
+        // a resource of its own jar through the loader, and through a jar URL as code that bypasses the loader does,
+        // which leaves the jar open in the JDK's jar cache
+        assertNotNull(loader.getResourceAsStream(entry)).use { it.readBytes() }
+        assertNotNull(loader.getResource(entry)).openStream().use { it.readBytes() }
+        val cached = (URI("jar:${jar.toUri()}!/").toURL().openConnection() as JarURLConnection).jarFile
+
+        run { lifecycle.uninstall(apk.pkg, ExtensionKind.MANGA) }
+
+        // portable: the cached jar file was closed (on Windows an open one also blocks the delete below)
+        assertFailsWith<IllegalStateException>("the cached jar file is closed") { cached.size() }
+        assertFalse(jar.exists(), "the jar was deleted, not left for the next start")
         assertTrue(run { lifecycle.install(apk.pkg, ExtensionKind.MANGA) }.loaded)
     }
 
