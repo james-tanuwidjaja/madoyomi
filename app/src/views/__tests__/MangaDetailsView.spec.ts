@@ -153,11 +153,14 @@ describe("MangaDetailsView", () => {
     expect(ops.setInLibrary).toHaveBeenCalledWith("manga", 34, true);
     expect(wrapper.find('[data-testid="in-library"]').exists()).toBe(true);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.library("manga") });
+    // a library title can be migrated
+    expect(wrapper.find('[data-action="migrate"]').attributes("href")).toBe("/manga/34/migrate");
 
     await button("library").trigger("click");
     await flushPromises();
     expect(ops.setInLibrary).toHaveBeenLastCalledWith("manga", 34, false);
     expect(wrapper.find('[data-testid="in-library"]').exists()).toBe(false);
+    expect(wrapper.find('[data-action="migrate"]').exists()).toBe(false);
   });
 
   it("filters the chapters by scanlator", async () => {

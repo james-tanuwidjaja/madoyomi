@@ -262,6 +262,7 @@ export const UPDATE_CHAPTERS_MUTATION = /* GraphQL */ `
 
 const LIBRARY_FIELDS = `
   id
+  sourceId
   title
   thumbnailUrl
   inLibrary

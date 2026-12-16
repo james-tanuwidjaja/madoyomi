@@ -38,6 +38,7 @@ class MadoyomiSchema : GraphQLSchemaContribution {
             PlayerSettingsMutation(),
             ReaderMutation(),
             HistoryMutation(),
+            MigrationMutation(),
             LibraryUpdateMutation(),
             DownloadQueueMutation(),
             MadoyomiBackupMutation(),

@@ -44,6 +44,7 @@ const entry = (
 ): LibraryEntry => ({
   kind,
   id,
+  sourceId: "1",
   title,
   thumbnailUrl: `/api/v1/${kind}/${id}/thumbnail`,
   inLibrary: true,

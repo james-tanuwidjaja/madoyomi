@@ -294,6 +294,7 @@ export function makeLibraryEntry(overrides: Partial<LibraryEntry> = {}): Library
   return {
     kind: "anime",
     id: 1,
+    sourceId: "1",
     title: "Entry",
     thumbnailUrl: null,
     inLibrary: true,

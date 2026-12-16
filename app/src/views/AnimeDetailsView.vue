@@ -141,6 +141,15 @@ const seasonCards = computed<EntrySummary[]>(() =>
             {{ entry.inLibrary ? "Remove from library" : "Add to library" }}
           </button>
           <EntryCategoriesButton v-if="entry.inLibrary" :id="id" kind="anime" />
+          <RouterLink
+            v-if="entry.inLibrary"
+            class="btn"
+            :to="`/anime/${id}/migrate`"
+            data-action="migrate"
+            title="Move this anime to another source"
+          >
+            Migrate
+          </RouterLink>
           <button
             type="button"
             class="btn"

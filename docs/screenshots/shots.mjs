@@ -183,6 +183,48 @@ export const shots = [
     },
   },
   {
+    name: "migrate-search",
+    path: "/anime/1/migrate",
+    storage: anime,
+    ready: "[data-testid=migrate-search-row][data-state=results]",
+  },
+  {
+    name: "migrate-dialog",
+    path: "/anime/1/migrate",
+    storage: anime,
+    ready: "[data-testid=migrate-search-row][data-state=results]",
+    setup: async (page) => {
+      await page
+        .locator("[data-testid=migrate-search-row] [data-testid=media-card]")
+        .first()
+        .click();
+      await page.getByRole("dialog").waitFor();
+    },
+  },
+  {
+    name: "migrate-sources",
+    path: "/browse/migrate",
+    storage: anime,
+    ready: "[data-testid=migrate-source-row]",
+  },
+  {
+    name: "migrate-review",
+    path: "/browse/migrate/1001",
+    storage: anime,
+    ready: "[data-action=find-matches]",
+    // every title searched
+    setup: async (page) => {
+      await page.locator("[data-action=find-matches]").click();
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll("[data-testid=migrate-review-row]").length > 0 &&
+          !document.querySelector(
+            "[data-testid=migrate-review-row][data-state=searching], [data-testid=migrate-review-row][data-state=waiting]",
+          ),
+      );
+    },
+  },
+  {
     name: "source-settings",
     path: "/settings/source/1001",
     storage: anime,

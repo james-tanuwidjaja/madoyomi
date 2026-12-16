@@ -9,6 +9,7 @@ import { useMediaKindStore } from "../stores/mediaKind";
 import { usePinnedSourcesStore } from "../stores/pinnedSources";
 import { formatLang } from "../utils/format";
 import { ACCESS_BADGE, canBrowse, sourceAccess, sourceSections } from "../utils/sources";
+import BrowseTabs from "../components/BrowseTabs.vue";
 import PageLayout from "../components/PageLayout.vue";
 import ErrorNotice from "../components/ErrorNotice.vue";
 import GlobalSearchBox from "../components/GlobalSearchBox.vue";
@@ -17,7 +18,8 @@ import GlobalSearchBox from "../components/GlobalSearchBox.vue";
  * Browse: the current kind's installed sources, the pinned ones first, then by language, and
  * upstream's built-in Local source last. A source opens its page (SourceView) only when the backend can use it;
  * an untrusted or unloadable one points to Extensions, where the trust prompt and the install error are. The box at
- * the top searches all of the kind's sources at once (GlobalSearchView).
+ * the top searches all of the kind's sources at once (GlobalSearchView). The Migrate tab (MigrateSourcesView) lists
+ * the library's titles by source.
  */
 const backend = useBackendStore();
 const mediaKind = useMediaKindStore();
@@ -32,6 +34,7 @@ const sections = computed(() =>
 
 <template>
   <PageLayout title="Browse" :subtitle="`Your ${mediaKind.kind} sources`">
+    <BrowseTabs current="sources" />
     <GlobalSearchBox :kind="mediaKind.kind" />
     <ErrorNotice
       v-if="sources.isError.value"

@@ -4,7 +4,7 @@ Once an extension is installed and trusted, its sources appear in **Browse**. Fr
 
 ## Browse a source
 
-1. Open **Browse**. It lists your sources (of the kind chosen in the sidebar), grouped by language.
+1. Open **Browse**. Its **Sources** tab lists your sources (of the kind chosen in the sidebar), grouped by language.
    - Click **☆** to pin a source to the top; **★** unpins it.
    - **⚙** opens a source's own settings, if it has any (see below).
 
@@ -78,6 +78,45 @@ Above the covers:
 **Date fetched** puts the titles with the newest episode or chapter first, by the release date their source gives for it. When a source gives no dates, Madoyomi uses the day it first fetched that episode or chapter. Titles you haven't opened or updated yet have nothing to go by and come last. Point at a cover to see its date.
 
 ![The anime library with its categories](/screenshots/library-anime.png)
+
+## Move a title to another source
+
+When a source stops working, or another source has a title sooner or in better quality, move the title there. Madoyomi brings along what you've done with it, as Mihon and Aniyomi do.
+
+### One title
+
+1. Open the title's page from your **Library** and click **Migrate**.
+2. Madoyomi searches your other sources of the same kind for the title, in Browse's order (pinned sources first). To look for another name, edit the text and press <kbd>Enter</kbd>. **Pinned only** and **Hide sources with no results** work as in [Search all sources](#search-all-sources).
+
+   ![Searching the other sources for a title to migrate](/screenshots/migrate-search.png)
+
+3. Click the matching title. A dialog asks what to carry over:
+   - **Progress**: watched or read marks, bookmarks and where you stopped, matched by episode or chapter number. Everything up to the furthest episode or chapter you finished is marked too.
+   - **Categories**: the categories the old title is in.
+   - **History**: when you last watched or read the matched episodes or chapters.
+   - **Delete the old downloads**: deletes what you downloaded from the old source. Off by default.
+
+   Madoyomi remembers your choices for next time.
+
+4. Click **Migrate** to replace the old title in your library, or **Copy** to keep both. Madoyomi first fetches the new title's episodes or chapters from its source. If that fails, nothing changes. When it's done, the new title's page opens.
+
+![The migrate dialog, with what to carry over](/screenshots/migrate-dialog.png)
+
+Nothing is taken away from the new title: what you've already marked there stays. An anime split into seasons keeps its progress in its seasons, so migrate each season from its own page.
+
+### Several titles at once
+
+1. In **Browse**, click the **Migrate** tab. It lists the sources your library's titles come from, with how many each has. A source whose extension isn't installed any more is listed as **Source not installed**.
+
+   ![The Migrate tab, with the sources of your library's titles](/screenshots/migrate-sources.png)
+
+2. Click a source. Tick the titles to move (all of them are ticked at first) and the sources to search (your pinned sources, or all of them when none are pinned).
+3. Click **Find matches**. Each title is searched on those sources in order and gets the first result whose title is close. When no title is close, it gets the first result found, marked **Check this match**, or **No match found**.
+4. On a row, **Change** picks another match with the same search as for one title, and **Skip** leaves the title out.
+
+   ![Matches found for the titles of a source](/screenshots/migrate-review.png)
+
+5. Click **Migrate…**, choose what to carry over, then **Migrate all** or **Copy all**. The titles move one after the other. A row that fails says why: click **Migrate…** again to retry it.
 
 ## Source settings
 

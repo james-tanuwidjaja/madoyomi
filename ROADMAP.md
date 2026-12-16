@@ -10,7 +10,7 @@ Nothing yet: what was here shipped in 0.4.0 (see the [changelog](CHANGELOG.md)).
 
 ## Later
 
-- **Migrate a title**: when a source stops working, move a title to another source and keep its progress, categories and history.
+Nothing yet: what was here shipped in 0.5.0 (see the [changelog](CHANGELOG.md)).
 
 ## Exploring
 

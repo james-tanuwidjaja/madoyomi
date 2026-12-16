@@ -263,6 +263,24 @@ export const manga = MANGA_TITLES.map((title, i) => ({
   status: i % 3 === 1 ? "COMPLETED" : "ONGOING",
 }));
 
+/* --- migration --- */
+
+/**
+ * The first five library anime of Sample Source as Example Source has them too, for the migration shots. A search
+ * finds them only when it asks for a whole title (8 characters or more), so global search's short query and the
+ * source pages don't show them.
+ */
+export const animeCopies = anime
+  .filter((a) => a.inLibrary && a.sourceId === "1001")
+  .slice(0, 5)
+  .map((a) => ({
+    ...a,
+    id: 200 + a.id,
+    sourceId: "1002",
+    url: `/anime/copy/${a.id}`,
+    inLibrary: false,
+  }));
+
 /* --- categories --- */
 
 function category(id, order, name, isDefault = false) {
