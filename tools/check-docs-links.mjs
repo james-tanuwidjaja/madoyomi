@@ -6,10 +6,15 @@
 // - Never a release file (`/releases/download/`, `/releases/latest/download/`) or a versioned release: downloads go to `/releases/latest`.
 // - Never a repo-like URL (an extension index, an APK, raw.githubusercontent.com) other than the placeholder
 //   https://example.com/index.min.json.
-// - Site links (`/guide/<page>#anchor`, `/roadmap#anchor`) to pages and headings that exist; images to files in
-//   public/screenshots/.
-// - The roadmap page renders ../ROADMAP.md, so its URLs go through the same checks, and its relative links (to files
-//   in the repo, which the site sends to GitHub) must name files that exist.
+// - The pages are listed in docs/src/pages.ts: each one's file exists, and every page in docs/pages/ is listed.
+// - Site links in the pages and components (`<RouterLink to="/guide/<page>#anchor">`, `<Shot src="/screenshots/...">`,
+//   raw `href`/`src`) go to pages, anchors (`id="..."` in a .vue page, `##`/`###` in a markdown one) and screenshots
+//   that exist. In .vue files a site link is a RouterLink (a plain href to `/...` misses the site's base), an image
+//   is a <Shot>, and a page writes its paths and ids as plain attributes (not bound from a string built in place), so
+//   this check can follow them. Every <Heading> has an id, and no page has the same id twice.
+// - Moved sections (movedAnchors in pages.ts) point to anchors that exist, and are gone from the old page.
+// - The Roadmap and Changelog pages render ../ROADMAP.md and ../CHANGELOG.md, so their URLs go through the same checks,
+//   and their relative links (to files in the repo, which the site sends to GitHub) must name files that exist.
 // - Images only as PNGs in public/screenshots/, each under MAX_PNG_BYTES.
 //
 //   node tools/check-docs-links.mjs [docs-dir]     exit code 1 and one line per problem when something is wrong
@@ -18,11 +23,12 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { slugify } from "../docs/src/slug.ts";
+import { idsOf, templateOf } from "../docs/src/extract.ts";
+import { forSite } from "../docs/src/repo-docs.ts";
+import * as sitePages from "../docs/src/pages.ts";
 
 export const PLACEHOLDER_REPO = "https://example.com/index.min.json";
 export const MAX_PNG_BYTES = 300 * 1024;
-/** The site's path of the roadmap page, rendered from the repo's ROADMAP.md (docs/src/pages.ts). */
-export const ROADMAP_PATH = "/roadmap";
 
 const ALLOWED_PREFIXES = [
   "https://github.com/james-tanuwidjaja/madoyomi",
@@ -119,21 +125,66 @@ export function extractUrls(text) {
   return out;
 }
 
-/** Site-relative targets in a guide page: markdown links and images, and raw HTML href/src. */
+/**
+ * Site-relative targets in a page: markdown links and images, and `href`, `src` and `to` attributes (a RouterLink,
+ * a <Shot>, raw HTML). `image` is true for `src` and markdown images.
+ */
 export function extractSiteLinks(text) {
   const out = [];
   text.split(/\r?\n/).forEach((line, i) => {
     for (const m of line.matchAll(/(!?)\[[^\]]*\]\((\/[^)\s]*|#[^)\s]*)\)/g)) {
       out.push({ target: m[2], image: m[1] === "!", line: i + 1 });
     }
-    for (const m of line.matchAll(/\b(href|src)="(\/(?!\/)[^"]*|#[^"]*)"/g)) {
-      out.push({ target: m[2], image: m[1] === "src", line: i + 1 });
+    for (const m of line.matchAll(/(?<![:\w-])(href|src|to)="(\/(?!\/)[^"]*|#[^"]*)"/g)) {
+      out.push({ target: m[2], image: m[1] === "src", line: i + 1, attr: m[1] });
     }
   });
   return out;
 }
 
-/** The anchors of a guide page: its `##` and `###` headings, as the site renders them. */
+/**
+ * What a .vue file does that the link check couldn't follow, or that breaks on the site, as { line, message }:
+ * a plain `href="/..."` (no base: use RouterLink), and in a page (`isPage`) a raw <img> (use <Shot>), a bound
+ * `:to`, `:href`, `:src` or `:id` built from a string in place, a <Heading> without an id, or an id used twice.
+ */
+export function vueProblems(text, isPage) {
+  const out = [];
+  const lineAt = (index) => text.slice(0, index).split("\n").length;
+  for (const m of text.matchAll(/(?<![:\w-])href="\/(?!\/)[^"]*"/g)) {
+    out.push({
+      line: lineAt(m.index),
+      message: `site link as a plain href (use <RouterLink to=...>, which adds the site's base): ${m[0]}`,
+    });
+  }
+  if (!isPage) return out;
+  for (const m of text.matchAll(/<img\b/g)) {
+    out.push({
+      line: lineAt(m.index),
+      message: "a raw <img> (use <Shot src=...>, which adds the base and the size)",
+    });
+  }
+  for (const m of text.matchAll(/(?:v-bind)?:(to|href|src|id)="([^"]*)"/g)) {
+    if (/['`]/.test(m[2])) {
+      out.push({
+        line: lineAt(m.index),
+        message: `bound ${m[1]} built in place (write it as a plain attribute, so the link check can follow it): ${m[0]}`,
+      });
+    }
+  }
+  for (const m of text.matchAll(/<Heading\b[^>]*>/g)) {
+    if (!/\sid="[^"]+"/.test(m[0]))
+      out.push({ line: lineAt(m.index), message: "a <Heading> without an id" });
+  }
+  const seen = new Set();
+  for (const m of templateOf(text).matchAll(/\sid="([^"]+)"/g)) {
+    if (seen.has(m[1]))
+      out.push({ line: lineAt(text.indexOf(m[0])), message: `id used twice: ${m[1]}` });
+    seen.add(m[1]);
+  }
+  return out;
+}
+
+/** The anchors of a markdown page (ROADMAP.md, CHANGELOG.md): its `##` and `###` headings, as the site renders them. */
 export function anchorsOf(markdown) {
   const out = new Set();
   for (const m of markdown.matchAll(/^#{2,3}\s+(.+)$/gm)) out.add(slugify(m[1].trim()));
@@ -152,49 +203,106 @@ function walk(dir, files = []) {
 }
 
 /**
- * Every problem in ROADMAP.md (its text), as "ROADMAP.md:line: message": URLs as checkUrl, relative links to files
- * that exist next to it (`exists(target)`), and no site paths, which wouldn't work on GitHub.
+ * Every problem in a repo markdown file the site shows (`name`: ROADMAP.md, CHANGELOG.md; `text`: its content), as
+ * "NAME:line: message": URLs as checkUrl, relative links to files that exist next to it (`exists(target)`), and no site
+ * paths, which wouldn't work on GitHub.
  */
-export function checkRoadmap(text, exists) {
+export function checkRepoDoc(name, text, exists) {
   const problems = [];
   text.split(/\r?\n/).forEach((line, i) => {
     for (const m of line.matchAll(/\]\(([^)\s]+)\)/g)) {
       const target = m[1];
       if (/^https?:/.test(target) || target.startsWith("#")) continue;
       if (target.startsWith("/")) {
-        problems.push(`ROADMAP.md:${i + 1}: site path (it wouldn't work on GitHub): ${target}`);
+        problems.push(`${name}:${i + 1}: site path (it wouldn't work on GitHub): ${target}`);
       } else if (!exists(target.split("#")[0])) {
-        problems.push(`ROADMAP.md:${i + 1}: missing file: ${target}`);
+        problems.push(`${name}:${i + 1}: missing file: ${target}`);
       }
     }
   });
   for (const { url, line } of extractUrls(text)) {
     const why = checkUrl(url);
-    if (why) problems.push(`ROADMAP.md:${line}: ${why}`);
+    if (why) problems.push(`${name}:${line}: ${why}`);
   }
   return problems;
 }
 
 /**
- * Every problem in the site under `docsDir`, as "file:line: message". `roadmapFile` is the ROADMAP.md the roadmap page
- * renders (the repo's, next to docs/).
+ * Every problem in the site under `docsDir`, as "file:line: message". `site` is what docs/src/pages.ts exports (pages,
+ * overview, home, notFound, movedAnchors); `repoDir` holds the repo files the site renders (ROADMAP.md...).
  */
-export function checkDocs(docsDir, roadmapFile = join(docsDir, "..", "ROADMAP.md")) {
+export function checkDocs(docsDir, site = sitePages, repoDir = join(docsDir, "..")) {
   const problems = [];
   const rel = (p) => relative(docsDir, p).split(sep).join("/");
   const report = (file, line, msg) =>
     problems.push(`docs/${rel(file)}${line ? `:${line}` : ""}: ${msg}`);
-  const guideDir = join(docsDir, "guide");
   const shotsDir = join(docsDir, "public", "screenshots");
-  const pages = new Map();
-  for (const f of readdirSync(guideDir)) {
-    if (f.endsWith(".md")) pages.set(f.slice(0, -3), readFileSync(join(guideDir, f), "utf8"));
+  const pagesDir = join(docsDir, "pages");
+  const pagesFile = join(docsDir, "src", "pages.ts");
+
+  // The site's pages: path -> anchors, and docs/pages/<name>.vue -> path
+  const anchors = new Map();
+  const pathOfFile = new Map();
+  const listed = [
+    { path: site.home.path, file: site.home.file },
+    { path: null, file: site.notFound.file },
+    site.overview,
+    ...site.pages,
+  ];
+  for (const page of listed) {
+    if (page.file.startsWith("docs/")) {
+      const file = join(docsDir, page.file.slice("docs/".length));
+      if (!safeExists(file)) {
+        report(pagesFile, 0, `${page.path ?? "not found"}: missing ${page.file}`);
+        continue;
+      }
+      pathOfFile.set(rel(file), page.path);
+      if (page.path !== null) anchors.set(page.path, idsOf(templateOf(readFileSync(file, "utf8"))));
+    } else {
+      const file = join(repoDir, page.file);
+      if (!safeExists(file)) {
+        report(pagesFile, 0, `${page.path}: missing ${page.file}`);
+        continue;
+      }
+      const text = readFileSync(file, "utf8");
+      problems.push(
+        ...checkRepoDoc(page.file, text, (target) => safeExists(join(repoDir, target))),
+      );
+      anchors.set(page.path, anchorsOf(forSite(page.file, text)));
+    }
   }
-  const roadmap = safeExists(roadmapFile) ? readFileSync(roadmapFile, "utf8") : null;
-  if (roadmap !== null) {
-    problems.push(
-      ...checkRoadmap(roadmap, (target) => safeExists(join(dirname(roadmapFile), target))),
-    );
+  if (safeExists(pagesDir) || statSafe(pagesDir)) {
+    for (const f of readdirSync(pagesDir)) {
+      if (!pathOfFile.has(`pages/${f}`))
+        report(join(pagesDir, f), 0, "not listed in docs/src/pages.ts");
+    }
+  }
+
+  /** Why a site path (with its #anchor) doesn't resolve, or null. */
+  const resolve = (target) => {
+    const [path, hash] = target.split("#");
+    if (path.startsWith("/screenshots/")) {
+      return safeExists(join(shotsDir, path.slice("/screenshots/".length)))
+        ? null
+        : `missing file: ${target}`;
+    }
+    const known = anchors.get(path);
+    if (!known) return `no such page: ${target}`;
+    const moved = hash && site.movedAnchors[path]?.[hash];
+    if (moved) return `${target} moved to ${moved}: link there`;
+    if (hash && !known.has(hash)) return `no anchor #${hash} on ${path}`;
+    return null;
+  };
+
+  for (const [from, moves] of Object.entries(site.movedAnchors)) {
+    for (const [hash, to] of Object.entries(moves)) {
+      if (!anchors.has(from))
+        report(pagesFile, 0, `moved anchor from a page that doesn't exist: ${from}`);
+      else if (anchors.get(from).has(hash))
+        report(pagesFile, 0, `moved anchor ${from}#${hash} is still on ${from}`);
+      const why = resolve(to);
+      if (why) report(pagesFile, 0, `moved anchor ${from}#${hash}: ${why}`);
+    }
   }
 
   for (const file of walk(docsDir)) {
@@ -222,47 +330,34 @@ export function checkDocs(docsDir, roadmapFile = join(docsDir, "..", "ROADMAP.md
       const why = checkUrl(url);
       if (why) report(file, line, why);
     }
-    if (!name.startsWith("guide/") || ext !== ".md") continue;
-    const self = name.slice("guide/".length, -3);
+    const isPage = name.startsWith("pages/");
+    if (ext !== ".vue" || !(isPage || name.startsWith("src/"))) continue;
+    for (const { line, message } of vueProblems(text, isPage)) report(file, line, message);
+    const self = isPage ? pathOfFile.get(name) : undefined;
     for (const { target, image, line } of extractSiteLinks(text)) {
-      const [path, hash] = target.split("#");
-      if (image) {
-        if (!/^\/screenshots\/[^/]+\.png$/.test(path))
-          report(file, line, `image outside /screenshots/: ${target}`);
-        else if (!safeExists(join(shotsDir, path.slice("/screenshots/".length)))) {
-          report(file, line, `missing screenshot: ${target}`);
-        }
+      if (image && !/^\/screenshots\/[^/]+\.png$/.test(target)) {
+        report(file, line, `image outside /screenshots/: ${target}`);
         continue;
       }
-      if (path === ROADMAP_PATH) {
-        if (roadmap === null) report(file, line, `no such page: ${target} (no ROADMAP.md)`);
-        else if (hash && !anchorsOf(roadmap).has(hash))
-          report(file, line, `no heading #${hash} in ROADMAP.md`);
-        continue;
+      let full = target;
+      if (target.startsWith("#")) {
+        // An anchor on the same page; the layout's own (#content) aren't a page's
+        if (!self) continue;
+        full = `${self}${target}`;
       }
-      let page;
-      if (path === "") page = self;
-      else if (path === "/") page = "index";
-      else if (path.startsWith("/guide/")) page = path.slice("/guide/".length);
-      else if (path.startsWith("/screenshots/")) page = null;
-      else {
-        report(file, line, `unknown site path: ${target}`);
-        continue;
-      }
-      if (page === null) {
-        if (!safeExists(join(shotsDir, path.slice("/screenshots/".length))))
-          report(file, line, `missing file: ${target}`);
-        continue;
-      }
-      if (!pages.has(page)) {
-        report(file, line, `no such page: ${target}`);
-        continue;
-      }
-      if (hash && !anchorsOf(pages.get(page)).has(hash))
-        report(file, line, `no heading #${hash} in ${page}.md`);
+      const why = resolve(full);
+      if (why) report(file, line, image ? `missing screenshot: ${target}` : why);
     }
   }
   return problems;
+}
+
+function statSafe(path) {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
 }
 
 function safeExists(path) {

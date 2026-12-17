@@ -1,0 +1,193 @@
+<template>
+  <p>
+    Episodes play in mpv, which comes with Madoyomi. Switch the sidebar to <Ui>Anime</Ui> and open
+    an anime from your <Ui>Library</Ui> or a source.
+  </p>
+  <Heading id="choose-where-episodes-play">Choose where episodes play</Heading>
+  <p><Ui>Settings &rarr; Player &rarr; Play episodes</Ui> has two choices:</p>
+  <ul>
+    <li>
+      <Ui>In the Madoyomi window</Ui> (the default): the video plays inside Madoyomi, with
+      Madoyomi's own controls.
+    </li>
+    <li>
+      <Ui>In a separate mpv window</Ui>: mpv opens its own window, with mpv's own controls and keys.
+    </li>
+  </ul>
+  <p>
+    Copies of Madoyomi set up before version 0.2.0 keep the separate mpv window until you change it.
+    A change applies from the next episode you play.
+  </p>
+  <Shot src="/screenshots/settings-player.png" alt="Settings &rarr; Player" />
+  <Heading id="play-an-episode">Play an episode</Heading>
+  <p>
+    When the source gives them, each episode in the list shows its preview picture and a short
+    summary under its name (point at the summary to read all of it).
+  </p>
+  <Steps>
+    <Step
+      ><p>
+        On the anime's page, click <Ui>Play</Ui> next to an episode. A partly watched episode shows
+        how much is left under its name.
+      </p>
+    </Step>
+    <Step
+      ><p>
+        The video picker lists the source's servers and, under each, its videos (quality). Madoyomi
+        selects one for you:
+      </p>
+      <ul>
+        <li>
+          <Ui>Preferred</Ui> matches your preferred quality and server (Settings &rarr; Player),
+        </li>
+        <li><Ui>Last used</Ui> is the video you chose last time for this source,</li>
+        <li><Ui>Source's pick</Ui> is the one the source lists first.</li>
+      </ul>
+      <p>
+        A server marked <Ui>Not loaded</Ui> fetches its videos only when you click <Ui>Load</Ui>.
+      </p>
+    </Step>
+    <Step
+      ><p>
+        Click <Ui>Play</Ui>. If you stopped partway through before, the picker says where, with
+        <Ui>Resume from (time)</Ui> and <Ui>Start over</Ui>.
+      </p>
+    </Step>
+  </Steps>
+  <Shot src="/screenshots/video-picker.png" alt="The video picker" />
+  <p>
+    If a video fails, Madoyomi fetches the videos again once. If it still fails, the picker opens
+    again with the error and the next video selected: try another server or quality.
+  </p>
+  <Heading id="the-player-in-the-madoyomi-window">The player in the Madoyomi window</Heading>
+  <Shot src="/screenshots/player.png" alt="An episode playing in the Madoyomi window" />
+  <p>Move the mouse to show the controls:</p>
+  <ul>
+    <li>
+      The <Ui>seek bar</Ui> shows the episode's chapters (opening, ending, and so on, when the video
+      has them); hover to see the time.
+    </li>
+    <li>
+      <Ui>Play/Pause</Ui>, <Ui>back and forward 10 seconds</Ui>, <Ui>Skip 85 s</Ui> (for an
+      opening), <Ui>previous and next episode</Ui>.
+    </li>
+    <li><Ui>Volume</Ui> and <Ui>Mute</Ui>. Madoyomi keeps your volume for the next episode.</li>
+    <li><Ui>Speed</Ui>: from 0.5&times; to 2&times;.</li>
+    <li>
+      <Ui>Subtitles</Ui>: choose a track, or <Ui>Off</Ui>; <Ui>Earlier</Ui> and <Ui>Later</Ui> move
+      them if they're out of sync, <Ui>Reset</Ui> puts them back.
+    </li>
+    <li><Ui>Audio</Ui>: choose a language track, when the video has several.</li>
+    <li><Ui>Chapters</Ui>: jump to one.</li>
+    <li>
+      <Ui>Fullscreen</Ui>, and <Ui>Pop out to a separate mpv window</Ui> to keep watching in mpv's
+      own window.
+    </li>
+  </ul>
+  <Shot src="/screenshots/player-subtitles.png" alt="The subtitles menu" />
+  <Heading id="keys" :level="3">Keys</Heading>
+  <table>
+    <thead>
+      <tr>
+        <th>Key</th>
+        <th>Does</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><kbd>Space</kbd> or <kbd>K</kbd></td>
+        <td>play or pause</td>
+      </tr>
+      <tr>
+        <td><kbd>&larr;</kbd> / <kbd>&rarr;</kbd></td>
+        <td>back or forward 5 seconds</td>
+      </tr>
+      <tr>
+        <td><kbd>J</kbd> / <kbd>L</kbd></td>
+        <td>back or forward 10 seconds</td>
+      </tr>
+      <tr>
+        <td><kbd>S</kbd></td>
+        <td>skip 85 seconds</td>
+      </tr>
+      <tr>
+        <td><kbd>&uarr;</kbd> / <kbd>&darr;</kbd></td>
+        <td>volume up or down</td>
+      </tr>
+      <tr>
+        <td><kbd>M</kbd></td>
+        <td>mute</td>
+      </tr>
+      <tr>
+        <td><kbd>F</kbd></td>
+        <td>fullscreen; <kbd>Esc</kbd> leaves it, or closes a menu</td>
+      </tr>
+      <tr>
+        <td><kbd>Shift</kbd>+<kbd>N</kbd> / <kbd>Shift</kbd>+<kbd>P</kbd></td>
+        <td>next or previous episode</td>
+      </tr>
+      <tr>
+        <td><kbd>Page Down</kbd> / <kbd>Page Up</kbd></td>
+        <td>next or previous chapter</td>
+      </tr>
+      <tr>
+        <td><kbd>Z</kbd> / <kbd>X</kbd></td>
+        <td>subtitles earlier or later</td>
+      </tr>
+      <tr>
+        <td><kbd>[</kbd> / <kbd>]</kbd></td>
+        <td>slower or faster; <kbd>Backspace</kbd> back to 1&times;</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>The media keys of your keyboard work too.</p>
+  <Heading id="the-separate-mpv-window">The separate mpv window</Heading>
+  <p>
+    With <Ui>In a separate mpv window</Ui>, mpv opens next to Madoyomi with its own on-screen
+    controller and
+    <ExtLink href="https://mpv.io/manual/stable/#keyboard-control">mpv's own keys</ExtLink>.
+    <kbd>Q</kbd> closes it. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> brings the episode into the Madoyomi
+    window, from where it is; so does <Ui>Watch in Madoyomi</Ui> on the anime's page.
+  </p>
+  <Shot src="/screenshots/mpv-window.png" alt="An episode in mpv's own window" />
+  <Heading id="resume-watched-and-the-next-episode">Resume, watched and the next episode</Heading>
+  <ul>
+    <li>
+      Your position is saved while you watch. <Ui>Play</Ui> on the same episode offers to resume.
+    </li>
+    <li>
+      An episode counts as watched once you pass <Ui>Mark as watched at</Ui> (85 % by default;
+      Settings &rarr; Player).
+    </li>
+    <li>
+      When an episode ends, the next one starts after a 10-second countdown, with your last choice
+      of video for its source. <Ui>Cancel</Ui> stops it, <Ui>Play now</Ui> skips the wait.
+      <Ui>Settings &rarr; Player &rarr; Auto-play the next episode</Ui> turns the countdown off; the
+      next episode is then only offered.
+    </li>
+  </ul>
+  <Heading id="player-settings">Player settings</Heading>
+  <p>Under <Ui>Settings &rarr; Player</Ui>:</p>
+  <ul>
+    <li>
+      <Ui>Preferred quality</Ui> and <Ui>Preferred server</Ui>: which video the picker selects
+      first. Your last choice for a source still comes first.
+    </li>
+    <li>
+      <Ui>Subtitles</Ui> and <Ui>Audio</Ui>: the language to pick when a video has several tracks,
+      or the source's choice.
+    </li>
+    <li>
+      <Ui>mpv</Ui>: which <code>mpv.exe</code> plays. Leave it empty to use the one that comes with
+      Madoyomi. <Ui>Check</Ui> shows its version.
+    </li>
+  </ul>
+  <p>
+    Downloaded episodes play from your disk, without the picker; <Ui>Stream&hellip;</Ui> next to one
+    chooses a video from the source instead. See
+    <RouterLink to="/guide/downloads">Downloads</RouterLink>.
+  </p>
+  <NextStep to="/guide/downloads"
+    >Download episodes and chapters to watch and read offline.</NextStep
+  >
+</template>

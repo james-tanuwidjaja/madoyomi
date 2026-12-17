@@ -1,0 +1,95 @@
+<template>
+  <p>
+    A backup keeps your library in one file, to move it to another PC or to get it back after a
+    reinstall.
+  </p>
+  <Heading id="what-a-backup-holds">What a backup holds</Heading>
+  <p>
+    Both kinds' library, categories, progress and history, your repos, the certificates you trusted,
+    the list of extensions you installed (not their files), the source settings and Madoyomi's
+    settings. <strong>Not</strong> the downloads.
+  </p>
+  <p>
+    Backups are <code>.madoyomi-backup</code> files in the backup folder,
+    <code>%APPDATA%\Madoyomi\backups</code> unless you move your data.
+  </p>
+  <Heading id="back-up-now-or-on-a-schedule">Back up now or on a schedule</Heading>
+  <p>Open <Ui>Settings &rarr; Backup</Ui>:</p>
+  <ul>
+    <li><Ui>Back up now</Ui> saves a backup at once and shows its name and size.</li>
+    <li>
+      <Ui>Automatic backups</Ui>: <Ui>Off</Ui> (the default), <Ui>Every day</Ui> or
+      <Ui>Every week</Ui>, while the app runs. The next time shows under it.
+    </li>
+    <li>
+      <Ui>Keep the last</Ui>: how many automatic backups to keep (7 by default). Older automatic
+      backups are deleted; the ones you made yourself are kept.
+    </li>
+    <li><Ui>Backup folder</Ui>, with <Ui>Show in Explorer</Ui>.</li>
+  </ul>
+  <Shot
+    src="/screenshots/settings-backup.png"
+    alt="Settings &rarr; Backup, with the backup files"
+  />
+  <p>
+    To keep a backup somewhere safe, copy the file out of the backup folder (<Ui>Show</Ui> next to
+    it opens Explorer there).
+  </p>
+  <Heading id="restore-a-backup">Restore a backup</Heading>
+  <Steps>
+    <Step
+      >In <Ui>Settings &rarr; Backup</Ui>, click <Ui>Restore&hellip;</Ui> next to a backup, or
+      <Ui>Restore from a file&hellip;</Ui> to pick one anywhere on your PC.</Step
+    >
+    <Step
+      >Madoyomi reads the backup and shows what's in it: how many anime, manga, episodes, chapters
+      and history entries, and its settings.</Step
+    >
+    <Step
+      >Choose how to restore:
+      <ul>
+        <li>
+          <Ui>Merge</Ui> (the default) keeps what is already here and adds the backup's. Watched and
+          read marks are kept from both; the newer position wins.
+        </li>
+        <li>
+          <Ui>Replace</Ui> makes the library, categories, progress and history the backup's. Titles
+          it doesn't have leave the library; nothing is deleted.
+        </li>
+      </ul>
+    </Step>
+    <Step
+      >Tick what to restore: the library, the settings, and under <Ui>Extensions and trust</Ui> the
+      repos to add, the certificates to trust and the extensions to reinstall.</Step
+    >
+    <Step
+      >Click <Ui>Restore</Ui> (<Ui>Trust and restore</Ui> if you ticked repos or certificates). The
+      progress shows in Settings &rarr; Backup.</Step
+    >
+  </Steps>
+  <Shot src="/screenshots/backup-restore.png" alt="The restore dialog" />
+  <Callout type="warning" title="Extensions are programs with full access to this PC.">
+    <p>
+      The restore asks again before it adds a repo or trusts a certificate. Keep ticked only what
+      you trusted before. An extension whose certificate isn't trusted is installed but doesn't run
+      until you trust it (see
+      <RouterLink to="/guide/extensions#the-trust-prompt">the trust prompt</RouterLink>).
+    </p>
+  </Callout>
+  <Heading id="from-mihon-or-aniyomi">From Mihon or Aniyomi</Heading>
+  <p>
+    Madoyomi can read a Mihon or Aniyomi backup (<code>.tachibk</code>): click
+    <Ui>Restore from a file&hellip;</Ui> and pick it. Its library comes in: the manga and, from an
+    Aniyomi backup, the anime too (with their seasons), with their categories, chapters and
+    episodes, what you read and watched, where you stopped, bookmarks and history. Settings,
+    trackers and extensions in such a backup aren't read: install the extensions in Madoyomi from
+    your repos.
+  </p>
+  <p>
+    Titles whose source isn't installed in Madoyomi still come back, listed under
+    <Ui>Sources not installed here</Ui>: install the extension for that source and they open again.
+  </p>
+  <NextStep to="/guide/app-updates-and-data"
+    >Update Madoyomi, uninstall it, and where your data lives.</NextStep
+  >
+</template>

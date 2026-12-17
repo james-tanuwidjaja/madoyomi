@@ -3,11 +3,10 @@ import { computed, ref, watch } from "vue";
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 import SideNav from "./components/SideNav.vue";
 import PrevNext from "./components/PrevNext.vue";
+import OnThisPage from "./components/OnThisPage.vue";
+import SiteFooter from "./components/SiteFooter.vue";
+import { editUrl, groupOf, LATEST_RELEASE, notFound, pageAt, REPO } from "./pages";
 import { nextTheme, theme } from "./theme";
-
-const REPO = "https://github.com/james-tanuwidjaja/madoyomi";
-const version = __APP_VERSION__;
-const year = new Date().getFullYear();
 
 const route = useRoute();
 const router = useRouter();
@@ -18,11 +17,30 @@ watch(
   () => (menuOpen.value = false),
 );
 
+/** The landing page has no sidebar (it opens from the menu button in narrow windows). */
+const isHome = computed(() => route.meta.layout === "home");
+const page = computed(() => pageAt(route.path));
+const group = computed(() => groupOf(route.path)?.title);
+/** Guide pages (Vue SFCs) get their <h1> here, from pages.ts; markdown pages have their own. */
+const title = computed(() =>
+  route.meta.kind === "guide" ? (page.value?.title ?? notFound.title) : null,
+);
+
+/** The top bar's section of the page: Get started's group, the FAQ, the Roadmap, the Changelog, or the rest of the guide. */
+const section = computed(() => {
+  const path = route.path;
+  if (path === "/guide/faq") return "faq";
+  if (path === "/roadmap") return "roadmap";
+  if (path === "/changelog") return "changelog";
+  if (group.value === "Get started") return "start";
+  return path === "/guide" || path.startsWith("/guide/") ? "guide" : null;
+});
+
 const themeLabel = computed(
   () => ({ system: "Theme: system", dark: "Theme: dark", light: "Theme: light" })[theme.value],
 );
 
-/** Links inside a guide page (plain <a>, rendered from markdown) navigate in the app instead of reloading. */
+/** Links inside a markdown page (plain <a>) navigate in the app instead of reloading. */
 function onContentClick(e: MouseEvent) {
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
     return;
@@ -49,9 +67,20 @@ function onContentClick(e: MouseEvent) {
     >
       &#9776;
     </button>
-    <RouterLink to="/" class="brand">Madoyomi <span>user guide</span></RouterLink>
-    <span class="version" title="The latest version this guide describes">v{{ version }}</span>
+    <RouterLink to="/" class="brand">Madoyomi</RouterLink>
+    <nav class="topnav" aria-label="Sections">
+      <RouterLink to="/guide/install" :class="{ current: section === 'start' }"
+        >Get started</RouterLink
+      >
+      <RouterLink to="/guide" :class="{ current: section === 'guide' }">Guide</RouterLink>
+      <RouterLink to="/guide/faq" :class="{ current: section === 'faq' }">FAQ</RouterLink>
+      <RouterLink to="/roadmap" :class="{ current: section === 'roadmap' }">Roadmap</RouterLink>
+      <RouterLink to="/changelog" :class="{ current: section === 'changelog' }"
+        >Changelog</RouterLink
+      >
+    </nav>
     <span class="spacer" />
+    <a class="download-btn" :href="LATEST_RELEASE" target="_blank" rel="noopener">Download</a>
     <button
       type="button"
       class="icon-btn"
@@ -100,28 +129,29 @@ function onContentClick(e: MouseEvent) {
     </a>
   </header>
 
-  <div class="layout">
+  <div class="layout" :class="{ home: isHome }">
     <aside id="sidebar" class="sidebar" :class="{ open: menuOpen }">
       <SideNav />
     </aside>
     <div v-if="menuOpen" class="scrim" @click="menuOpen = false" />
-    <main id="content" class="content" @click="onContentClick">
-      <aside class="logo-call" aria-label="Help wanted" data-testid="logo-call">
-        <strong>Wanted: a logo.</strong> Madoyomi doesn't have a logo yet; the app still uses
-        Tauri's default icon. If you'd like to design one, say hello in
-        <a :href="`${REPO}/discussions/categories/ideas`" target="_blank" rel="noopener"
-          >Discussions &rarr; Ideas</a
-        >. It's needed as the app and installer icon (it has to read well at 16 px), on the release
-        page, at the top of the README and on this site.
-      </aside>
-      <RouterView :key="route.path" />
-      <PrevNext />
-      <footer class="footer">
-        <span>&copy; {{ year }} Madoyomi contributors &middot; MPL-2.0</span>
-        <a :href="REPO" target="_blank" rel="noopener">GitHub</a>
-        <a :href="`${REPO}/discussions`" target="_blank" rel="noopener">Discussions</a>
-        <a :href="`${REPO}/issues/new/choose`" target="_blank" rel="noopener">Report a bug</a>
-      </footer>
+
+    <main v-if="isHome" id="content" class="home-main">
+      <RouterView />
+    </main>
+    <main v-else id="content" class="content" @click="onContentClick">
+      <div class="doc">
+        <article class="prose">
+          <p v-if="group && title" class="eyebrow">{{ group }}</p>
+          <h1 v-if="title">{{ title }}</h1>
+          <RouterView :key="route.path" />
+        </article>
+        <p v-if="page" class="edit-link">
+          <a :href="editUrl(page.file)" target="_blank" rel="noopener">Edit this page on GitHub</a>
+        </p>
+        <PrevNext />
+      </div>
+      <OnThisPage />
     </main>
   </div>
+  <SiteFooter />
 </template>

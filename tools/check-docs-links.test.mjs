@@ -9,12 +9,13 @@ import { after, describe, it } from "node:test";
 import {
   anchorsOf,
   checkDocs,
-  checkRoadmap,
+  checkRepoDoc,
   checkUrl,
   extractSiteLinks,
   extractUrls,
   MAX_PNG_BYTES,
   PLACEHOLDER_REPO,
+  vueProblems,
 } from "./check-docs-links.mjs";
 
 describe("checkUrl", () => {
@@ -108,14 +109,20 @@ describe("extractUrls", () => {
 });
 
 describe("extractSiteLinks and anchorsOf", () => {
-  it("finds site links and images in markdown and raw HTML", () => {
-    const text =
-      '[a](/guide/install#x) ![b](/screenshots/c.png)\n<a href="/guide/downloads">d</a> [e](#here)';
+  it("finds site links and images in markdown, raw HTML and Vue attributes", () => {
+    const text = [
+      '[a](/guide/install#x) ![b](/screenshots/c.png)\n<a href="/guide/downloads">d</a> [e](#here)',
+      '<RouterLink to="/guide/faq#why">f</RouterLink> <Shot src="/screenshots/g.png" alt="" />',
+      '<RouterLink :to="p.path">bound</RouterLink> <NextStep to="#local">h</NextStep>',
+    ].join("\n");
     assert.deepEqual(extractSiteLinks(text), [
       { target: "/guide/install#x", image: false, line: 1 },
       { target: "/screenshots/c.png", image: true, line: 1 },
       { target: "#here", image: false, line: 2 },
-      { target: "/guide/downloads", image: false, line: 2 },
+      { target: "/guide/downloads", image: false, line: 2, attr: "href" },
+      { target: "/guide/faq#why", image: false, line: 3, attr: "to" },
+      { target: "/screenshots/g.png", image: true, line: 3, attr: "src" },
+      { target: "#local", image: false, line: 4, attr: "to" },
     ]);
   });
 
@@ -127,12 +134,37 @@ describe("extractSiteLinks and anchorsOf", () => {
   });
 });
 
-describe("checkRoadmap", () => {
+describe("vueProblems", () => {
+  it("refuses plain site hrefs anywhere, and in a page raw images, paths built in place and headings without ids", () => {
+    const page = [
+      "<template>",
+      '  <a href="/guide/install">x</a> <a href="https://mpv.io/">ok</a> <a href="#here">ok</a>',
+      '  <img src="/screenshots/a.png" />',
+      '  <RouterLink :to="\'/guide/\' + slug">y</RouterLink> <RouterLink :to="p.path">ok</RouterLink>',
+      '  <Heading>No id</Heading> <Heading id="a">A</Heading> <p id="a">again</p>',
+      "</template>",
+    ].join("\n");
+    assert.deepEqual(
+      vueProblems(page, true).map((p) => `${p.line}: ${p.message.split(" (")[0]}`),
+      [
+        "2: site link as a plain href",
+        "3: a raw <img>",
+        "4: bound to built in place",
+        "5: a <Heading> without an id",
+        "5: id used twice: a",
+      ],
+    );
+    // a component (not a page) only gets the href rule
+    assert.equal(vueProblems(page, false).length, 1);
+  });
+});
+
+describe("checkRepoDoc", () => {
   it("passes anchors, allowed URLs and files that exist", () => {
     const text =
       "[a](#next) [b](CHANGELOG.md#unreleased) [c](https://github.com/james-tanuwidjaja/madoyomi)";
     assert.deepEqual(
-      checkRoadmap(text, (f) => f === "CHANGELOG.md"),
+      checkRepoDoc("ROADMAP.md", text, (f) => f === "CHANGELOG.md"),
       [],
     );
   });
@@ -142,45 +174,138 @@ describe("checkDocs", () => {
   const dir = mkdtempSync(join(tmpdir(), "docs-links-"));
   after(() => rmSync(dir, { recursive: true, force: true }));
 
-  /** A site in <dir>/docs, and the repo files beside it (`repo`: ROADMAP.md, CHANGELOG.md...) in <dir>. */
-  function site(files, repo = {}) {
+  const guide = (slug, extra = {}) => ({
+    path: `/guide/${slug}`,
+    title: slug,
+    description: "",
+    file: `docs/pages/${slug}.vue`,
+    ...extra,
+  });
+  /** A small site like docs/src/pages.ts: home, not-found, overview, install, faq, roadmap, changelog. */
+  const SITE = {
+    home: { path: "/", file: "docs/pages/index.vue" },
+    notFound: { title: "Page not found", file: "docs/pages/not-found.vue" },
+    overview: guide("overview", { path: "/guide" }),
+    pages: [
+      guide("install"),
+      guide("faq"),
+      { path: "/roadmap", title: "Roadmap", description: "", file: "ROADMAP.md" },
+      { path: "/changelog", title: "Changelog", description: "", file: "CHANGELOG.md" },
+    ],
+    movedAnchors: {},
+  };
+  const vue = (body) => `<template>\n${body}\n</template>\n`;
+  const BASE = {
+    "pages/index.vue": vue('<RouterLink to="/guide/install">Get started</RouterLink>'),
+    "pages/not-found.vue": vue('<RouterLink to="/">Home</RouterLink>'),
+    "pages/overview.vue": vue("<p>Every page</p>"),
+    "pages/install.vue": vue(
+      '<Heading id="1-download" step="1">Download</Heading>\n<Shot src="/screenshots/a.png" alt="a" />\n<a href="#1-download">here</a>',
+    ),
+    "pages/faq.vue": vue('<Heading id="is-it-free">Is it free?</Heading>'),
+    "public/screenshots/a.png": "png",
+  };
+  const REPO = {
+    "ROADMAP.md": "# Roadmap\nIt moves to the [changelog](CHANGELOG.md).\n## Next\n",
+    "CHANGELOG.md":
+      "# Changelog\nNotes for contributors.\n\n## Unreleased\n\n## 0.5.1\n\n- A fix.\n",
+  };
+
+  /** A site in <dir>/docs (BASE plus `files`), and the repo files beside it in <dir>. */
+  function check(files = {}, repo = {}, site = SITE) {
     rmSync(dir, { recursive: true, force: true });
     const write = (root, entries) => {
       for (const [path, content] of Object.entries(entries)) {
+        if (content === null) continue;
         mkdirSync(join(root, path, ".."), { recursive: true });
         writeFileSync(join(root, path), content);
       }
     };
-    write(join(dir, "docs"), files);
-    write(dir, repo);
-    return checkDocs(join(dir, "docs"));
+    write(join(dir, "docs"), { ...BASE, ...files });
+    write(dir, { ...REPO, ...repo });
+    return checkDocs(join(dir, "docs"), site);
   }
 
   it("passes a site whose links all resolve", () => {
-    const problems = site({
-      "guide/index.md": "# Home\n[Install](/guide/install#first-steps) ![shot](/screenshots/a.png)",
-      "guide/install.md": "# Install\n## First steps\n[Home](/) [here](#first-steps)",
-      "public/screenshots/a.png": "png",
+    const problems = check({
+      "pages/faq.vue": vue(
+        [
+          '<Heading id="is-it-free">Is it free?</Heading>',
+          '<RouterLink to="/guide/install#1-download">install</RouterLink>',
+          '<NextStep to="/roadmap#next">x</NextStep> <RouterLink to="/changelog#051">0.5.1</RouterLink>',
+          '<RouterLink to="/guide">all</RouterLink> <a href="#is-it-free">top</a>',
+        ].join("\n"),
+      ),
+      "src/components/Nav.vue": vue(
+        '<RouterLink to="/guide/faq#is-it-free">FAQ</RouterLink> <a href="#content">skip</a>',
+      ),
     });
     assert.deepEqual(problems, []);
   });
 
   it("reports missing pages, anchors and screenshots, with file and line", () => {
-    const problems = site({
-      "guide/index.md":
-        "# Home\n[x](/guide/nope)\n[y](/guide/install#nope)\n![z](/screenshots/missing.png)",
-      "guide/install.md": "# Install",
+    const problems = check({
+      "pages/faq.vue": vue(
+        [
+          '<RouterLink to="/guide/nope">x</RouterLink>',
+          '<RouterLink to="/guide/install#nope">y</RouterLink>',
+          '<Shot src="/screenshots/missing.png" alt="z" />',
+          '<a href="#nope">w</a> <RouterLink to="/changelog#unreleased">v</RouterLink>',
+        ].join("\n"),
+      ),
+      "src/App.vue": vue('<RouterLink to="/roadmap#later">r</RouterLink>'),
     });
     assert.deepEqual(problems, [
-      "docs/guide/index.md:2: no such page: /guide/nope",
-      "docs/guide/index.md:3: no heading #nope in install.md",
-      "docs/guide/index.md:4: missing screenshot: /screenshots/missing.png",
+      "docs/pages/faq.vue:2: no such page: /guide/nope",
+      "docs/pages/faq.vue:3: no anchor #nope on /guide/install",
+      "docs/pages/faq.vue:4: missing screenshot: /screenshots/missing.png",
+      "docs/pages/faq.vue:5: no anchor #nope on /guide/faq",
+      // an empty Unreleased isn't on the Changelog page
+      "docs/pages/faq.vue:5: no anchor #unreleased on /changelog",
+      "docs/src/App.vue:2: no anchor #later on /roadmap",
+    ]);
+  });
+
+  it("reports a page file that isn't listed, and a listed one that is missing", () => {
+    assert.deepEqual(check({ "pages/extra.vue": vue("<p>x</p>"), "pages/faq.vue": null }), [
+      "docs/src/pages.ts: /guide/faq: missing docs/pages/faq.vue",
+      "docs/pages/extra.vue: not listed in docs/src/pages.ts",
+    ]);
+  });
+
+  it("reports what a .vue page does that the check can't follow", () => {
+    const problems = check({
+      "pages/faq.vue": vue(
+        '<Heading id="is-it-free">Free?</Heading>\n<a href="/guide/install">x</a>',
+      ),
+    });
+    assert.deepEqual(problems, [
+      'docs/pages/faq.vue:3: site link as a plain href (use <RouterLink to=...>, which adds the site\'s base): href="/guide/install"',
+    ]);
+  });
+
+  it("checks moved anchors: their target exists, they're gone from the old page, and links use the new place", () => {
+    const site = {
+      ...SITE,
+      movedAnchors: {
+        "/guide/install": { faq: "/guide/faq", old: "/guide/faq#gone", "1-download": "/guide/faq" },
+      },
+    };
+    const problems = check(
+      { "pages/index.vue": vue('<RouterLink to="/guide/install#faq">FAQ</RouterLink>') },
+      {},
+      site,
+    );
+    assert.deepEqual(problems, [
+      "docs/src/pages.ts: moved anchor /guide/install#old: no anchor #gone on /guide/faq",
+      "docs/src/pages.ts: moved anchor /guide/install#1-download is still on /guide/install",
+      "docs/pages/index.vue:2: /guide/install#faq moved to /guide/faq: link there",
+      "docs/pages/install.vue:4: /guide/install#1-download moved to /guide/faq: link there",
     ]);
   });
 
   it("reports forbidden URLs in any source file, and skips node_modules", () => {
-    const problems = site({
-      "guide/index.md": "# Home",
+    const problems = check({
       "src/App.vue":
         '<a href="https://github.com/james-tanuwidjaja/madoyomi/releases/download/v1/x.exe">x</a>',
       "node_modules/pkg/readme.md": "https://anything.test/index.min.json",
@@ -190,8 +315,7 @@ describe("checkDocs", () => {
   });
 
   it("allows images only as small PNGs in public/screenshots/", () => {
-    const problems = site({
-      "guide/index.md": "# Home",
+    const problems = check({
       "public/screenshots/ok.png": "png",
       "public/screenshots/big.png": Buffer.alloc(MAX_PNG_BYTES + 1),
       "public/screenshots/photo.jpg": "jpg",
@@ -204,37 +328,23 @@ describe("checkDocs", () => {
     ]);
   });
 
-  it("resolves /roadmap and its headings from the ROADMAP.md beside docs/", () => {
-    const problems = site(
-      { "guide/index.md": "# Home\n[Roadmap](/roadmap) [next](/roadmap#next)" },
-      {
-        "ROADMAP.md":
-          "# Roadmap\nIt moves to the [changelog](CHANGELOG.md).\n## Next\n- [ideas](https://github.com/james-tanuwidjaja/madoyomi/discussions)",
-        "CHANGELOG.md": "# Changelog",
-      },
-    );
-    assert.deepEqual(problems, []);
-  });
-
-  it("reports /roadmap without a ROADMAP.md, and a heading it doesn't have", () => {
-    assert.deepEqual(site({ "guide/index.md": "# Home\n[Roadmap](/roadmap)" }), [
-      "docs/guide/index.md:2: no such page: /roadmap (no ROADMAP.md)",
+  it("reports a missing CHANGELOG.md, as a page and as ROADMAP.md's link", () => {
+    assert.deepEqual(check({}, { "CHANGELOG.md": null }), [
+      "ROADMAP.md:2: missing file: CHANGELOG.md",
+      "docs/src/pages.ts: /changelog: missing CHANGELOG.md",
     ]);
-    assert.deepEqual(
-      site({ "guide/index.md": "# Home\n[x](/roadmap#nope)" }, { "ROADMAP.md": "# Roadmap" }),
-      ["docs/guide/index.md:2: no heading #nope in ROADMAP.md"],
-    );
   });
 
-  it("checks the links in ROADMAP.md, which the site renders", () => {
-    const problems = site(
-      { "guide/index.md": "# Home" },
+  it("checks the links in ROADMAP.md and CHANGELOG.md, which the site renders", () => {
+    const problems = check(
+      {},
       {
         "ROADMAP.md": [
           "# Roadmap",
           "[a](MISSING.md) [b](/guide/install)",
           "[c](https://some-site.test/) [d](https://example.com/repo/index.min.json)",
         ].join("\n"),
+        "CHANGELOG.md": "# Changelog\nSee [RELEASING.md](RELEASING.md).\n## 0.1.0\n",
       },
     );
     assert.deepEqual(problems, [
@@ -242,6 +352,7 @@ describe("checkDocs", () => {
       "ROADMAP.md:2: site path (it wouldn't work on GitHub): /guide/install",
       "ROADMAP.md:3: external link not on the allowlist (tools/check-docs-links.mjs): https://some-site.test/",
       `ROADMAP.md:3: looks like an extension repo or file (only ${PLACEHOLDER_REPO} is allowed): https://example.com/repo/index.min.json`,
+      "CHANGELOG.md:2: missing file: RELEASING.md",
     ]);
   });
 
