@@ -784,6 +784,23 @@ a {
   margin: 0 auto;
 }
 
+.home-banner {
+  padding: var(--space-5) 0 0;
+}
+
+.home-banner .callout {
+  margin: 0;
+}
+
+.home-banner .callout p {
+  color: var(--color-text-secondary);
+}
+
+/* the banner already gives the page its top space */
+.home-banner + .hero {
+  padding-top: var(--space-6);
+}
+
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
@@ -897,9 +914,6 @@ a {
 }
 
 .home-notes {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-4);
   padding: var(--space-2) 0 var(--space-4);
 }
 
@@ -1082,7 +1096,6 @@ a {
   }
 
   .feature-grid,
-  .home-notes,
   .prevnext {
     grid-template-columns: 1fr;
   }
