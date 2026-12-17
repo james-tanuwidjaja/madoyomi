@@ -6,6 +6,19 @@ const version = __APP_VERSION__;
 </script>
 
 <template>
+  <section class="home-banner">
+    <Callout type="tip" title="Wanted: a logo." data-testid="logo-call">
+      <p>
+        Madoyomi doesn't have a logo yet; the app still uses Tauri's default icon. If you'd like to
+        design one, say hello in
+        <ExtLink href="https://github.com/james-tanuwidjaja/madoyomi/discussions/categories/ideas"
+          >Discussions &rarr; Ideas</ExtLink
+        >. It's needed as the app and installer icon (it has to read well at 16 px), on the release
+        page, at the top of the README and on this site.
+      </p>
+    </Callout>
+  </section>
+
   <section class="hero">
     <div class="hero-text">
       <h1 class="hero-title">Madoyomi</h1>
@@ -106,16 +119,6 @@ const version = __APP_VERSION__;
       <p>
         Madoyomi doesn't host, ship or provide any content or extensions, and it comes with no
         repos. You add repos yourself and are responsible for the sources you use.
-      </p>
-    </Callout>
-    <Callout type="tip" title="Wanted: a logo." data-testid="logo-call">
-      <p>
-        Madoyomi doesn't have a logo yet; the app still uses Tauri's default icon. If you'd like to
-        design one, say hello in
-        <ExtLink href="https://github.com/james-tanuwidjaja/madoyomi/discussions/categories/ideas"
-          >Discussions &rarr; Ideas</ExtLink
-        >. It's needed as the app and installer icon (it has to read well at 16 px), on the release
-        page, at the top of the README and on this site.
       </p>
     </Callout>
   </section>
