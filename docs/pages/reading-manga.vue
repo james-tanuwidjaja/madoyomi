@@ -1,0 +1,146 @@
+<template>
+  <p>
+    Switch the sidebar to <Ui>Manga</Ui>, then open a manga from your <Ui>Library</Ui> (or from a
+    source in Browse).
+  </p>
+  <Heading id="open-a-chapter">Open a chapter</Heading>
+  <p>On the manga's page:</p>
+  <ul>
+    <li>
+      <Ui>Start reading</Ui> opens the first chapter. Once you've started, it becomes
+      <Ui>Continue: Chapter N</Ui>, at the page you reached.
+    </li>
+    <li>
+      Or click any chapter in the list. Read chapters are dimmed; a chapter you're in the middle of
+      shows how far you got.
+    </li>
+  </ul>
+  <Shot src="/screenshots/manga-details.png" alt="A manga's page with its chapter list" />
+  <p>
+    The reader takes the whole window. Its toolbar shows at the top and bottom: click the middle of
+    the page, or press <kbd>M</kbd>, to show or hide it. <Ui>&larr; (the manga's title)</Ui> or
+    <kbd>Esc</kbd> takes you back.
+  </p>
+  <Shot src="/screenshots/reader-single.png" alt="The reader in Single mode, with its toolbar" />
+  <Heading id="reading-modes">Reading modes</Heading>
+  <p>Pick a mode in the toolbar:</p>
+  <ul>
+    <li><Ui>Single</Ui>: one page at a time.</li>
+    <li>
+      <Ui>Double</Ui>: two pages side by side, like an open book. <Ui>Shift</Ui> moves the pairs by
+      one page, for books whose spreads start on the other side.
+    </li>
+    <li>
+      <Ui>Webtoon</Ui>: the pages as one long strip that you scroll. <Ui>Page gap</Ui> adds space
+      between the pages.
+    </li>
+  </ul>
+  <Shot src="/screenshots/reader-double.png" alt="Double mode" />
+  <Shot src="/screenshots/reader-webtoon.png" alt="Webtoon mode" />
+  <p>
+    <Ui>Right to left</Ui> / <Ui>Left to right</Ui> sets the reading direction of Single and Double.
+    The mode and direction you pick in the toolbar are saved for that manga: each manga opens the
+    way you read it last. Long Strip, Webtoon, Manhwa and Manhua titles open in Webtoon by default.
+  </p>
+  <Heading id="turning-pages">Turning pages</Heading>
+  <table>
+    <thead>
+      <tr>
+        <th>To</th>
+        <th>Single and Double</th>
+        <th>Webtoon</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Next page</td>
+        <td>
+          click the right third (the left third reading right to left), <kbd>&rarr;</kbd> (<kbd
+            >&larr;</kbd
+          >
+          right to left), <kbd>&darr;</kbd>, <kbd>Page Down</kbd>, <kbd>Space</kbd>, or the mouse
+          wheel
+        </td>
+        <td>scroll, <kbd>&darr;</kbd>, <kbd>Page Down</kbd>, <kbd>Space</kbd></td>
+      </tr>
+      <tr>
+        <td>Previous page</td>
+        <td>
+          the other third, the other arrow, <kbd>&uarr;</kbd>, <kbd>Page Up</kbd>,
+          <kbd>Shift</kbd>+<kbd>Space</kbd>
+        </td>
+        <td>scroll up, <kbd>&uarr;</kbd>, <kbd>Page Up</kbd></td>
+      </tr>
+      <tr>
+        <td>First or last page</td>
+        <td><kbd>Home</kbd> / <kbd>End</kbd></td>
+        <td><kbd>Home</kbd> / <kbd>End</kbd></td>
+      </tr>
+      <tr>
+        <td>Next or previous chapter</td>
+        <td><kbd>]</kbd> / <kbd>[</kbd>, or the toolbar's buttons</td>
+        <td>the same</td>
+      </tr>
+      <tr>
+        <td>Fullscreen</td>
+        <td><kbd>F</kbd> or <Ui>Fullscreen</Ui></td>
+        <td>the same</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>The slider in the bottom toolbar jumps to any page.</p>
+  <Heading id="zoom">Zoom</Heading>
+  <p>In Single and Double:</p>
+  <ul>
+    <li>
+      <Ui>Double-click</Ui> a page to zoom in 2&times; there; double-click again to go back to fit.
+    </li>
+    <li><kbd>Ctrl</kbd>+mouse wheel zooms about the pointer, up to 4&times;.</li>
+    <li>
+      <kbd>Ctrl</kbd>+<kbd>=</kbd> zooms in, <kbd>Ctrl</kbd>+<kbd>-</kbd> out, <kbd>Ctrl</kbd>+<kbd
+        >0</kbd
+      >
+      back to fit.
+    </li>
+    <li>Zoomed in, drag the page (or use the wheel and arrows) to move around.</li>
+  </ul>
+  <Heading id="your-progress-and-the-next-chapter">Your progress and the next chapter</Heading>
+  <p>
+    Madoyomi saves the page you're on as you read. Reaching the last page marks the chapter read.
+    When you open the chapter again, it starts where you stopped.
+  </p>
+  <p>
+    At the end of a chapter, the reader shows what comes next: click <Ui>Read Chapter N</Ui>, press
+    <kbd>]</kbd>, or just keep going (next page, or scroll on) to open the next chapter.
+    <Ui>Back to (the manga)</Ui> returns to its page.
+  </p>
+  <Shot
+    src="/screenshots/reader-chapter-end.png"
+    alt="The end of a chapter, with the next chapter"
+  />
+  <Heading id="reader-settings">Reader settings</Heading>
+  <p><Ui>Settings</Ui> in the toolbar opens the reader's settings:</p>
+  <ul>
+    <li>
+      <Ui>This manga</Ui>: its own mode and direction, and <Ui>Reset</Ui> to go back to the
+      defaults.
+    </li>
+    <li>
+      <Ui>All manga</Ui>: the default mode and direction, <Ui>Page fit</Ui> (fit screen, width or
+      height, or original size), <Ui>Strip width</Ui> and <Ui>Page gap</Ui> for Webtoon, the
+      <Ui>Background</Ui> around the pages, and how many <Ui>Pages to preload</Ui>.
+    </li>
+  </ul>
+  <Shot src="/screenshots/reader-settings.png" alt="The reader's settings" />
+  <p>
+    <Ui>Settings &rarr; Reader</Ui> in the app sets the size of the page cache: chapter pages stay
+    on disk, so a chapter opens at once the next time. <Ui>Clear</Ui> empties it. Downloads and
+    covers don't count.
+  </p>
+  <div class="next-steps">
+    <NextStep to="/guide/watching-anime"
+      >Episodes play in mpv, inside the Madoyomi window or in its own.</NextStep
+    >
+    <NextStep to="/guide/downloads">Download chapters to read offline.</NextStep>
+  </div>
+</template>

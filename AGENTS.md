@@ -23,9 +23,9 @@ Madoyomi is a Windows 11 desktop app for anime and manga that runs existing Aniy
 
 ## What to update with a change
 
-- **[CHANGELOG.md](CHANGELOG.md):** a change a user would notice gets one line under `## Unreleased`, written for users ("Downloads no longer get stuck after a restart", not "Fix race in DownloadQueue"). The app's update dialog shows these lines as they are. Code cleanups, tests and docs don't need a line. Never rename `## Unreleased` to a version yourself.
+- **[CHANGELOG.md](CHANGELOG.md):** a change a user would notice gets one line under `## Unreleased`, written for users ("Downloads no longer get stuck after a restart", not "Fix race in DownloadQueue"). The app's update dialog shows these lines as they are, and the user guide's Changelog page shows each version's. Code cleanups, tests and docs don't need a line. Never rename `## Unreleased` to a version yourself.
 - **[ROADMAP.md](ROADMAP.md):** when a feature on the roadmap ships, take it off (its changelog line replaces it). The user guide's Roadmap page is rendered from this file.
-- **Docs:** a new or changed command, setting or behaviour updates the doc that covers it: [README.md](README.md) (users, short), [CONTRIBUTING.md](CONTRIBUTING.md) (developers), [app/README.md](app/README.md) (the app's structure), [server/UPSTREAM.md](server/UPSTREAM.md) (upstream edits), [player/IPC.md](player/IPC.md) (the mpv contract), and the [user guide](docs/guide/) for what users see, with its screenshots recaptured (`pnpm screenshots <names>` in `docs/`).
+- **Docs:** a new or changed command, setting or behaviour updates the doc that covers it: [README.md](README.md) (users, short), [CONTRIBUTING.md](CONTRIBUTING.md) (developers), [app/README.md](app/README.md) (the app's structure), [server/UPSTREAM.md](server/UPSTREAM.md) (upstream edits), [player/IPC.md](player/IPC.md) (the mpv contract), and the [user guide](docs/pages/) for what users see, with its screenshots recaptured (`pnpm screenshots <names>` in `docs/`).
 - **Tests:** a fix or a feature comes with a test where it can have one (Vitest in `app/`, `cargo test` in `app/src-tauri/`, JUnit in `server/`).
 
 ## Before you say you're done

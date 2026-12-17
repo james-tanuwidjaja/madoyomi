@@ -1,0 +1,71 @@
+<template>
+  <Heading id="update-madoyomi">Update Madoyomi</Heading>
+  <Heading id="setupexe-installs" :level="3">setup.exe installs</Heading>
+  <Steps>
+    <Step
+      >Open <Ui>Settings &rarr; General</Ui> and turn on <Ui>Check for app updates</Ui> (it's off
+      until you turn it on). Madoyomi then looks for a new version each time it starts.
+      <Ui>Check now</Ui> next to <Ui>Version</Ui> looks at once.</Step
+    >
+    <Step
+      >When a new version is out, a dialog shows its release notes, with <Ui>Install now</Ui>,
+      <Ui>Later</Ui> and <Ui>Skip this version</Ui>.</Step
+    >
+    <Step
+      ><Ui>Install now</Ui> stops playback and downloads, installs the update and opens Madoyomi
+      again. Running downloads carry on afterwards.</Step
+    >
+  </Steps>
+  <Shot
+    src="/screenshots/settings-general.png"
+    alt="Settings &rarr; General, with Check for app updates"
+  />
+  <Shot src="/screenshots/app-update.png" alt="The dialog for a new version" />
+  <p>Updates are signed: Madoyomi installs one only if its signature checks out.</p>
+  <Heading id="msi-installs" :level="3">MSI installs</Heading>
+  <p>
+    An MSI install doesn't update itself. With <Ui>Check for app updates</Ui> on, Madoyomi tells you
+    when a new version is out and opens its release page. Download the new MSI and run it: it
+    upgrades in place.
+  </p>
+  <Heading id="by-hand" :level="3">By hand</Heading>
+  <p>
+    You can also download the newest installer from the
+    <ExtLink href="https://github.com/james-tanuwidjaja/madoyomi/releases/latest"
+      >latest release</ExtLink
+    >
+    and run it over the old one at any time.
+  </p>
+  <p>Updating never touches your library, settings or downloads.</p>
+  <Heading id="where-your-data-lives">Where your data lives</Heading>
+  <p>
+    Your library, settings, extensions, backups, logs and downloads are in
+    <code>%APPDATA%\Madoyomi</code> (type it in Explorer's address bar).
+    <Ui>Settings &rarr; Backend</Ui> shows the <Ui>Data folder</Ui> and the <Ui>Log folder</Ui>,
+    with <Ui>Open logs folder</Ui>.
+  </p>
+  <Shot src="/screenshots/settings-backend.png" alt="Settings &rarr; Backend" />
+  <p>
+    The program itself is in <code>%LOCALAPPDATA%\Madoyomi</code> (setup.exe) or
+    <code>C:\Program Files\Madoyomi</code> (MSI). Settings &rarr; Downloads can move the downloads
+    to a folder of your choice (see <RouterLink to="/guide/downloads">Downloads</RouterLink>).
+  </p>
+  <Heading id="uninstall">Uninstall</Heading>
+  <p>
+    Use Windows'
+    <Ui>Settings &rarr; Apps &rarr; Installed apps &rarr; Madoyomi &rarr; Uninstall</Ui>.
+  </p>
+  <ul>
+    <li>
+      <strong>setup.exe installs:</strong> your data is kept, unless you tick
+      <Ui>Delete my library, settings and downloads too</Ui>.
+    </li>
+    <li><strong>MSI installs:</strong> your data is always kept.</li>
+  </ul>
+  <p>
+    To remove the data by hand afterwards, delete <code>%APPDATA%\Madoyomi</code>, and your
+    downloads folder if you moved it. Make a
+    <RouterLink to="/guide/backups">backup</RouterLink> first if you might come back.
+  </p>
+  <NextStep to="/guide/troubleshooting">When something doesn't work.</NextStep>
+</template>
