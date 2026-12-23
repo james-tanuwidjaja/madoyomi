@@ -40,6 +40,7 @@ A step-by-step [user guide](https://james-tanuwidjaja.github.io/madoyomi/) with 
 - **Playback in mpv:** inside the Madoyomi window with its own controls (seek bar with chapters, skip, tracks, speed, subtitle delay, fullscreen), or in a separate mpv window with mpv's own (Settings → Player, "Play episodes"); a video picker with your last choice per source, subtitles and audio tracks, resume, the volume kept, and the next episode starting by itself.
 - **Downloads:** chapters as CBZ files and episodes as video files with their subtitles, to read and watch offline; optionally the next few downloaded ahead while you read or watch, and deleted once finished.
 - **Backups:** your library, progress, history, repos, extensions and settings in one file, now or on a schedule. Restores the library of a Mihon or Aniyomi backup too (an Aniyomi backup's anime included).
+- **Themes:** dark, light or following Windows, with a choice of colour themes and a pure black one for OLED screens.
 - **App updater:** opt-in update checks, with the release notes and signed updates.
 
 ## Roadmap

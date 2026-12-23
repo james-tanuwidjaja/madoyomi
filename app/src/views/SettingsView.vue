@@ -51,6 +51,7 @@ import { NEXT_EPISODE_COUNTDOWN_SECONDS, usePlayerPrefsStore } from "../stores/p
 import { THEME_CHOICES, useThemeStore, type ThemeChoice } from "../stores/theme";
 import { formatLang } from "../utils/format";
 import { canBrowse, sourceAccess } from "../utils/sources";
+import ColorThemePicker from "../components/ColorThemePicker.vue";
 import ReaderPrefsFields from "../components/reader/ReaderPrefsFields.vue";
 import BackupRestoreDialog from "../components/BackupRestoreDialog.vue";
 import {
@@ -69,7 +70,7 @@ import ExportLogs from "../components/ExportLogs.vue";
 import PageLayout from "../components/PageLayout.vue";
 
 /*
- * Settings: the theme and language, where the backend keeps its data and logs, and the current
+ * Settings: the theme, the colour theme and language, where the backend keeps its data and logs, and the current
  * kind's sources that have settings of their own (each opens /settings/source/:id).
  *
  * Player: where episodes play (in the Madoyomi window, or in a separate mpv window), then the backend's player
@@ -516,6 +517,16 @@ const unknown = computed(
               {{ THEME_LABELS[c] }}
             </ToggleGroupItem>
           </ToggleGroupRoot>
+        </div>
+        <div class="row color-themes">
+          <div class="text">
+            <span id="settings-color-theme">Colour theme</span>
+            <span class="summary">
+              Each has a dark and a light version. Midnight's dark version is pure black, for OLED
+              screens.
+            </span>
+          </div>
+          <ColorThemePicker labelledby="settings-color-theme" />
         </div>
         <div class="row">
           <div class="text">
@@ -1479,6 +1490,12 @@ h2 {
   gap: var(--space-4);
   margin: 0;
   padding: var(--space-3) var(--space-4);
+}
+
+.color-themes {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
 }
 
 .text {

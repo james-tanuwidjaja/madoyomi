@@ -6,6 +6,8 @@ While pull requests come in, each change a user would notice gets a line under *
 
 ## Unreleased
 
+- Colour themes (Settings → General): Midnight, Plum, Lagoon, Camellia, Indigo and Graphite, besides the default. Each has a dark and a light version, so following Windows' dark or light mode keeps working. Midnight's dark version is pure black, for OLED screens.
+
 ## 0.5.1
 
 - Reinstalling an extension right after uninstalling it works without restarting Madoyomi.

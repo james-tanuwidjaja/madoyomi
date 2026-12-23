@@ -18,7 +18,7 @@
   </Steps>
   <Shot
     src="/screenshots/settings-general.png"
-    alt="Settings &rarr; General, with Check for app updates"
+    alt="Settings &rarr; General, with the theme, the colour themes and Check for app updates"
   />
   <Shot src="/screenshots/app-update.png" alt="The dialog for a new version" />
   <p>Updates are signed: Madoyomi installs one only if its signature checks out.</p>
@@ -37,6 +37,24 @@
     and run it over the old one at any time.
   </p>
   <p>Updating never touches your library, settings or downloads.</p>
+  <Heading id="change-the-theme">Change the theme</Heading>
+  <p>
+    <Ui>Settings &rarr; General</Ui> has two choices, and they work together. Both apply at once.
+  </p>
+  <ul>
+    <li>
+      <Ui>Theme</Ui>: <Ui>Dark</Ui>, <Ui>Light</Ui>, or <Ui>System</Ui> to follow Windows' light or
+      dark mode.
+    </li>
+    <li>
+      <Ui>Colour theme</Ui>: the colours of the buttons, links and backgrounds. Each one has a dark
+      and a light version. <Ui>Midnight</Ui>'s dark version is pure black, for OLED screens.
+    </li>
+  </ul>
+  <p>
+    The reader's background is a setting of its own, in the reader's settings (see
+    <RouterLink to="/guide/reading-manga#reader-settings">Reading manga</RouterLink>).
+  </p>
   <Heading id="where-your-data-lives">Where your data lives</Heading>
   <p>
     Your library, settings, extensions, backups, logs and downloads are in

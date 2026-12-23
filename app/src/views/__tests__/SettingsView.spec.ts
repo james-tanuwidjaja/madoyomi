@@ -22,7 +22,7 @@ import { DEFAULT_LIBRARY_UPDATE_SETTINGS } from "../../composables/useLibraryUpd
 import { DEFAULT_PLAYER_SETTINGS } from "../../composables/usePlayerSettings";
 import { useBackendStore } from "../../stores/backend";
 import { AUTO_PLAY_NEXT_KEY } from "../../stores/playerPrefs";
-import { THEME_KEY } from "../../stores/theme";
+import { COLOR_THEMES, COLOR_THEME_KEY, THEME_KEY } from "../../stores/theme";
 import { makeLibraryCheck, makeSource } from "../../test/fixtures";
 import { mountView, setBackendReady } from "../../test/mountView";
 
@@ -131,6 +131,7 @@ const themeOption = (c: string) => wrapper.find(`[data-theme-choice="${c}"]`);
 beforeEach(() => {
   localStorage.clear();
   delete html().dataset.theme;
+  delete html().dataset.colorTheme;
   pinia = createPinia();
   setActivePinia(pinia);
   queryClient = createQueryClient();
@@ -238,6 +239,7 @@ afterEach(() => {
   queryClient.clear();
   vi.clearAllMocks();
   delete html().dataset.theme;
+  delete html().dataset.colorTheme;
   localStorage.clear();
 });
 
@@ -269,6 +271,28 @@ describe("SettingsView", () => {
     await mountSettings();
     expect(themeOption("light").attributes("data-state")).toBe("on");
     expect(html().dataset.theme).toBe("light");
+  });
+
+  it("lists the colour themes by name, and applies and keeps the picked one", async () => {
+    localStorage.setItem(THEME_KEY, "dark");
+    await mountSettings();
+    const picker = wrapper.find('[data-testid="color-theme-picker"]');
+    expect(picker.attributes("role")).toBe("radiogroup");
+    expect(wrapper.find(`#${picker.attributes("aria-labelledby")}`).text()).toBe("Colour theme");
+    const options = picker.findAll('[role="radio"]');
+    expect(options.map((o) => o.text())).toEqual(COLOR_THEMES.map((t) => t.name));
+    const option = (id: string) => picker.find(`[data-color-choice="${id}"]`);
+    expect(option("default").attributes("aria-checked")).toBe("true");
+
+    await option("plum").trigger("click");
+    expect(option("plum").attributes("aria-checked")).toBe("true");
+    expect(html().dataset.colorTheme).toBe("plum");
+    expect(html().dataset.theme).toBe("dark");
+    expect(localStorage.getItem(COLOR_THEME_KEY)).toBe("plum");
+
+    await option("default").trigger("click");
+    expect(html().dataset.colorTheme).toBeUndefined();
+    expect(localStorage.getItem(COLOR_THEME_KEY)).toBeNull();
   });
 
   it("switches auto-play of the next episode, on by default, and keeps the choice", async () => {
