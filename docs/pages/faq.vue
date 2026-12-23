@@ -41,9 +41,9 @@
     >Can I bring my library from Mihon or Aniyomi?</Heading
   >
   <p>
-    Yes, from a Mihon or Aniyomi <code>.tachibk</code> backup:
+    Yes, from a Mihon, Komikku or Aniyomi <code>.tachibk</code> backup:
     <Ui>Settings &rarr; Backup &rarr; Restore from a file&hellip;</Ui>. The manga come in and, from
-    an Aniyomi backup, the anime too. See
+    an Aniyomi backup, the anime too, and Madoyomi can look for the extensions they need. See
     <RouterLink to="/guide/backups#from-mihon-or-aniyomi">Backups and restore</RouterLink>.
   </p>
   <Heading id="why-does-windows-warn-when-i-install-it"

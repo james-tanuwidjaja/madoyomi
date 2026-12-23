@@ -78,16 +78,44 @@
   </Callout>
   <Heading id="from-mihon-or-aniyomi">From Mihon or Aniyomi</Heading>
   <p>
-    Madoyomi can read a Mihon or Aniyomi backup (<code>.tachibk</code>): click
+    Madoyomi can read a Mihon, Komikku or Aniyomi backup (<code>.tachibk</code>): click
     <Ui>Restore from a file&hellip;</Ui> and pick it. Its library comes in: the manga and, from an
     Aniyomi backup, the anime too (with their seasons), with their categories, chapters and
-    episodes, what you read and watched, where you stopped, bookmarks and history. Settings,
-    trackers and extensions in such a backup aren't read: install the extensions in Madoyomi from
-    your repos.
+    episodes, what you read and watched, where you stopped, bookmarks and history. Settings and
+    trackers in such a backup aren't read.
   </p>
   <p>
-    Titles whose source isn't installed in Madoyomi still come back, listed under
-    <Ui>Sources not installed here</Ui>: install the extension for that source and they open again.
+    The sources your titles need and Madoyomi doesn't have are listed under
+    <Ui>Sources not installed here</Ui>. The backup doesn't say which extensions they came from, but
+    Madoyomi can look for them:
+  </p>
+  <Steps>
+    <Step
+      >Under <Ui>Extensions and trust</Ui>, the repos in the backup are listed with nothing ticked.
+      Tick only those you know and trust.</Step
+    >
+    <Step
+      >Click <Ui>Find extensions</Ui>. Madoyomi looks in the repos you added before and in the ones
+      you ticked. It doesn't contact any other repo in the backup.</Step
+    >
+    <Step
+      >Tick the extensions to install. Those from repos you had already added start ticked. When two
+      repos have the same one, it comes from the repo you added, or else the newest version is
+      taken.</Step
+    >
+    <Step
+      >Click <Ui>Restore</Ui> (<Ui>Trust and restore</Ui> if you ticked a repo). The ticked repos
+      are added, their extensions installed and the library restored.</Step
+    >
+  </Steps>
+  <Shot
+    src="/screenshots/backup-extensions.png"
+    alt="The restore dialog of an Aniyomi backup, with the extensions it found"
+  />
+  <p>
+    A repo whose signing key isn't the one in the backup any more isn't added, and Madoyomi says so.
+    Titles whose source wasn't found still come back: install an extension for that source later and
+    they open again.
   </p>
   <NextStep to="/guide/app-updates-and-data"
     >Update Madoyomi, uninstall it, and where your data lives.</NextStep

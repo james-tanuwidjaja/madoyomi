@@ -12,6 +12,8 @@ While pull requests come in, each change a user would notice gets a line under *
 - A reading mode each for manga and for webtoons (Settings → Reader), and a switch to turn off detecting webtoons automatically.
 - Read hands-free: auto-scroll in the Long Strip modes, at a speed you can change while it runs, and a page timer that turns the page in Single and Double. Space or the button in the reader's top bar starts and pauses it, and it goes on into the next chapter unless you turn that off. The screen stays on meanwhile.
 - The reader's keys changed: Space now starts and pauses auto-scroll or the page timer, and S does what Space did (the next page, or a screen down in a Long Strip; Shift+S goes back).
+- Restoring a Mihon, Komikku or Aniyomi backup can bring its extensions too: "Find extensions" in the restore dialog looks for the sources your titles need, in the repos you added and in those of the backup's you tick. Nothing from the backup is contacted, added or installed unless you pick it.
+- Restoring a backup no longer adds a repo whose signing key isn't the one in the backup any more; it tells you instead.
 
 ## 0.5.1
 

@@ -10,12 +10,22 @@ import {
   DialogTitle,
 } from "reka-ui";
 import { validateBackup } from "../api/operations";
-import type { BackupReport, RestoreMode } from "../api/types";
+import type {
+  BackupExtensionMatch,
+  BackupExtensionSearch,
+  BackupReport,
+  BackupRepoReport,
+  RestoreMode,
+} from "../api/types";
 import { mediaKindOf } from "../api/types";
-import { useRestoreBackup } from "../composables/useBackups";
+import { useFindBackupExtensions, useRestoreBackup } from "../composables/useBackups";
 import {
   animeSummary,
   mangaSummary,
+  matchDefaults,
+  matchKey,
+  matchSourcesText,
+  missingSourceText,
   restoreDefaults,
   settingsSummary,
   shortHash,
@@ -29,6 +39,10 @@ import ErrorNotice from "./ErrorNotice.vue";
  * its signing key), the certificates the user had trusted, and the extensions reinstalled from their repos. Only what
  * stays checked is added, trusted or installed. Restore starts it in the background and closes; Settings shows the
  * progress.
+ *
+ * A `.tachibk` names its repos and sources but not its extensions: "Find extensions" looks for them in the repos added
+ * here and in the backup's repos that are ticked. None of the backup's repos is ticked, or contacted, before the user
+ * does that.
  */
 const props = defineProps<{ name: string | null }>();
 const open = defineModel<boolean>("open", { required: true });
@@ -43,12 +57,19 @@ const settings = ref(true);
 const repos = ref(new Set<string>());
 const certificates = ref(new Set<string>());
 const extensions = ref(new Set<string>());
+const find = useFindBackupExtensions();
+const search = ref<BackupExtensionSearch | null>(null);
+/** The ticked matches, by `matchKey`. */
+const matches = ref(new Set<string>());
 
 watch(
   () => [open.value, props.name] as const,
   async ([isOpen, name]) => {
     if (!isOpen || !name) return;
     restore.reset();
+    find.reset();
+    search.value = null;
+    matches.value = new Set();
     report.value = null;
     loadError.value = null;
     loading.value = true;
@@ -82,17 +103,80 @@ const hasAnime = computed(
       (report.value?.animeCategories ?? 0) >
       0,
 );
-const newRepos = computed(() => report.value?.repos.filter((r) => !r.added) ?? []);
+const searchedRepo = (r: BackupRepoReport) =>
+  search.value?.repos.find((s) => s.indexUrl === r.indexUrl && s.kind === r.kind);
+/** The search can find that a repo of the backup is one added here, under another URL. */
+const newRepos = computed(
+  () => report.value?.repos.filter((r) => !r.added && !searchedRepo(r)?.added) ?? [],
+);
 const newCertificates = computed(() => report.value?.certificates.filter((c) => !c.trusted) ?? []);
 const newExtensions = computed(() => report.value?.extensions.filter((e) => !e.installed) ?? []);
 const hasTrust = computed(
   () => newRepos.value.length + newCertificates.value.length + newExtensions.value.length > 0,
 );
+/** Whether there is something to look for: a .tachibk's missing sources, unless they were part of its app. */
+const canSearch = computed(
+  () =>
+    report.value?.format === "TACHIYOMI" &&
+    report.value.missingSources.some((s) => !s.extension && !s.builtIn),
+);
+/** What the search says about the repos added here (the backup's say it in their own line). */
+const searchNotes = computed(() =>
+  (search.value?.repos ?? [])
+    .filter((r) => r.added)
+    .flatMap((r) => {
+      if (r.error) return [`Couldn't read ${r.name || r.indexUrl}: ${r.error}`];
+      return r.extensionsWithoutSources > 0 ? [`${r.name || r.indexUrl}: ${unlisted(r)}`] : [];
+    }),
+);
+const unlisted = (r: { extensionsWithoutSources: number }) =>
+  `${r.extensionsWithoutSources} of its extensions don't say which sources they have, so they can't be found this way.`;
+const canInstall = (m: BackupExtensionMatch) => m.repoAdded || repos.value.has(m.repoUrl);
 const trusting = computed(() => repos.value.size + certificates.value.size > 0);
 
 function toggle(set: Set<string>, key: string, on: boolean) {
   if (on) set.add(key);
   else set.delete(key);
+}
+
+function toggleRepo(url: string, on: boolean) {
+  toggle(repos.value, url, on);
+  if (on) return;
+  // its extensions can't be installed without it
+  for (const m of search.value?.matches ?? []) {
+    if (!canInstall(m)) matches.value.delete(matchKey(m));
+  }
+}
+
+/** The key that adding the repo trusts; the backup may not name one, and the repo says it once it was read. */
+function repoKeyText(r: BackupRepoReport): string {
+  if (r.signingKey) return `trusts the key ${shortHash(r.signingKey)}`;
+  const found = searchedRepo(r);
+  if (found?.signingKey) {
+    return `trusts the key ${shortHash(found.signingKey)}, which the backup doesn't name`;
+  }
+  if (found && !found.error) return "it names no signing key, so its extensions need your trust";
+  return "the backup doesn't name its key: adding it trusts the one the repo names now";
+}
+
+async function findExtensions() {
+  const name = props.name;
+  const read = report.value;
+  if (!name || !read) return;
+  try {
+    const found = await find.mutateAsync({ name, repos: [...repos.value] });
+    // closed or reopened meanwhile
+    if (report.value !== read) return;
+    search.value = found;
+    // nothing to add from one that is added already, or that can't be used
+    for (const r of read.repos) {
+      const now = searchedRepo(r);
+      if (now?.added || now?.error) repos.value.delete(r.indexUrl);
+    }
+    matches.value = new Set(matchDefaults(found));
+  } catch {
+    // shown below the button, from find.error
+  }
 }
 
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
@@ -109,6 +193,9 @@ async function confirm() {
       repos: [...repos.value],
       certificates: [...certificates.value],
       extensions: [...extensions.value],
+      matches: (search.value?.matches ?? [])
+        .filter((m) => matches.value.has(matchKey(m)))
+        .map(({ pkgName, kind, repoUrl }) => ({ pkgName, kind, repoUrl })),
     });
     open.value = false;
   } catch {
@@ -136,8 +223,9 @@ async function confirm() {
 
         <template v-else-if="report">
           <p v-if="!isMadoyomi" class="note" data-testid="restore-tachibk">
-            A Mihon, Aniyomi or Suwayomi backup: its library, categories, chapters, episodes and
-            history are read (an Aniyomi backup's anime too), not its settings or extensions.
+            A Mihon, Komikku, Aniyomi or Suwayomi backup: its library, categories, chapters,
+            episodes and history are read (an Aniyomi backup's anime too), and the links to its
+            extension repos, not its settings.
           </p>
           <dl class="facts" data-testid="restore-summary">
             <template v-if="hasAnime">
@@ -158,11 +246,7 @@ async function confirm() {
               <li v-for="s in report.missingSources" :key="`${s.kind}-${s.id}`">
                 {{ s.name || `Source ${s.id}` }} ({{ mediaKindOf(s.kind) }}, {{ s.entries }}
                 {{ s.entries === 1 ? "entry" : "entries" }}):
-                <template v-if="s.extension">comes back with its extension below</template>
-                <template v-else
-                  >no extension in the backup provides it; the entries come back and open once you
-                  install one</template
-                >
+                {{ missingSourceText(s, search, canSearch) }}
               </li>
             </ul>
           </div>
@@ -201,26 +285,89 @@ async function confirm() {
             </label>
           </fieldset>
 
-          <fieldset v-if="hasTrust" class="choices" data-testid="restore-trust">
+          <fieldset v-if="hasTrust || canSearch" class="choices" data-testid="restore-trust">
             <legend>Extensions and trust</legend>
             <div class="warning" role="note">
               <p class="warning-title">Extensions are programs with full access to this PC.</p>
               <p>
                 Adding a repo trusts its signing key, and the extensions signed with it run inside
-                Madoyomi's backend with your rights. Keep checked only what you trusted before.
+                Madoyomi's backend with your rights.
+                <template v-if="isMadoyomi">Keep checked only what you trusted before.</template>
+                <template v-else
+                  >A backup can link to any repo: tick only those you know and trust.</template
+                >
               </p>
             </div>
-            <label v-for="r in newRepos" :key="r.indexUrl" class="choice">
+            <label v-for="r in newRepos" :key="`${r.kind}-${r.indexUrl}`" class="choice">
               <input
                 type="checkbox"
                 :checked="repos.has(r.indexUrl)"
+                :disabled="find.isPending.value"
                 :data-repo="r.indexUrl"
-                @change="toggle(repos, r.indexUrl, checked($event))"
+                @change="toggleRepo(r.indexUrl, checked($event))"
               />
               <span>
                 Add the {{ mediaKindOf(r.kind) }} repo <strong>{{ r.name || r.indexUrl }}</strong>
                 <span class="hint" :title="r.signingKey"
-                  >{{ r.indexUrl }} · trusts the key {{ shortHash(r.signingKey) }}</span
+                  >{{ r.indexUrl }} &middot; {{ repoKeyText(r) }}</span
+                >
+                <span v-if="searchedRepo(r)?.error" class="hint problem" role="alert"
+                  >Couldn't use it: {{ searchedRepo(r)?.error }}</span
+                >
+                <span v-else-if="searchedRepo(r)?.extensionsWithoutSources" class="hint">{{
+                  unlisted(searchedRepo(r)!)
+                }}</span>
+              </span>
+            </label>
+            <div v-if="canSearch" class="find" data-testid="restore-find">
+              <button
+                type="button"
+                class="btn"
+                data-action="find-extensions"
+                :disabled="find.isPending.value"
+                @click="findExtensions"
+              >
+                {{ find.isPending.value ? "Looking\u2026" : "Find extensions" }}
+              </button>
+              <p class="hint">
+                Looks for the sources that aren't installed in the repos you added to
+                Madoyomi<template v-if="newRepos.length"
+                  >, and in the ones ticked above. A repo from the backup is contacted only if you
+                  tick it</template
+                >.
+              </p>
+              <ErrorNotice
+                v-if="find.error.value"
+                title="Couldn't look for the extensions"
+                :error="find.error.value"
+              />
+              <div role="status">
+                <p v-if="search" class="found" data-testid="restore-found">
+                  {{
+                    search.matches.length === 0
+                      ? "No extension found."
+                      : `Found ${search.matches.length} ${search.matches.length === 1 ? "extension" : "extensions"}:`
+                  }}
+                </p>
+                <p v-for="note in searchNotes" :key="note" class="hint">{{ note }}</p>
+              </div>
+            </div>
+            <label v-for="m in search?.matches ?? []" :key="matchKey(m)" class="choice">
+              <input
+                type="checkbox"
+                :checked="matches.has(matchKey(m))"
+                :disabled="!canInstall(m) || find.isPending.value"
+                :data-match="m.pkgName"
+                @change="toggle(matches, matchKey(m), checked($event))"
+              />
+              <span>
+                Install <strong>{{ m.name || m.pkgName }}</strong> ({{ mediaKindOf(m.kind) }}
+                {{ m.versionName }}) from {{ m.repoName || m.repoUrl }}
+                <span class="hint">{{ matchSourcesText(m) }}</span>
+                <span v-if="!canInstall(m)" class="hint">Tick its repo above to install it.</span>
+                <span v-else-if="!m.trusted" class="hint"
+                  >Its certificate won't be trusted: it installs but doesn't run until you trust
+                  it.</span
                 >
               </span>
             </label>
@@ -331,6 +478,15 @@ legend {
   color: var(--color-text-secondary);
   font-size: var(--font-size-caption);
   overflow-wrap: anywhere;
+}
+
+.problem {
+  color: var(--color-danger);
+}
+
+.find .hint,
+.found {
+  margin: var(--space-1) 0 0;
 }
 
 .missing ul {

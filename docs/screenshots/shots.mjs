@@ -356,6 +356,22 @@ export const shots = [
     },
   },
 
+  {
+    name: "backup-extensions",
+    path: "/settings",
+    storage: anime,
+    state: { tachibk: true },
+    viewport: { width: 1280, height: 1240 },
+    ready: "section[aria-labelledby=settings-backup]",
+    setup: async (page) => {
+      await page.getByRole("button", { name: "Restore\u2026", exact: true }).first().click();
+      await page.getByRole("checkbox", { name: "Sample Manga Repo" }).check();
+      await page.getByRole("button", { name: "Find extensions" }).click();
+      await page.getByRole("checkbox", { name: "Test Comics" }).check();
+    },
+    clip: (page) => page.getByTestId("restore-dialog").boundingBox(),
+  },
+
   // App updates and data
   {
     name: "settings-general",

@@ -42,6 +42,7 @@ import suwayomi.tachidesk.server.user.UserType
 import suwayomi.tachidesk.test.ApplicationTest
 import java.net.InetSocketAddress
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.deleteRecursively
 import kotlin.io.path.div
@@ -53,12 +54,16 @@ import kotlin.io.path.div
  */
 class LoopbackRepoServer : AutoCloseable {
     val routes = StubRepoHttp()
+
+    /** Every URL asked for, in order. */
+    val requested = CopyOnWriteArrayList<String>()
     private val server: HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val base: String get() = "http://127.0.0.1:${server.address.port}"
 
     init {
         server.createContext("/") { exchange ->
             exchange.use {
+                requested += base + it.requestURI.toString()
                 val body = routes.routes[base + it.requestURI.toString()]
                 if (body == null) {
                     it.sendResponseHeaders(404, -1)

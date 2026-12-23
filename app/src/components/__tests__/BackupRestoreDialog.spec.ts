@@ -5,15 +5,20 @@ import type { QueryClient } from "@tanstack/vue-query";
 
 import { createQueryClient } from "../../api/realtime";
 import { ApiError } from "../../api/client";
-import type { BackupReport } from "../../api/types";
+import type { BackupExtensionSearch, BackupReport } from "../../api/types";
 import { mountView, setBackendReady } from "../../test/mountView";
 
-const ops = vi.hoisted(() => ({ validateBackup: vi.fn(), restoreBackup: vi.fn() }));
+const ops = vi.hoisted(() => ({
+  validateBackup: vi.fn(),
+  restoreBackup: vi.fn(),
+  findBackupExtensions: vi.fn(),
+}));
 
 vi.mock("../../api/operations", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   validateBackup: ops.validateBackup,
   restoreBackup: ops.restoreBackup,
+  findBackupExtensions: ops.findBackupExtensions,
 }));
 
 import BackupRestoreDialog from "../BackupRestoreDialog.vue";
@@ -83,7 +88,9 @@ function report(overrides: Partial<BackupReport> = {}): BackupReport {
         trustedAfterRestore: false,
       },
     ],
-    missingSources: [{ id: "77", kind: "MANGA", name: "Gone", entries: 2, extension: null }],
+    missingSources: [
+      { id: "77", kind: "MANGA", name: "Gone", entries: 2, extension: null, builtIn: false },
+    ],
     settingsFiles: ["player-settings.json", "reader-settings.json"],
     sourcePreferences: 2,
     ...overrides,
@@ -172,11 +179,12 @@ describe("BackupRestoreDialog", () => {
       repos: [],
       certificates: [CERT],
       extensions: ["eu.kanade.tachiyomi.animeextension.en.kestrelanime"],
+      matches: [],
     });
     expect(dialog()).toBeNull();
   });
 
-  it("says plain Restore with nothing to trust, and reads a .tachibk's manga only", async () => {
+  it("says plain Restore with nothing to trust, and shows a .tachibk's manga", async () => {
     ops.validateBackup.mockResolvedValue(
       report({
         format: "TACHIYOMI",
@@ -216,6 +224,191 @@ describe("BackupRestoreDialog", () => {
     expect(q('[data-testid="restore-tachibk"]')!.textContent).toContain("Aniyomi backup's anime");
     expect(q('[data-testid="restore-anime"]')).not.toBeNull();
     expect(q('[data-testid="restore-settings"]')).toBeNull();
+  });
+
+  describe("a .tachibk's repos and extensions", () => {
+    const LINK = "https://backup.example/index.min.json";
+    const BAD = "https://bad.example/index.min.json";
+    const HERE = "https://here.example/index.pb";
+
+    const source = (id: string, name: string, extra = {}) => ({
+      id,
+      kind: "MANGA" as const,
+      name,
+      entries: 2,
+      extension: null,
+      builtIn: false,
+      ...extra,
+    });
+    const tachibk = () =>
+      report({
+        format: "TACHIYOMI",
+        createdAt: null,
+        repos: [
+          { indexUrl: LINK, kind: "MANGA", name: "Linked", signingKey: KEY, added: false },
+          { indexUrl: BAD, kind: "MANGA", name: "Changed", signingKey: "", added: false },
+        ],
+        certificates: [],
+        extensions: [],
+        missingSources: [
+          source("1", "Harbor Scans"),
+          source("2", "Lantern"),
+          source("3", "Mill"),
+          source("4", "Old Pier"),
+          source("6969", "Merged", { builtIn: true }),
+        ],
+      });
+    const match = (pkgName: string, name: string, id: string, repoUrl: string, extra = {}) => ({
+      pkgName,
+      kind: "MANGA" as const,
+      name,
+      versionName: "1.4.2",
+      repoUrl,
+      repoName: "A repo",
+      repoAdded: repoUrl === HERE,
+      trusted: true,
+      sources: [{ id, name, entries: 2 }],
+      ...extra,
+    });
+    const repo = (indexUrl: string, extra = {}) => ({
+      indexUrl,
+      kind: "MANGA" as const,
+      name: indexUrl === HERE ? "Here" : "Linked",
+      signingKey: KEY,
+      added: indexUrl === HERE,
+      error: null,
+      extensionsWithoutSources: 0,
+      ...extra,
+    });
+    const found = (): BackupExtensionSearch => ({
+      repos: [repo(HERE, { extensionsWithoutSources: 3 }), repo(LINK)],
+      matches: [
+        match("x.extension.harbor", "Harbor Scans", "1", HERE),
+        match("x.extension.lantern", "Lantern", "2", LINK),
+      ],
+      unmatched: [
+        { id: "3", kind: "MANGA", reason: "NOT_LISTED", extension: null },
+        { id: "4", kind: "MANGA", reason: "NOT_IN_INSTALLED", extension: "Pier" },
+      ],
+    });
+    const box = (sel: string) => q<HTMLInputElement>(sel)!;
+    const click = async (sel: string) => {
+      q<HTMLElement>(sel)!.click();
+      await flushPromises();
+    };
+
+    it("ticks none of the backup's repos and asks for nothing until told to", async () => {
+      ops.validateBackup.mockResolvedValue(tachibk());
+      await open();
+      expect(box(`[data-repo="${LINK}"]`).checked).toBe(false);
+      expect(box(`[data-repo="${BAD}"]`).checked).toBe(false);
+      expect(ops.findBackupExtensions).not.toHaveBeenCalled();
+      expect(q('[data-action="confirm-restore"]')!.textContent!.trim()).toBe("Restore");
+      const missing = q('[data-testid="restore-missing"]')!.textContent!;
+      expect(missing).toContain("look for its extension below");
+      expect(missing).toContain("built into the app the backup came from");
+      expect(dialog()!.textContent).toContain("the backup doesn't name its key");
+
+      ops.findBackupExtensions.mockResolvedValue({ repos: [], matches: [], unmatched: [] });
+      await click('[data-action="find-extensions"]');
+      expect(ops.findBackupExtensions).toHaveBeenLastCalledWith(NAME, []);
+      expect(q('[data-testid="restore-found"]')!.textContent).toContain("No extension found");
+    });
+
+    it("looks in the ticked repos, ticks only matches from repos added here, and restores the picks", async () => {
+      ops.validateBackup.mockResolvedValue(tachibk());
+      ops.findBackupExtensions.mockResolvedValue(found());
+      await open();
+      await click(`[data-repo="${LINK}"]`);
+      await click('[data-action="find-extensions"]');
+      expect(ops.findBackupExtensions).toHaveBeenCalledWith(NAME, [LINK]);
+      expect(q('[data-testid="restore-found"]')!.textContent).toContain("Found 2 extensions");
+      expect(box('[data-match="x.extension.harbor"]').checked).toBe(true);
+      expect(box('[data-match="x.extension.lantern"]').checked).toBe(false);
+      expect(dialog()!.textContent).toContain("Here: 3 of its extensions don't say");
+      const missing = q('[data-testid="restore-missing"]')!.textContent!;
+      expect(missing).toContain("in Lantern, below");
+      expect(missing).toContain("no repo that was searched lists it");
+      expect(missing).toContain("Pier is installed, but this version doesn't have it");
+
+      await click('[data-match="x.extension.lantern"]');
+      expect(q('[data-action="confirm-restore"]')!.textContent!.trim()).toBe("Trust and restore");
+      await click('[data-action="confirm-restore"]');
+      expect(ops.restoreBackup).toHaveBeenCalledWith(
+        expect.objectContaining({
+          repos: [LINK],
+          matches: [
+            { pkgName: "x.extension.harbor", kind: "MANGA", repoUrl: HERE },
+            { pkgName: "x.extension.lantern", kind: "MANGA", repoUrl: LINK },
+          ],
+        }),
+      );
+    });
+
+    it("drops a repo's extensions when the repo is unticked", async () => {
+      ops.validateBackup.mockResolvedValue(tachibk());
+      ops.findBackupExtensions.mockResolvedValue(found());
+      await open();
+      await click(`[data-repo="${LINK}"]`);
+      await click('[data-action="find-extensions"]');
+      await click('[data-match="x.extension.lantern"]');
+      await click(`[data-repo="${LINK}"]`);
+      expect(box('[data-match="x.extension.lantern"]').disabled).toBe(true);
+      expect(box('[data-match="x.extension.harbor"]').checked).toBe(true);
+      await click('[data-action="confirm-restore"]');
+      expect(ops.restoreBackup).toHaveBeenCalledWith(
+        expect.objectContaining({
+          repos: [],
+          matches: [{ pkgName: "x.extension.harbor", kind: "MANGA", repoUrl: HERE }],
+        }),
+      );
+    });
+
+    it("unticks a repo that can't be used, and hides one that is already added", async () => {
+      ops.validateBackup.mockResolvedValue(tachibk());
+      ops.findBackupExtensions.mockResolvedValue({
+        repos: [
+          repo(LINK, { added: true }),
+          repo(BAD, { signingKey: null, error: "Its signing key is 11... now" }),
+        ],
+        matches: [],
+        unmatched: [],
+      });
+      await open();
+      await click(`[data-repo="${LINK}"]`);
+      await click(`[data-repo="${BAD}"]`);
+      await click('[data-action="find-extensions"]');
+      expect(q(`[data-repo="${LINK}"]`)).toBeNull();
+      expect(box(`[data-repo="${BAD}"]`).checked).toBe(false);
+      expect(dialog()!.textContent).toContain("Couldn't use it: Its signing key is 11... now");
+      await click('[data-action="confirm-restore"]');
+      expect(ops.restoreBackup).toHaveBeenCalledWith(expect.objectContaining({ repos: [] }));
+    });
+
+    it("keeps a ticked repo when an anime repo added here has the same URL", async () => {
+      ops.validateBackup.mockResolvedValue(tachibk());
+      ops.findBackupExtensions.mockResolvedValue({
+        repos: [repo(LINK, { kind: "ANIME", added: true }), repo(LINK)],
+        matches: [match("x.extension.lantern", "Lantern", "2", LINK)],
+        unmatched: [],
+      });
+      await open();
+      await click(`[data-repo="${LINK}"]`);
+      await click('[data-action="find-extensions"]');
+      expect(box(`[data-repo="${LINK}"]`).checked).toBe(true);
+      expect(box('[data-match="x.extension.lantern"]').disabled).toBe(false);
+    });
+
+    it("says so when the search fails, and still restores", async () => {
+      ops.validateBackup.mockResolvedValue(tachibk());
+      ops.findBackupExtensions.mockRejectedValue(
+        new ApiError({ kind: "graphql", code: "INTERNAL", message: "went wrong" }),
+      );
+      await open();
+      await click('[data-action="find-extensions"]');
+      expect(dialog()!.textContent).toContain("Couldn't look for the extensions");
+      expect(q<HTMLButtonElement>('[data-action="confirm-restore"]')!.disabled).toBe(false);
+    });
   });
 
   it("says why a file can't be read", async () => {

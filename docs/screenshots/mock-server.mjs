@@ -25,7 +25,7 @@ const ABSTRACT = new Set(["Filter", "Preference"]);
  * What the capture can switch (POST /__mock/state): a playing episode ("APP" or "SEPARATE"), a running library
  * update, and `empty` (a first start: no repo, extension, source or library yet; adding a repo ends it).
  */
-const state = { playing: null, updating: false, empty: false };
+const state = { playing: null, updating: false, empty: false, tachibk: false };
 
 /** The answers of a first start, over `root`'s while `state.empty`. */
 const EMPTY_QUEUE = {
@@ -240,9 +240,11 @@ const root = {
   mpvCheck: () => data.mpvCheck,
 
   // backups
-  madoyomiBackups: () => data.backups,
+  madoyomiBackups: () => (state.tachibk ? [data.tachibkFile, ...data.backups] : data.backups),
   madoyomiBackupSettings: () => data.backupSettings,
-  validateMadoyomiBackup: ({ name }) => data.backupReport(name),
+  validateMadoyomiBackup: ({ name }) =>
+    name === data.TACHIBK ? data.tachibkReport() : data.backupReport(name),
+  findMadoyomiBackupExtensions: ({ repos }) => data.extensionSearch(repos),
   madoyomiRestoreStatus: () => data.restoreIdle,
 };
 

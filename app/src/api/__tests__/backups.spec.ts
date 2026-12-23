@@ -12,6 +12,8 @@ import {
   downloadBackup,
   fetchBackups,
   fetchBackupSettings,
+  FIND_MADOYOMI_BACKUP_EXTENSIONS_QUERY,
+  findBackupExtensions,
   RESTORE_MADOYOMI_BACKUP_MUTATION,
   restoreBackup,
   SET_MADOYOMI_BACKUP_SETTINGS_MUTATION,
@@ -96,6 +98,7 @@ describe("backup operations", () => {
       repos: ["https://r"],
       certificates: [],
       extensions: ["a.b"],
+      matches: [{ pkgName: "c.d", kind: "MANGA" as const, repoUrl: "https://r" }],
     };
     expect((await restoreBackup(request)).startedAt).toBe(5);
     expect(client.gql).toHaveBeenLastCalledWith(RESTORE_MADOYOMI_BACKUP_MUTATION, request);
@@ -129,6 +132,16 @@ describe("backup operations", () => {
     });
     expect((await validateBackup("n")).createdAt).toBe(1700000000000);
   });
+
+  it("looks for extensions in the repos given", async () => {
+    const search = { repos: [], matches: [], unmatched: [] };
+    client.gql.mockResolvedValueOnce({ findMadoyomiBackupExtensions: search });
+    expect(await findBackupExtensions("n", ["https://r"])).toEqual(search);
+    expect(client.gql).toHaveBeenLastCalledWith(FIND_MADOYOMI_BACKUP_EXTENSIONS_QUERY, {
+      name: "n",
+      repos: ["https://r"],
+    });
+  });
 });
 
 describe("backup wording", () => {
@@ -154,6 +167,11 @@ describe("backup wording", () => {
   it("words a report and picks the trust prompt's defaults", () => {
     expect(animeSummary(r)).toBe("1 entry, 1 episode (0 watched), 0 in history, 1 category");
     expect(restoreDefaults(r)).toEqual({ repos: ["a"], certificates: [], extensions: ["p"] });
+    expect(restoreDefaults({ ...r, format: "TACHIYOMI" })).toEqual({
+      repos: [],
+      certificates: [],
+      extensions: [],
+    });
   });
 
   it("words the settings line with singulars, as the exit run asked", () => {
@@ -176,7 +194,7 @@ describe("backup wording", () => {
         { ...fileNode, size: 2048, modifiedAt: 1700000000000, format: "TACHIYOMI" },
         now,
       ),
-    ).toMatch(/^\d{1,2}:\d{2} [AP]M · 2 KB · Mihon\/Aniyomi backup \(manga only\)$/);
+    ).toMatch(/^\d{1,2}:\d{2} [AP]M \u00b7 2 KB \u00b7 Mihon\/Aniyomi backup$/);
     const s = {
       state: "RUNNING",
       step: "ANIME",

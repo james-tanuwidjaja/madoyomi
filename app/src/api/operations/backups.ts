@@ -1,5 +1,6 @@
 import { api } from "../client";
 import type {
+  BackupExtensionSearch,
   BackupFile,
   BackupFormat,
   BackupReport,
@@ -12,7 +13,8 @@ import type {
 /*
  * Backups, the backend's `.madoyomi-backup` files in `<data dir>/backups`: the list, Back up now, the
  * schedule (Settings → Backup), deleting one, what a file holds checked against this install (the trust prompt's
- * content), the restore with merge or replace, and its status (a query and a subscription). A file the user picks is
+ * content), the extensions found for a `.tachibk`'s sources, the restore with merge or replace, and its status (a
+ * query and a subscription). A file the user picks is
  * sent to `POST /api/v1/madoyomi/backups` and kept in the folder first, so every restore names a file there.
  * Upstream's manga-only `createBackup`/`restoreBackup` are not used.
  */
@@ -140,9 +142,48 @@ export const VALIDATE_MADOYOMI_BACKUP_QUERY = /* GraphQL */ `
         name
         entries
         extension
+        builtIn
       }
       settingsFiles
       sourcePreferences
+    }
+  }
+`;
+
+/** Contacts the repos added here and the backup's repos in `$repos`, no other; adds, trusts and installs nothing. */
+export const FIND_MADOYOMI_BACKUP_EXTENSIONS_QUERY = /* GraphQL */ `
+  query FindMadoyomiBackupExtensions($name: String!, $repos: [String!]) {
+    findMadoyomiBackupExtensions(name: $name, repos: $repos) {
+      repos {
+        indexUrl
+        kind
+        name
+        signingKey
+        added
+        error
+        extensionsWithoutSources
+      }
+      matches {
+        pkgName
+        kind
+        name
+        versionName
+        repoUrl
+        repoName
+        repoAdded
+        trusted
+        sources {
+          id
+          name
+          entries
+        }
+      }
+      unmatched {
+        id
+        kind
+        reason
+        extension
+      }
     }
   }
 `;
@@ -156,6 +197,7 @@ export const RESTORE_MADOYOMI_BACKUP_MUTATION = /* GraphQL */ `
     $repos: [String!]
     $certificates: [String!]
     $extensions: [String!]
+    $matches: [MadoyomiBackupMatchInput!]
   ) {
     restoreMadoyomiBackup(
       input: {
@@ -166,6 +208,7 @@ export const RESTORE_MADOYOMI_BACKUP_MUTATION = /* GraphQL */ `
         repos: $repos
         certificates: $certificates
         extensions: $extensions
+        matches: $matches
       }
     ) {
       status {
@@ -297,6 +340,19 @@ export async function validateBackup(name: string, signal?: AbortSignal): Promis
     )
   ).validateMadoyomiBackup;
   return { ...n, createdAt: n.createdAt === null ? null : Number(n.createdAt) };
+}
+
+/** The extensions for the sources the backup's entries need, from the repos added here and those in `repos`. */
+export async function findBackupExtensions(
+  name: string,
+  repos: string[],
+): Promise<BackupExtensionSearch> {
+  return (
+    await api.gql<{ findMadoyomiBackupExtensions: BackupExtensionSearch }>(
+      FIND_MADOYOMI_BACKUP_EXTENSIONS_QUERY,
+      { name, repos },
+    )
+  ).findMadoyomiBackupExtensions;
 }
 
 /** Starts the restore in the background; its first status. */

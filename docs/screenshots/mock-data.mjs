@@ -759,6 +759,92 @@ export function backupReport(name) {
   };
 }
 
+/* An Aniyomi backup and what "Find extensions" finds for it (the backup-extensions shot). */
+
+export const TACHIBK = "aniyomi-library.tachibk";
+
+export const tachibkFile = {
+  name: TACHIBK,
+  path: `${ROAMING}\\backups\\${TACHIBK}`,
+  size: String(96_512),
+  modifiedAt: String(NOW - HOUR),
+  automatic: false,
+  format: "TACHIYOMI",
+};
+
+const missing = (id, kind, name, entries) => ({
+  id,
+  kind,
+  name,
+  entries,
+  extension: null,
+  builtIn: false,
+});
+const PLACEHOLDER_TV = missing("101", "ANIME", "Placeholder TV", 6);
+const TEST_COMICS = missing("202", "MANGA", "Test Comics", 14);
+const CLOSED_COMICS = missing("203", "MANGA", "Closed Comics", 1);
+
+export function tachibkReport() {
+  return {
+    ...backupReport(TACHIBK),
+    format: "TACHIYOMI",
+    createdAt: null,
+    appVersion: null,
+    repos: [
+      {
+        indexUrl: REPO_URL,
+        kind: "MANGA",
+        name: "Sample Manga Repo",
+        signingKey: HASH_B,
+        added: false,
+      },
+    ],
+    certificates: [],
+    extensions: [],
+    missingSources: [PLACEHOLDER_TV, CLOSED_COMICS, TEST_COMICS],
+    settingsFiles: [],
+    sourcePreferences: 0,
+  };
+}
+
+export function extensionSearch(repos) {
+  const picked = repos?.includes(REPO_URL);
+  const repo = (kind, name, signingKey, added) => ({
+    indexUrl: REPO_URL,
+    kind,
+    name,
+    signingKey,
+    added,
+    error: null,
+    extensionsWithoutSources: 0,
+  });
+  const match = (source, pkgName, repoName, repoAdded) => ({
+    pkgName,
+    kind: source.kind,
+    name: source.name,
+    versionName: "1.4.2",
+    repoUrl: REPO_URL,
+    repoName,
+    repoAdded,
+    trusted: true,
+    sources: [source],
+  });
+  const none = (s) => ({ id: s.id, kind: s.kind, reason: "NOT_LISTED", extension: null });
+  return {
+    repos: [
+      repo("ANIME", "Sample Repo", HASH_A, true),
+      ...(picked ? [repo("MANGA", "Sample Manga Repo", HASH_B, false)] : []),
+    ],
+    matches: [
+      match(PLACEHOLDER_TV, "org.example.anime.placeholder", "Sample Repo", true),
+      ...(picked
+        ? [match(TEST_COMICS, "org.example.manga.testcomics", "Sample Manga Repo", false)]
+        : []),
+    ],
+    unmatched: [none(CLOSED_COMICS), ...(picked ? [] : [none(TEST_COMICS)])],
+  };
+}
+
 export const restoreIdle = {
   state: "IDLE",
   name: null,

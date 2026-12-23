@@ -26,7 +26,10 @@ enum class ErrorCode(
     /** An extension APK has no valid signature (apksig), or is not an APK at all. */
     SIGNATURE_INVALID(422),
 
-    /** An update is signed by a different, untrusted certificate; the installed version is kept. */
+    /**
+     * An update is signed by a different, untrusted certificate (the installed version is kept), or a backup's repo
+     * names another signing key than in the backup (it isn't added).
+     */
     SIGNATURE_CHANGED(409),
 
     /** The extension's signing certificate is not trusted, so its code may not run. */

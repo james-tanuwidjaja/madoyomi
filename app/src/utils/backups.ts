@@ -1,4 +1,12 @@
-import type { BackupFile, BackupReport, RestoreStatus, RestoreStep } from "../api/types";
+import type {
+  BackupExtensionMatch,
+  BackupExtensionSearch,
+  BackupFile,
+  BackupReport,
+  BackupSourceReport,
+  RestoreStatus,
+  RestoreStep,
+} from "../api/types";
 import { formatBytes } from "./downloads";
 import { clockTime } from "./updates";
 
@@ -20,7 +28,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 export function backupFileText(file: BackupFile, now: Date = new Date()): string {
   const parts = [clockTime(file.modifiedAt, now), formatBytes(file.size)];
   // a .tachibk is neither (Suwayomi's own schedule made the ones in a data dir; the live check)
-  if (file.format === "TACHIYOMI") parts.push("Mihon/Aniyomi backup (manga only)");
+  if (file.format === "TACHIYOMI") parts.push("Mihon/Aniyomi backup");
   else parts.push(file.automatic ? "Scheduled" : "Manual");
   return parts.join(" · ");
 }
@@ -56,17 +64,57 @@ export function settingsSummary(r: BackupReport): string {
   ].join(", ");
 }
 
-/** What the trust prompt starts with: the repos not added, the certificates not trusted, the extensions to reinstall. */
+/**
+ * What the trust prompt starts with: the repos not added, the certificates not trusted, the extensions to reinstall.
+ * Nothing for a `.tachibk`: its repos are only links in a file, and may come from someone else.
+ */
 export function restoreDefaults(r: BackupReport): {
   repos: string[];
   certificates: string[];
   extensions: string[];
 } {
+  if (r.format === "TACHIYOMI") return { repos: [], certificates: [], extensions: [] };
   return {
     repos: r.repos.filter((x) => !x.added).map((x) => x.indexUrl),
     certificates: r.certificates.filter((x) => !x.trusted).map((x) => x.hash),
     extensions: r.extensions.filter((x) => !x.installed && x.inRepo).map((x) => x.pkgName),
   };
+}
+
+/** A match's key in the dialog. */
+export const matchKey = (m: Pick<BackupExtensionMatch, "kind" | "pkgName">) =>
+  `${m.kind}:${m.pkgName}`;
+
+/** The matches that start ticked: those from repos the user had added before, never those from the backup's repos. */
+export const matchDefaults = (s: BackupExtensionSearch): string[] =>
+  s.matches.filter((m) => m.repoAdded).map(matchKey);
+
+const entriesText = (n: number) => plural(n, "entry", "entries");
+
+/** What a match is for: "For Harbor Scans (12 entries), Harbor Scans ES (1 entry)". */
+export const matchSourcesText = (m: BackupExtensionMatch): string =>
+  `For ${m.sources.map((s) => `${s.name || `source ${s.id}`} (${entriesText(s.entries)})`).join(", ")}`;
+
+/** What happens to a source that isn't installed, before (`search` null) and after looking for its extension. */
+export function missingSourceText(
+  s: BackupSourceReport,
+  search: BackupExtensionSearch | null,
+  canSearch: boolean,
+): string {
+  if (s.extension) return "comes back with its extension below";
+  if (s.builtIn) return "built into the app the backup came from, so no extension has it";
+  const later = "the entries come back and open once you install one";
+  if (!canSearch) return `no extension in the backup provides it; ${later}`;
+  if (!search) return "look for its extension below";
+  const match = search.matches.find(
+    (m) => m.kind === s.kind && m.sources.some((x) => x.id === s.id),
+  );
+  if (match) return `in ${match.name}, below`;
+  const left = search.unmatched.find((u) => u.kind === s.kind && u.id === s.id);
+  if (left?.reason === "NOT_IN_INSTALLED") {
+    return `${left.extension ?? "its extension"} is installed, but this version doesn't have it: check for an update`;
+  }
+  return `no repo that was searched lists it; ${later}`;
 }
 
 const STEP_TEXT: Record<RestoreStep, string> = {

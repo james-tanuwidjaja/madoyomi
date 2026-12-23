@@ -13,9 +13,11 @@ import eu.kanade.tachiyomi.animesource.model.AnimeUpdateStrategy
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.protobuf.ProtoBuf
 import madoyomi.core.anime.AnimeCategories
 import madoyomi.core.anime.AnimeGetSource
 import madoyomi.core.anime.FakeAnimeSource
@@ -36,6 +38,8 @@ import madoyomi.core.backup.MadoyomiBackup
 import madoyomi.core.backup.MadoyomiBackupExport
 import madoyomi.core.backup.MadoyomiBackupRestore
 import madoyomi.core.backup.RestoreState
+import madoyomi.core.backup.TachibkRepo
+import madoyomi.core.backup.TachibkRepoLists
 import madoyomi.core.downloads.DownloadSettings
 import madoyomi.core.downloads.DownloadSettingsStore
 import madoyomi.core.extension.ExtensionFiles
@@ -49,6 +53,7 @@ import madoyomi.core.library.LibraryUpdateSettings
 import madoyomi.core.library.LibraryUpdateSettingsStore
 import madoyomi.core.reader.ReaderSettings
 import madoyomi.core.reader.ReaderSettingsStore
+import madoyomi.core.repo.ListingSource
 import madoyomi.exthost.ExtensionKind
 import org.jetbrains.exposed.v1.core.DatabaseConfig
 import org.jetbrains.exposed.v1.core.ExperimentalKeywordApi
@@ -65,6 +70,8 @@ import org.jetbrains.exposed.v1.jdbc.upsert
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import suwayomi.tachidesk.manga.impl.backup.proto.ProtoBackupExport
+import suwayomi.tachidesk.manga.impl.backup.proto.models.BackupManga
+import suwayomi.tachidesk.manga.impl.backup.proto.models.BackupSource
 import suwayomi.tachidesk.manga.impl.util.PackageTools
 import suwayomi.tachidesk.manga.impl.util.source.GetSource
 import suwayomi.tachidesk.manga.model.table.CategoryMangaTable
@@ -82,6 +89,7 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.File
 import java.util.UUID
+import java.util.zip.GZIPOutputStream
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.deleteRecursively
@@ -96,8 +104,8 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * `.madoyomi-backup` files (`madoyomi.core.backup`) through the GraphQL API: the round trip from a data
  * dir with both kinds into a fresh database, field by field, the extension reinstalled from its repo; merge against
- * replace; an extension no repo lists; a file that isn't a backup; the schedule's pruning; a `.tachibk`'s manga part, and an
- * Aniyomi one's anime.
+ * replace; an extension no repo lists; a file that isn't a backup; the schedule's pruning; a `.tachibk`'s manga part, an
+ * Aniyomi one's anime, and a `.tachibk`'s repos and the extensions found for its sources.
  */
 class BackupRestoreApiTest : AnimeApiTest() {
     private lateinit var dir: File
@@ -580,7 +588,7 @@ class BackupRestoreApiTest : AnimeApiTest() {
                 mangaCategories settingsFiles sourcePreferences
                 repos { indexUrl kind added } certificates { hash trusted }
                 extensions { pkgName kind installed inRepo trustedAfterRestore }
-                missingSources { id kind entries extension }
+                missingSources { id kind entries extension builtIn }
             } }""",
             mapOf("n" to name),
         )
@@ -591,14 +599,17 @@ class BackupRestoreApiTest : AnimeApiTest() {
         repos: List<String> = emptyList(),
         certificates: List<String> = emptyList(),
         extensions: List<String> = emptyList(),
+        matches: List<Map<String, String>> = emptyList(),
     ): madoyomi.core.backup.RestoreStatus {
         graphql(
-            """mutation(${'$'}n: String!, ${'$'}r: [String!], ${'$'}c: [String!], ${'$'}e: [String!]) {
-                restoreMadoyomiBackup(input: {name: ${'$'}n, mode: $mode, repos: ${'$'}r, certificates: ${'$'}c, extensions: ${'$'}e}) {
+            """mutation(${'$'}n: String!, ${'$'}r: [String!], ${'$'}c: [String!], ${'$'}e: [String!], ${'$'}m: [MadoyomiBackupMatchInput!]) {
+                restoreMadoyomiBackup(
+                    input: {name: ${'$'}n, mode: $mode, repos: ${'$'}r, certificates: ${'$'}c, extensions: ${'$'}e, matches: ${'$'}m}
+                ) {
                     status { state }
                 }
             }""",
-            mapOf("n" to name, "r" to repos, "c" to certificates, "e" to extensions),
+            mapOf("n" to name, "r" to repos, "c" to certificates, "e" to extensions, "m" to matches),
         ).assertNoErrors()
         return runBlocking { withTimeout(60.seconds) { MadoyomiBackupRestore.awaitEnd() } }
     }
@@ -981,6 +992,214 @@ class BackupRestoreApiTest : AnimeApiTest() {
                 assertEquals(listOf(show[AnimeTable.id].value), members, name)
             }
         }
+    }
+
+    // --- a .tachibk's repos and extensions ---
+
+    /** A `.tachibk` with one manga (or anime) entry per source ID, and [repos]. */
+    @OptIn(ExperimentalSerializationApi::class)
+    private fun tachibk(
+        name: String,
+        repos: TachibkRepoLists,
+        manga: List<Long> = emptyList(),
+        animeSources: List<Long> = emptyList(),
+    ): String {
+        val library =
+            MadoyomiBackup(
+                backupManga = manga.map { BackupManga(source = it, url = "/manga/$it", title = "Manga $it") },
+                backupSources = manga.map { BackupSource("Source $it", it) },
+                aniyomiAnime = animeSources.map { AniyomiAnime(source = it, url = "/a/$it", title = "Anime $it") },
+                aniyomiAnimeSources = animeSources.map { AniyomiAnimeSource("Source $it", it) },
+            )
+        // two protobuf messages one after the other read as one
+        val raw =
+            ProtoBuf.encodeToByteArray(MadoyomiBackup.serializer(), library) +
+                ProtoBuf.encodeToByteArray(TachibkRepoLists.serializer(), repos)
+        val file = File(BackupFiles.dir().also { it.mkdirs() }, name)
+        GZIPOutputStream(file.outputStream()).use { it.write(raw) }
+        return name
+    }
+
+    private fun repoIn(
+        url: String,
+        key: String,
+    ) = TachibkRepo(url, "Backup's repo".encodeToByteArray(), key)
+
+    private data class Listed(
+        val pkg: String,
+        val code: Int,
+        val sources: List<Long>,
+    )
+
+    /** A legacy repo that only lists; returns its folder's URL. */
+    private fun serveListing(
+        key: String,
+        vararg extensions: Listed,
+    ): String {
+        val base = "${repoServer.base}/list-${UUID.randomUUID()}"
+        repoServer.routes.routes["$base/index.min.json"] =
+            extensions
+                .joinToString(",", "[", "]") { e ->
+                    val sources = e.sources.joinToString(",") { """{"name": "S$it", "lang": "en", "id": "$it", "baseUrl": ""}""" }
+                    """{"name": "Tachiyomi: ${e.pkg.substringAfterLast('.')}", "pkg": "${e.pkg}", "apk": "x.apk", "lang": "en",
+                        |"code": ${e.code}, "version": "1.4.${e.code}", "nsfw": 0, "sources": [$sources]}
+                    """.trimMargin()
+                }.toByteArray()
+        repoServer.routes.routes["$base/repo.json"] =
+            """{"meta": {"name": "Listing", "website": "https://example.org", "signingKeyFingerprint": "$key"}}""".toByteArray()
+        return base
+    }
+
+    private fun addMangaRepo(base: String) {
+        graphql(
+            """mutation(${'$'}url: String!) { addExtensionStore(input: {indexUrl: ${'$'}url, type: MANGA}) { extensionStore { indexUrl } } }""",
+            mapOf("url" to "$base/index.min.json"),
+        ).assertNoErrors()
+    }
+
+    private fun find(
+        name: String,
+        repos: List<String> = emptyList(),
+    ): Map<*, *> =
+        graphql(
+            """query(${'$'}n: String!, ${'$'}r: [String!]) { findMadoyomiBackupExtensions(name: ${'$'}n, repos: ${'$'}r) {
+                repos { indexUrl kind signingKey added error extensionsWithoutSources }
+                matches { pkgName kind versionName repoUrl repoAdded trusted sources { id entries } }
+                unmatched { id kind reason extension }
+            } }""",
+            mapOf("n" to name, "r" to repos),
+        ).assertNoErrors().dataPath("findMadoyomiBackupExtensions") as Map<*, *>
+
+    private fun Map<*, *>.rows(key: String): List<Map<*, *>> = (this[key] as List<*>).map { it as Map<*, *> }
+
+    private fun repoCount() =
+        dbTransaction {
+            suwayomi.tachidesk.manga.model.table.ExtensionStoreTable
+                .selectAll()
+                .count()
+        }
+
+    @Test
+    fun `a tachibk's repo is contacted only once picked, and its extension installed only once picked`() {
+        val apk = TestApks.apk(TestApks.MANGAPILL)
+        val repo = TestRepo(repoServer.routes, ExtensionKind.MANGA, "${repoServer.base}/backup-${UUID.randomUUID()}", apk.hash)
+        repo.serve(TestRepo.Entry(apk, sources = listOf(ListingSource(MANGAPILL_SOURCE, "MangaPill", "en", ""))))
+        val name = tachibk("mihon.tachibk", TachibkRepoLists(manga = listOf(repoIn(repo.base, apk.hash))), manga = listOf(MANGAPILL_SOURCE))
+        repoServer.requested.clear()
+
+        val report = validate(name).assertNoErrors().dataPath("validateMadoyomiBackup") as Map<*, *>
+        assertEquals(listOf(mapOf("indexUrl" to repo.listUrl, "kind" to "MANGA", "added" to false)), report["repos"])
+        val unpicked = find(name)
+        assertEquals(emptyList<Any>(), unpicked["repos"])
+        assertEquals("NOT_LISTED", unpicked.rows("unmatched").single()["reason"])
+        // a URL that isn't in the backup isn't contacted either
+        find(name, listOf("${repoServer.base}/elsewhere/index.min.json"))
+        assertEquals(emptyList(), repoServer.requested.toList(), "nothing was contacted")
+
+        val found = find(name, listOf(repo.listUrl))
+        val match = found.rows("matches").single()
+        assertEquals(apk.pkg, match["pkgName"])
+        assertEquals(repo.listUrl, match["repoUrl"])
+        assertEquals(false, match["repoAdded"])
+        assertEquals(true, match["trusted"])
+        assertEquals(1, match["sources"].path("0", "entries"))
+        assertEquals(0L, repoCount(), "looking adds nothing")
+        assertEquals(emptySet(), SignatureTrust.trustedHashes(), "nor trusts anything")
+
+        // the match alone: its repo isn't added, so it isn't installed
+        val pick = mapOf("pkgName" to apk.pkg, "kind" to "MANGA", "repoUrl" to repo.listUrl)
+        val without = restore(name, matches = listOf(pick))
+        assertEquals(RestoreState.SUCCESS, without.state)
+        assertTrue(without.problems.single().contains("isn't added"), "${without.problems}")
+        assertEquals(0L, repoCount())
+
+        val status = restore(name, repos = listOf(repo.listUrl), matches = listOf(pick))
+        assertEquals(RestoreState.SUCCESS, status.state)
+        assertEquals(emptyList(), status.problems)
+        assertEquals(setOf(apk.hash), SignatureTrust.trustedHashes())
+        assertNotNull(runBlocking { GetSource.getSourceOrNull(MANGAPILL_SOURCE) }, "the source is live")
+        val after = validate(name).assertNoErrors().dataPath("validateMadoyomiBackup") as Map<*, *>
+        assertEquals(emptyList<Any>(), after["missingSources"])
+        assertEquals(true, after["repos"].path("0", "added"), "stored as repo.json, recognised all the same")
+    }
+
+    @Test
+    fun `a repo that names another key than the backup gives no matches and isn't added`() {
+        val base = serveListing("cd".repeat(32), Listed("test.extension.en.one", 1, listOf(101)))
+        val name = tachibk("key.tachibk", TachibkRepoLists(manga = listOf(repoIn(base, "ab".repeat(32)))), manga = listOf(101))
+        val url = "$base/index.min.json"
+
+        val found = find(name, listOf(url))
+        assertTrue((found.rows("repos").single()["error"] as String).contains("signing key"))
+        assertEquals(emptyList<Any>(), found["matches"])
+
+        val status = restore(name, repos = listOf(url))
+        assertEquals(RestoreState.SUCCESS, status.state)
+        assertTrue(status.problems.single().contains("signing key"), "${status.problems}")
+        assertEquals(0L, repoCount())
+        assertEquals(emptySet(), SignatureTrust.trustedHashes())
+    }
+
+    @Test
+    fun `an added repo wins, then the newest version, and what can't match says why`() {
+        val key = "ab".repeat(32)
+        val both = "test.extension.en.both"
+        val added = serveListing(key, Listed(both, 1, listOf(101)), Listed("test.extension.en.bare", 1, emptyList()))
+        val older = serveListing(key, Listed(both, 9, listOf(101)), Listed("test.extension.en.two", 2, listOf(102)))
+        val newer = serveListing(key, Listed("test.extension.en.two", 3, listOf(102)), Listed("test.extension.en.here", 5, listOf(103)))
+        addMangaRepo(added)
+        dbTransaction {
+            ExtensionTable.insert {
+                it[name] = "Here"
+                it[pkgName] = "test.extension.en.here"
+                it[versionName] = "1.4.1"
+                it[versionCode] = 1
+                it[extensionLib] = "1.4"
+                it[lang] = "en"
+                it[contentWarning] = 0
+                it[isInstalled] = true
+                it[type] = ExtensionKind.MANGA
+            }
+        }
+        val name =
+            tachibk(
+                "many.tachibk",
+                TachibkRepoLists(manga = listOf(repoIn(older, key), repoIn(newer, key))),
+                // 0: the local source, 6969: Komikku's merged entries
+                manga = listOf(0, 101, 102, 103, 104, 6969),
+            )
+        val report = validate(name).assertNoErrors().dataPath("validateMadoyomiBackup") as Map<*, *>
+        assertEquals(setOf(101, 102, 103, 104, 6969), report.rows("missingSources").map { it["id"].toString().toInt() }.toSet())
+
+        val found = find(name, listOf("$older/index.min.json", "$newer/index.min.json"))
+        val matches = found.rows("matches").associateBy { it["pkgName"] }
+        assertEquals(setOf<Any?>(both, "test.extension.en.two"), matches.keys)
+        assertEquals("$added/repo.json" to "1.4.1", matches.getValue(both).let { it["repoUrl"] to it["versionName"] })
+        assertEquals(true, matches.getValue(both)["repoAdded"])
+        assertEquals("$newer/index.min.json", matches.getValue("test.extension.en.two")["repoUrl"])
+        assertEquals(
+            mapOf("103" to ("NOT_IN_INSTALLED" to "Here"), "104" to ("NOT_LISTED" to null)),
+            found.rows("unmatched").associate { it["id"].toString() to (it["reason"] to it["extension"]) },
+        )
+        assertEquals(listOf(1, 0, 0), found.rows("repos").map { it["extensionsWithoutSources"] })
+    }
+
+    @Test
+    fun `an Aniyomi backup's repos are found as their kind, and its local anime are built in`() {
+        val key = "ab".repeat(32)
+        val name =
+            tachibk(
+                "aniyomi-repos.tachibk",
+                TachibkRepoLists(manga = listOf(repoIn("https://m.example", key)), anime = listOf(repoIn("https://a.example", key))),
+                animeSources = listOf(0, 201),
+            )
+        val report = validate(name).assertNoErrors().dataPath("validateMadoyomiBackup") as Map<*, *>
+        assertEquals(listOf<Any?>("MANGA", "ANIME"), report.rows("repos").map { it["kind"] })
+        assertEquals(
+            mapOf("0" to true, "201" to false),
+            report.rows("missingSources").associate { it["id"].toString() to it["builtIn"] },
+        )
+        assertEquals("201", find(name).rows("unmatched").single()["id"].toString())
     }
 
     companion object {

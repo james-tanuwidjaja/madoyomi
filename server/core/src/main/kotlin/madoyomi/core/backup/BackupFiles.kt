@@ -43,7 +43,8 @@ data class BackupFileInfo(
  * Encodes and decodes `.madoyomi-backup` files (gzipped protobuf) and keeps them in `<data dir>/backups`, the folder
  * upstream's own backups used (`ApplicationDirs.automatedBackupRoot`). Manual backups are `Madoyomi_<date>`, scheduled
  * ones `Madoyomi_auto_<date>`, and only those are pruned. A `.tachibk` or `.proto.gz` there is listed too: it can be
- * restored (its manga part, and an Aniyomi backup's anime since 0.4.0).
+ * restored (its manga part, an Aniyomi backup's anime since 0.4.0, and its repos and the extensions it needs since
+ * 0.6.0).
  */
 object BackupFiles {
     private val logger = KotlinLogging.logger {}
@@ -103,8 +104,10 @@ object BackupFiles {
             }
 
             else -> {
-                val converted = withAniyomiAnime(backup)
-                if (converted.backupManga.isEmpty() && converted.backupCategories.isEmpty() && converted.anime.isEmpty()) {
+                val converted = withAniyomiAnime(backup).copy(repos = TachibkRepos.read(raw))
+                if (converted.backupManga.isEmpty() && converted.backupCategories.isEmpty() && converted.anime.isEmpty() &&
+                    converted.repos.isEmpty()
+                ) {
                     throw notABackup("it holds no library")
                 }
                 converted to BackupFormat.TACHIYOMI
