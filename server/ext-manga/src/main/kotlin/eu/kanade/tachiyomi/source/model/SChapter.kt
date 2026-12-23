@@ -4,6 +4,8 @@ package eu.kanade.tachiyomi.source.model
 
 import kotlinx.serialization.json.JsonObject
 import java.io.Serializable
+import java.math.RoundingMode
+import kotlin.time.Instant
 
 interface SChapter : Serializable {
     var url: String
@@ -29,9 +31,10 @@ interface SChapter : Serializable {
      */
     var memo: JsonObject
 
-    // Madoyomi: tachiyomix 1.7's thumbnail, scanlators and hasMusic (Mihon's source-api), which extensions rebuilt
-    // against it read and write. Madoyomi shows no chapter thumbnail and plays no music. The defaults keep an
-    // extension's own SChapter class (built against 1.6) working; SChapterImpl stores them.
+    // Madoyomi: tachiyomix 1.7's members (Mihon's source-api), which extensions rebuilt against it read and write:
+    // they copy every one of them, so one that is missing breaks the whole chapter list. number and scanlators are kept
+    // in chapter_number and scanlator; Madoyomi doesn't show or use the others yet. The defaults keep an extension's
+    // own SChapter class (built against 1.6) working; SChapterImpl stores them.
 
     /** Thumbnail image of the chapter, `null` if the source has none. @since tachiyomix 1.7 */
     var thumbnail: Thumbnail?
@@ -60,6 +63,51 @@ interface SChapter : Serializable {
         get() = false
         set(value) {}
 
+    /** Volume number as text, `null` for none, `"nan"` if unknown. @since tachiyomix 1.7 */
+    var volume: String?
+        get() = "nan"
+        set(value) {}
+
+    /**
+     * Chapter number as text (`"12"`, `"1.5"`, `"1a"`), `null` for none, `"nan"` if unknown; kept in [chapter_number],
+     * where a letter counts as tenths (`"1a"` is 1.1) and an unknown or missing number is -1, as in Mihon.
+     *
+     * @since tachiyomix 1.7
+     */
+    var number: String?
+        get() {
+            val known = chapter_number.isFinite() && (chapter_number > -1f || chapter_number == -2f)
+            if (!known) return "nan"
+            return chapter_number
+                .toBigDecimal()
+                .setScale(3, RoundingMode.HALF_EVEN)
+                .stripTrailingZeros()
+                .toPlainString()
+        }
+        set(value) {
+            chapter_number = parseNumber(value)
+        }
+
+    /** Language of the chapter (a BCP 47 tag), `null` for the manga's. @since tachiyomix 1.7 */
+    var language: String?
+        get() = null
+        set(value) {}
+
+    /** Whether the chapter can be read, or is locked on the source. @since tachiyomix 1.7 */
+    var contentAccess: ContentAccess
+        get() = ContentAccess.Open
+        set(value) {}
+
+    /** A note the source shows beside the chapter. @since tachiyomix 1.7 */
+    var note: String?
+        get() = null
+        set(value) {}
+
+    /** The chapter's counts on the source. @since tachiyomix 1.7 */
+    var stats: Stats
+        get() = Stats()
+        set(value) {}
+
     /**
      * Madoyomi: tachiyomix 1.7's chapter thumbnail. [aspectRatio] is width divided by height.
      *
@@ -69,6 +117,26 @@ interface SChapter : Serializable {
         val url: String,
         val aspectRatio: Double = 1.0,
     )
+
+    /** Madoyomi: tachiyomix 1.7's counts, `null` where the source has none. @since tachiyomix 1.7 */
+    data class Stats(
+        val views: Long? = null,
+        val likes: Long? = null,
+    )
+
+    /** Madoyomi: tachiyomix 1.7's access state of a chapter. @since tachiyomix 1.7 */
+    sealed interface ContentAccess {
+        data object Open : ContentAccess
+
+        data object Unlocked : ContentAccess
+
+        data object Locked : ContentAccess
+
+        /** Locked, and unlocks on its own at [unlockAt]. */
+        data class Scheduled(
+            val unlockAt: Instant,
+        ) : ContentAccess
+    }
 
     fun copyFrom(other: SChapter) {
         name = other.name
@@ -81,4 +149,13 @@ interface SChapter : Serializable {
     companion object {
         fun create(): SChapter = SChapterImpl()
     }
+}
+
+// Madoyomi: SChapter.number to chapter_number, as Mihon's SChapterImpl reads it.
+private fun parseNumber(number: String?): Float {
+    val text = number?.ifEmpty { null } ?: return -1f
+    val letter = text.last().takeIf { it.isLetter() }
+    val value = text.removeSuffix(letter?.toString().orEmpty()).toFloatOrNull() ?: return -1f
+    val tenths = letter?.let { it - 'a' + 1 }
+    return if (tenths != null && tenths in 1..9 && '.' !in text) value + tenths / 10f else value
 }
