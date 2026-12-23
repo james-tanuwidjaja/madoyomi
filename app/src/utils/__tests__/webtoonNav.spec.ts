@@ -9,7 +9,7 @@ import {
   itemsBetween,
   itemStart,
   maxScroll,
-  pageHeights,
+  pageBoxes,
   positionAt,
   scrollAmount,
   scrollForAnchor,
@@ -35,7 +35,10 @@ function strip(heights: number[], previous = false, gap = 0) {
   return stripLayout({ pageHeights: heights, hasPrevious: previous, endHeight: VH, gap });
 }
 
-describe("page heights", () => {
+describe("page sizes", () => {
+  const heights = (...args: Parameters<typeof pageBoxes>) =>
+    pageBoxes(...args).map((b) => b.height);
+
   it("fits the strip to the window, at most 800 px", () => {
     expect(stripWidth(1920)).toBe(800);
     expect(stripWidth(640)).toBe(640);
@@ -48,15 +51,60 @@ describe("page heights", () => {
       [2, { width: 800, height: 2000 }],
       [3, { width: 800, height: 1200 }],
     ]);
-    expect(pageHeights(5, 800, (i) => sizes.get(i))).toEqual([1280, 1280, 2000, 1200, 1280]);
+    expect(heights(5, 800, (i) => sizes.get(i))).toEqual([1280, 1280, 2000, 1200, 1280]);
     // scaled to the strip's width
-    expect(pageHeights(1, 400, (i) => sizes.get(i))).toEqual([640]);
+    expect(heights(1, 400, (i) => sizes.get(i))).toEqual([640]);
   });
 
   it("uses a manga page's ratio before any size is known, and ignores sizes that can't be ratios", () => {
     expect(estimateRatio([])).toBe(DEFAULT_PAGE_RATIO);
     expect(estimateRatio([1, 3])).toBe(2);
-    expect(pageHeights(2, 800, () => ({ width: 0, height: 100 }))).toEqual([1200, 1200]);
+    expect(heights(2, 800, () => ({ width: 0, height: 100 }))).toEqual([1200, 1200]);
+  });
+
+  describe("with spreads at full size (Long Strip (Manga))", () => {
+    const page = { width: 1000, height: 1450 };
+    const spread = { width: 2000, height: 1450 };
+    const sizes =
+      (...all: (PageSize | undefined)[]) =>
+      (i: number) =>
+        all[i];
+
+    it("makes a spread as tall as the normal pages, and as wide as that takes", () => {
+      expect(pageBoxes(3, 800, sizes(page, spread, page), 1920)).toEqual([
+        { width: 800, height: 1160 },
+        { width: 1600, height: 1160 },
+        { width: 800, height: 1160 },
+      ]);
+    });
+
+    it("keeps it between the strip's width and the window's", () => {
+      expect(pageBoxes(2, 800, sizes(page, spread), 1200)[1]).toEqual({ width: 1200, height: 870 });
+      // no room to grow (a narrow window, or Strip width at "Window width"): as without
+      expect(pageBoxes(2, 800, sizes(page, spread), 800)[1]).toEqual({ width: 800, height: 580 });
+      // normal pages only just taller than wide, and a spread nearly square: never narrower
+      const square = { width: 1000, height: 1000 };
+      const nearly = { width: 1000, height: 999 };
+      expect(pageBoxes(2, 800, sizes(square, nearly), 1920)[1]!.width).toBeGreaterThanOrEqual(800);
+    });
+
+    it("leaves the spreads out of the typical ratio, also for the pages not loaded yet", () => {
+      const boxes = pageBoxes(5, 800, sizes(spread, spread, page, spread, undefined), 1920);
+      expect(boxes.map((b) => b.height)).toEqual([1160, 1160, 1160, 1160, 1160]);
+      // only spreads known: a manga page's ratio
+      expect(pageBoxes(2, 800, sizes(spread), 1920)).toEqual([
+        { width: 1655, height: 1200 },
+        { width: 800, height: 1200 },
+      ]);
+    });
+
+    it("leaves a wide image as wide as the strip in the webtoon strip, and in its median", () => {
+      expect(pageBoxes(3, 800, sizes(page, spread))).toEqual([
+        { width: 800, height: 1160 },
+        { width: 800, height: 580 },
+        { width: 800, height: 870 },
+      ]);
+    });
   });
 });
 

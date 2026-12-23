@@ -4,6 +4,7 @@ import type { ReadingDirection } from "../../utils/pagedNav";
 import {
   DIRECTION_LABELS,
   MODE_LABELS,
+  modeOptionLabel,
   modeOriginLabel,
   READER_MODES,
   READING_DIRECTIONS,
@@ -17,8 +18,8 @@ import ReaderPrefsFields from "./ReaderPrefsFields.vue";
 /**
  * The reader's settings sheet (step 11), from the toolbar's Settings button: "This manga" (its own
  * mode and direction, kept in its meta, each with "Use default", and a reset) and "All manga" (the global settings on
- * this device, as in Settings → Reader). It says where the mode shown comes from: the manga's own, its genres, its
- * source's name or the default. Esc or Close closes it; the reader's keys and wheel leave it alone meanwhile.
+ * this device, as in Settings -> Reader). It says where the mode shown comes from: the manga's own, a webtoon detected
+ * by its genres or its source's name, or the mode for manga. Esc or Close closes it; the reader's keys and wheel leave it alone meanwhile.
  */
 const props = defineProps<{
   mangaTitle: string;
@@ -26,7 +27,7 @@ const props = defineProps<{
   mode: ReaderMode;
   origin: ModeOrigin;
   direction: ReadingDirection;
-  /** What "Use default" gives this manga: the mode by genre, source or the global default, and the global direction. */
+  /** What "Use default" gives this manga: the mode for webtoons or for manga, and the global direction. */
   fallbackMode: ReaderMode;
   fallbackDirection: ReadingDirection;
   /** A manga setting that couldn't be saved. */
@@ -73,7 +74,7 @@ onMounted(() => closeButton.value?.focus());
       <h3 id="reader-settings-manga">This manga</h3>
       <p class="for">{{ mangaTitle }}</p>
       <div class="card">
-        <div class="row">
+        <div class="row mode">
           <label class="text" for="reader-manga-mode">
             <span>Mode</span>
             <span class="summary" data-testid="mode-origin">
@@ -87,8 +88,8 @@ onMounted(() => closeButton.value?.focus());
             :value="own.mode ?? ''"
             @change="emit('setMode', (value($event) || null) as ReaderMode | null)"
           >
-            <option value="">Default ({{ MODE_LABELS[fallbackMode] }})</option>
-            <option v-for="m in READER_MODES" :key="m" :value="m">{{ MODE_LABELS[m] }}</option>
+            <option value="">Default: {{ MODE_LABELS[fallbackMode] }}</option>
+            <option v-for="m in READER_MODES" :key="m" :value="m">{{ modeOptionLabel(m) }}</option>
           </select>
         </div>
         <div class="row">
@@ -106,7 +107,7 @@ onMounted(() => closeButton.value?.focus());
             :value="own.direction ?? ''"
             @change="emit('setDirection', (value($event) || null) as ReadingDirection | null)"
           >
-            <option value="">Default ({{ DIRECTION_LABELS[fallbackDirection] }})</option>
+            <option value="">Default: {{ DIRECTION_LABELS[fallbackDirection] }}</option>
             <option v-for="d in READING_DIRECTIONS" :key="d" :value="d">
               {{ DIRECTION_LABELS[d] }}
             </option>
@@ -212,6 +213,16 @@ h2 {
 
 .row + .row {
   border-top: 1px solid var(--color-border);
+}
+
+/* The modes' names are long: the dropdown goes below its label when they don't fit side by side. */
+.row.mode {
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.row.mode .text {
+  flex: 1 1 200px;
 }
 
 .text {

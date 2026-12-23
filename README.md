@@ -36,7 +36,7 @@ A step-by-step [user guide](https://james-tanuwidjaja.github.io/madoyomi/) with 
 - **Search all sources:** one search across all your anime sources, or all your manga sources, with results coming in source by source.
 - **Migrate:** move a title, or every title of a source, to another source, keeping its progress, categories and history.
 - **Updates and history:** check your library for new episodes and chapters, now or on a schedule; see what you watched or read last and resume it.
-- **The reader:** single page, double page or a webtoon strip, with zoom, saved progress, the next chapter following on, and a mode per manga.
+- **The reader:** single page, double page or a long strip (for webtoons, or for manga with a space between pages), with zoom, saved progress, the next chapter following on, a mode per manga, and default modes for manga and webtoons.
 - **Playback in mpv:** inside the Madoyomi window with its own controls (seek bar with chapters, skip, tracks, speed, subtitle delay, fullscreen), or in a separate mpv window with mpv's own (Settings → Player, "Play episodes"); a video picker with your last choice per source, subtitles and audio tracks, resume, the volume kept, and the next episode starting by itself.
 - **Downloads:** chapters as CBZ files and episodes as video files with their subtitles, to read and watch offline; optionally the next few downloaded ahead while you read or watch, and deleted once finished.
 - **Backups:** your library, progress, history, repos, extensions and settings in one file, now or on a schedule. Restores the library of a Mihon or Aniyomi backup too (an Aniyomi backup's anime included).

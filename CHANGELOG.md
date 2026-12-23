@@ -7,6 +7,9 @@ While pull requests come in, each change a user would notice gets a line under *
 ## Unreleased
 
 - Colour themes (Settings → General): Midnight, Plum, Lagoon, Camellia, Indigo and Graphite, besides the default. Each has a dark and a light version, so following Windows' dark or light mode keeps working. Midnight's dark version is pure black, for OLED screens.
+- Two Long Strip modes in the reader: Long Strip (Webtoon), where pages run together, and Long Strip (Manga), with a space between pages. They replace Webtoon and its Page gap setting. If Webtoon with Page gap on was your default mode, it is now Long Strip (Manga). A manga you had set to Webtoon yourself, or one detected as a webtoon, opens without the gap until you pick another mode for it or for webtoons.
+- In Long Strip (Manga), a two-page spread is as tall as the pages around it and wider than the strip, so its text stays readable.
+- A reading mode each for manga and for webtoons (Settings → Reader), and a switch to turn off detecting webtoons automatically.
 
 ## 0.5.1
 

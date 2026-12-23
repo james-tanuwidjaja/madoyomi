@@ -458,9 +458,14 @@ describe("ReaderView in the webtoon mode", () => {
     expect(wrapper.findAll('[data-testid="reader-modes"] button').map((b) => b.text())).toEqual([
       "Single",
       "Double",
-      "Webtoon",
+      "Webtoon Strip",
+      "Manga Strip",
     ]);
-    expect(modes()).toEqual(["true", "false", "false"]);
+    // the short names' full ones, as the tooltip and the accessible name
+    const manga = wrapper.find('[data-action="mode-longstrip-manga"]');
+    expect(manga.attributes("title")).toBe("Long Strip (Manga)");
+    expect(manga.attributes("aria-label")).toBe("Long Strip (Manga)");
+    expect(modes()).toEqual(["true", "false", "false", "false"]);
 
     await wrapper.find('[data-action="mode-webtoon"]').trigger("click");
     await flushPromises();
@@ -469,7 +474,7 @@ describe("ReaderView in the webtoon mode", () => {
     expect(paged().exists()).toBe(false);
     expect(stripEl().scrollTop).toBe(4 * 1200);
     expect(position()).toBe("4");
-    expect(modes()).toEqual(["false", "false", "true"]);
+    expect(modes()).toEqual(["false", "false", "true", "false"]);
     expect(wrapper.find('[data-action="direction"]').exists()).toBe(false);
 
     await scrollTo(6 * 1200 + 100);
@@ -590,6 +595,117 @@ describe("ReaderView in the webtoon mode", () => {
     await flushPromises();
     expect(wheel.defaultPrevented).toBe(false);
     expect(position()).toBe("0");
+  });
+});
+
+describe("ReaderView in Long Strip (Manga)", () => {
+  // As above, 1000 x 900 px: pages of 1200 px, and 16 px between them.
+  const STEP = 1216;
+  let now = 1000;
+  beforeEach(() => {
+    for (const [prop, value] of [
+      ["clientWidth", 1000],
+      ["clientHeight", 900],
+    ] as const) {
+      const before = Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop);
+      Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, get: () => value });
+      restore.push(() => {
+        if (before) Object.defineProperty(HTMLElement.prototype, prop, before);
+      });
+    }
+    now = 1000;
+    const spy = vi.spyOn(performance, "now").mockImplementation(() => now);
+    restore.push(() => spy.mockRestore());
+  });
+
+  const stripEl = () => wrapper.find('[data-testid="webtoon-reader"]').element as HTMLElement;
+  const images = () =>
+    wrapper.findAll('[data-testid="page-image"]').map((i) => i.attributes("alt"));
+  async function scrollTo(y: number) {
+    stripEl().scrollTop = y;
+    stripEl().dispatchEvent(new Event("scroll"));
+    await flushPromises();
+  }
+  async function wheelAt(t: number, deltaY: number, extra: WheelEventInit = {}) {
+    now = t;
+    const e = new WheelEvent("wheel", { deltaY, cancelable: true, bubbles: true, ...extra });
+    stripEl().dispatchEvent(e);
+    await flushPromises();
+    return e;
+  }
+
+  it("scrolls with the strip's keys, and past the end opens the next chapter", async () => {
+    useReaderStore().set({ mode: "longstrip-manga" });
+    await mountReader();
+    expect(wrapper.find('[data-testid="reader"]').attributes("data-mode")).toBe("longstrip-manga");
+    expect(wrapper.find('[data-action="direction"]').exists()).toBe(false);
+
+    await key("PageDown");
+    expect(stripEl().scrollTop).toBe(810);
+    await key("ArrowDown");
+    expect(stripEl().scrollTop).toBe(945);
+    await key("ArrowLeft"); // nothing in the strip
+    expect(stripEl().scrollTop).toBe(945);
+    await key("End");
+    expect(stripEl().scrollTop).toBe(9 * STEP);
+    expect(position()).toBe("9");
+
+    await scrollTo(10 * STEP);
+    expect(position()).toBe("10");
+    await key("PageDown");
+    expect(router.currentRoute.value.path).toBe("/manga/34/read/5002");
+  });
+
+  it("leaves the wheel to the strip, doesn't zoom, and goes on into the next chapter at the bottom", async () => {
+    useReaderStore().set({ mode: "longstrip-manga" });
+    await mountReader();
+    expect((await wheelAt(1000, 100)).defaultPrevented).toBe(false);
+    expect(position()).toBe("0");
+    expect((await wheelAt(1100, -100, { ctrlKey: true })).defaultPrevented).toBe(true);
+    expect(wrapper.find('[data-testid="zoom-layer"]').exists()).toBe(false);
+
+    await scrollTo(10 * STEP);
+    await wheelAt(2000, 100);
+    expect(router.currentRoute.value.path).toBe("/manga/34/read/5002");
+    await follow();
+    await flushPromises();
+    // the next chapter's strip, page 1 below its "Previous chapter" panel and the gap
+    expect(position()).toBe("0");
+    expect(stripEl().scrollTop).toBe(256);
+  });
+
+  it("switches between the two strips in place, with the pages around it still loaded", async () => {
+    useReaderStore().set({ mode: "webtoon" });
+    await mountReader();
+    await scrollTo(5 * 1200);
+    const before = images();
+    expect(before).toEqual(["Page 5", "Page 6", "Page 7", "Page 8"]);
+    const el = stripEl();
+    const fetched = assetCalls.length;
+
+    await key("m");
+    await wrapper.find('[data-action="mode-longstrip-manga"]').trigger("click");
+    await flushPromises();
+    expect(ops.setMangaMeta).toHaveBeenCalledWith(34, "madoyomi.reader.mode", "longstrip-manga");
+    expect(stripEl()).toBe(el);
+    // the point at the viewport's centre, 450 px down page 6, stays there
+    expect(el.scrollTop).toBe(5 * STEP);
+    expect(position()).toBe("5");
+    expect(images()).toEqual(before);
+    expect(assetCalls).toHaveLength(fetched);
+  });
+
+  it("shows a spread wider than the strip, and in the webtoon strip as wide as it", async () => {
+    for (let i = 0; i < 10; i++) loaderSizes.set(i, { width: 1000, height: 1500 });
+    loaderSizes.set(1, { width: 2000, height: 1500 });
+    useReaderStore().set({ mode: "longstrip-manga" });
+    await mountReader();
+    const style = () => (wrapper.find('[data-position="1"]').element as HTMLElement).style;
+    expect([style().left, style().width, style().height]).toEqual(["-100px", "1000px", "750px"]);
+
+    await wrapper.find('[data-action="mode-webtoon"]').trigger("click");
+    await flushPromises();
+    expect([style().left, style().width, style().height]).toEqual(["0px", "800px", "600px"]);
   });
 });
 
@@ -1039,6 +1155,22 @@ describe("ReaderView settings", () => {
     expect(paged().attributes("data-direction")).toBe("ltr");
   });
 
+  it("opens a detected webtoon in the mode for webtoons, and with the detection off in the mode for manga", async () => {
+    ops.fetchManga.mockResolvedValue(makeManga({ genre: ["Manhwa"] }));
+    useReaderStore().set({ mode: "double", webtoonMode: "longstrip-manga" });
+    await mountReader();
+    expect(reader().attributes("data-mode")).toBe("longstrip-manga");
+    expect(strip().exists()).toBe(true);
+
+    await wrapper.find('[data-action="settings"]').trigger("click");
+    await sheet().find('[data-pref="detectWebtoons"]').setValue(false);
+    await flushPromises();
+    expect(reader().attributes("data-mode")).toBe("double");
+    expect(sheet().find('[data-testid="mode-origin"]').text()).toBe(
+      "Double \u00b7 The mode for manga",
+    );
+  });
+
   it("opens the settings sheet from the toolbar; Esc closes it, and the reader's keys wait meanwhile", async () => {
     ops.fetchManga.mockResolvedValue(makeManga({ genre: ["Manhwa"] }));
     ops.fetchMangaReaderMeta.mockResolvedValue({
@@ -1050,7 +1182,9 @@ describe("ReaderView settings", () => {
     await wrapper.find('[data-action="settings"]').trigger("click");
     expect(sheet().exists()).toBe(true);
     expect(sheet().find('[data-testid="mode-origin"]').text()).toBe("Single · This manga's");
-    expect(sheet().find('[data-manga-pref="mode"]').text()).toContain("Default (Webtoon)");
+    expect(sheet().find('[data-manga-pref="mode"]').text()).toContain(
+      "Default: Long Strip (Webtoon)",
+    );
 
     await key("ArrowLeft");
     expect(position()).toBe("0");
@@ -1061,7 +1195,7 @@ describe("ReaderView settings", () => {
     expect(ops.deleteMangaMeta).toHaveBeenCalledWith(34, "madoyomi.reader.mode");
     expect(reader().attributes("data-mode")).toBe("webtoon");
     expect(sheet().find('[data-testid="mode-origin"]').text()).toBe(
-      "Webtoon · From the genre “Manhwa”",
+      "Long Strip (Webtoon) \u00b7 Detected as a webtoon from the genre \u201cManhwa\u201d",
     );
 
     await sheet().find('[data-manga-pref="direction"]').setValue("ltr");

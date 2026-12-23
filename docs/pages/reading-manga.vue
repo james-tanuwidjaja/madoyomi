@@ -31,16 +31,28 @@
       one page, for books whose spreads start on the other side.
     </li>
     <li>
-      <Ui>Webtoon</Ui>: the pages as one long strip that you scroll. <Ui>Page gap</Ui> adds space
-      between the pages.
+      <Ui>Long Strip (Webtoon)</Ui>, <Ui>Webtoon Strip</Ui> in the toolbar: the pages as one long
+      strip that you scroll, one running into the next.
+    </li>
+    <li>
+      <Ui>Long Strip (Manga)</Ui>, <Ui>Manga Strip</Ui> in the toolbar: the same strip with a space
+      between the pages. A two-page spread is as tall as the pages around it and wider than the
+      strip, up to the window's width, so its text stays readable.
     </li>
   </ul>
   <Shot src="/screenshots/reader-double.png" alt="Double mode" />
-  <Shot src="/screenshots/reader-webtoon.png" alt="Webtoon mode" />
+  <Shot src="/screenshots/reader-webtoon.png" alt="Long Strip (Webtoon) mode" />
   <p>
     <Ui>Right to left</Ui> / <Ui>Left to right</Ui> sets the reading direction of Single and Double.
     The mode and direction you pick in the toolbar are saved for that manga: each manga opens the
-    way you read it last. Long Strip, Webtoon, Manhwa and Manhua titles open in Webtoon by default.
+    way you read it last.
+  </p>
+  <p>
+    A manga you haven't picked a mode for opens in the mode for manga (Single at first), or, when
+    Madoyomi detects it as a webtoon, in the mode for webtoons (Long Strip (Webtoon) at first). It
+    counts as a webtoon when it has the genre Long Strip, Webtoon, Manhwa or Manhua, or comes from a
+    webtoon site. You can change both modes, or turn the detection off, in the
+    <RouterLink to="/guide/reading-manga#reader-settings">reader's settings</RouterLink>.
   </p>
   <Heading id="turning-pages">Turning pages</Heading>
   <table>
@@ -48,7 +60,7 @@
       <tr>
         <th>To</th>
         <th>Single and Double</th>
-        <th>Webtoon</th>
+        <th>Long Strip (both)</th>
       </tr>
     </thead>
     <tbody>
@@ -123,12 +135,15 @@
   <ul>
     <li>
       <Ui>This manga</Ui>: its own mode and direction, and <Ui>Reset</Ui> to go back to the
-      defaults.
+      defaults. Under <Ui>Mode</Ui> it says where the mode comes from, such as a genre that made it
+      a webtoon: pick another mode there if that's wrong.
     </li>
     <li>
-      <Ui>All manga</Ui>: the default mode and direction, <Ui>Page fit</Ui> (fit screen, width or
-      height, or original size), <Ui>Strip width</Ui> and <Ui>Page gap</Ui> for Webtoon, the
-      <Ui>Background</Ui> around the pages, and how many <Ui>Pages to preload</Ui>.
+      <Ui>All manga</Ui>: <Ui>Detect webtoons automatically</Ui>, the
+      <Ui>Reading mode for manga</Ui> and the <Ui>Reading mode for webtoons</Ui>, the default
+      direction, <Ui>Page fit</Ui> (fit screen, width or height, or original size),
+      <Ui>Strip width</Ui> for the Long Strip modes, the <Ui>Background</Ui> around the pages, and
+      how many <Ui>Pages to preload</Ui>. The same settings are in <Ui>Settings &rarr; Reader</Ui>.
     </li>
   </ul>
   <Shot src="/screenshots/reader-settings.png" alt="The reader's settings" />

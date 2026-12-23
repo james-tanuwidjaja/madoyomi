@@ -49,6 +49,8 @@ const items = () => wrapper.findAll("[data-position]");
 const item = (p: number) => wrapper.find(`[data-position="${p}"]`);
 const top = (p: number) => parseFloat((item(p).element as HTMLElement).style.top);
 const height = (p: number) => parseFloat((item(p).element as HTMLElement).style.height);
+const left = (p: number) => parseFloat((item(p).element as HTMLElement).style.left);
+const width = (p: number) => parseFloat((item(p).element as HTMLElement).style.width);
 const emitted = <T>(name: string) => (wrapper.emitted(name) ?? []).map((e) => e[0] as T);
 const last = <T>(name: string) => {
   const all = emitted<T>(name);
@@ -248,6 +250,121 @@ describe("WebtoonReader", () => {
     await flushPromises();
     expect(emitted("scrolled")).toHaveLength(1);
     expect(last("position")).toBe(10);
+  });
+
+  describe("with spreads at full size (Long Strip (Manga))", () => {
+    const PAGE = { width: 1000, height: 1500 };
+    const SPREAD = { width: 2000, height: 1500 };
+    const manga = { gap: 16, wideSpreads: true };
+
+    /** The strip in a window `w` px wide, with a resize to call after changing it. */
+    function windowWidth(w: number) {
+      let resized: (() => void) | null = null;
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(cb: () => void) {
+            resized = cb;
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      const set = (value: number) =>
+        Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+          configurable: true,
+          get: () => value,
+        });
+      set(w);
+      return async (next: number) => {
+        set(next);
+        resized!();
+        await flushPromises();
+      };
+    }
+
+    it("shows a spread as tall as the pages around it, extended evenly on both sides", async () => {
+      windowWidth(1920);
+      load(0, PAGE);
+      load(1, SPREAD);
+      load(2, PAGE);
+      await mountStrip({ ...manga, previousName: "Chapter 125" });
+      expect([left(1), width(1), height(1)]).toEqual([-400, 1600, 1200]);
+      // the other pages and the panels keep the strip's width and place
+      for (const p of [-1, 0, 2]) expect([left(p), width(p)]).toEqual([0, 800]);
+      expect(top(2)).toBe(240 + 3 * 16 + 2 * 1200);
+      expect(wrapper.find<HTMLElement>(".sizer").element.style.width).toBe("800px");
+    });
+
+    it("stops at the window's width, and stays in the strip in the webtoon strip or at window width", async () => {
+      load(0, PAGE);
+      load(1, SPREAD);
+      await mountStrip(manga); // 1000 px
+      expect([left(1), width(1), height(1)]).toEqual([-100, 1000, 750]);
+
+      await wrapper.setProps({ gap: 0, wideSpreads: false });
+      expect([left(1), width(1), height(1)]).toEqual([0, 800, 600]);
+
+      await wrapper.setProps({ ...manga, maxWidth: 0 });
+      expect([left(1), width(1), height(1)]).toEqual([0, 1000, 750]);
+    });
+
+    it("keeps the view still when a spread loads above it", async () => {
+      windowWidth(1200);
+      for (const p of [0, 1, 2, 4, 5, 6]) sizes.set(p, PAGE);
+      await mountStrip(manga);
+      await scrollTo(5 * 1216 + 100); // the centre is 550 px into page 5
+      sizes.set(3, SPREAD); // 1200 px wide, 900 tall: 300 px less than the estimate
+      await flushPromises();
+      expect(top(5)).toBe(5 * 1216 - 300);
+      expect(el().scrollTop).toBe(5 * 1216 + 100 - 300);
+      expect(last("position")).toBe(5);
+      expect(emitted("scrolled")).toHaveLength(1);
+    });
+
+    it("keeps the point at the centre still when a spread loads inside the view", async () => {
+      windowWidth(1200);
+      for (const p of [0, 1, 2, 4, 5, 6]) sizes.set(p, PAGE);
+      await mountStrip(manga);
+      await scrollTo(3 * 1216 + 150); // the centre is halfway down page 3
+      sizes.set(3, SPREAD);
+      await flushPromises();
+      expect(top(3) + 450 - el().scrollTop).toBe(VH / 2);
+      expect(emitted("scrolled")).toHaveLength(1);
+    });
+
+    it("keeps the point at the centre still on a resize that changes the spread's width", async () => {
+      const resize = windowWidth(1920);
+      for (const p of [0, 1, 2, 4, 5, 6]) sizes.set(p, PAGE);
+      sizes.set(3, SPREAD);
+      await mountStrip(manga);
+      await scrollTo(3 * 1216 + 150);
+      expect([width(3), height(3)]).toEqual([1600, 1200]);
+
+      await resize(1000);
+      expect([left(3), width(3), height(3)]).toEqual([-100, 1000, 750]);
+      expect(top(3) + 375 - el().scrollTop).toBe(VH / 2);
+      expect(emitted("scrolled")).toHaveLength(1);
+    });
+
+    it("keeps the point at the centre still when switching between the two strips", async () => {
+      windowWidth(1920);
+      for (const p of [0, 1, 2, 4, 5, 6]) sizes.set(p, PAGE);
+      sizes.set(3, SPREAD);
+      await mountStrip(manga);
+      await scrollTo(3 * 1216 + 150); // halfway down the spread
+
+      await wrapper.setProps({ gap: 0, wideSpreads: false });
+      await flushPromises();
+      expect(height(3)).toBe(600);
+      expect(top(3)).toBe(3600);
+      expect(el().scrollTop).toBe(3600 + 300 - VH / 2);
+
+      await wrapper.setProps(manga);
+      await flushPromises();
+      expect(el().scrollTop).toBe(3 * 1216 + 150);
+      expect(emitted("scrolled")).toHaveLength(1);
+    });
   });
 
   it("shows only the end panel for a chapter with no pages", async () => {

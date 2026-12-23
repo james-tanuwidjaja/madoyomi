@@ -79,8 +79,8 @@ const version = __APP_VERSION__;
         <RouterLink to="/guide/reading-manga" class="feature">
           <strong>The reader</strong>
           <span
-            >Single page, double page or a webtoon strip, with zoom, saved progress, the next
-            chapter following on, and a mode per manga.</span
+            >Single page, double page or a long strip, with zoom, saved progress, the next chapter
+            following on, and a mode per manga.</span
           >
         </RouterLink>
       </li>

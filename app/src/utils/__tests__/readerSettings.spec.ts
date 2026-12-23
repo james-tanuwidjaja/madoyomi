@@ -2,19 +2,22 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_READER_PREFS,
   genreToken,
+  isStrip,
   isWebtoonSource,
   MANGA_DIRECTION_KEY,
   MANGA_MODE_KEY,
+  modeOptionLabel,
   modeOriginLabel,
   parseMangaMeta,
   parseReaderPrefs,
+  READER_MODES,
   resolveDirection,
   resolveReaderMode,
   webtoonGenre,
 } from "../readerSettings";
 
 /* The reader's settings: the stored values read field by field, a manga's meta, and the mode by
-   the manga's own, its genres, its source's name and the global default. */
+   the manga's own, the mode for webtoons (its genres, its source's name) and the mode for manga. */
 
 describe("parseReaderPrefs", () => {
   it("gives the defaults for nothing, or for something that isn't an object", () => {
@@ -27,29 +30,32 @@ describe("parseReaderPrefs", () => {
     expect(
       parseReaderPrefs({
         mode: "webtoon",
+        detectWebtoons: false,
+        webtoonMode: "longstrip-manga",
         direction: "ltr",
         fit: "width",
         stripWidth: 1200,
-        pageGap: true,
         background: "white",
         preload: 8,
       }),
     ).toEqual({
       mode: "webtoon",
+      detectWebtoons: false,
+      webtoonMode: "longstrip-manga",
       direction: "ltr",
       fit: "width",
       stripWidth: 1200,
-      pageGap: true,
       background: "white",
       preload: 8,
     });
     expect(
       parseReaderPrefs({
         mode: "vertical",
+        detectWebtoons: "no",
+        webtoonMode: "strip",
         direction: "ttb",
         fit: "stretch",
         stripWidth: 700,
-        pageGap: "yes",
         background: "#123456",
         preload: 100,
         extra: 1,
@@ -63,13 +69,28 @@ describe("parseReaderPrefs", () => {
     });
   });
 
-  it("defaults to Single, right to left, fit screen, 800 px, no gap, dark, 4 pages", () => {
+  it("turns the page gap of 0.5.1 and before into Long Strip (Manga), and drops it", () => {
+    const gap = (o: object) => parseReaderPrefs({ ...o, pageGap: true });
+    expect(gap({ mode: "webtoon", stripWidth: 600 })).toEqual({
+      ...DEFAULT_READER_PREFS,
+      mode: "longstrip-manga",
+      stripWidth: 600,
+    });
+    // the gap did nothing in the paged modes
+    expect(gap({ mode: "double" })).toEqual({ ...DEFAULT_READER_PREFS, mode: "double" });
+    expect(gap({})).toEqual(DEFAULT_READER_PREFS);
+    expect(parseReaderPrefs({ mode: "webtoon", pageGap: false }).mode).toBe("webtoon");
+    expect(parseReaderPrefs({ mode: "webtoon", pageGap: "yes" }).mode).toBe("webtoon");
+  });
+
+  it("defaults to Single, webtoons detected and in their strip, right to left, fit screen, 800 px, dark, 4 pages", () => {
     expect(DEFAULT_READER_PREFS).toEqual({
       mode: "paged",
+      detectWebtoons: true,
+      webtoonMode: "webtoon",
       direction: "rtl",
       fit: "screen",
       stripWidth: 800,
-      pageGap: false,
       background: "dark",
       preload: 4,
     });
@@ -85,6 +106,9 @@ describe("parseMangaMeta", () => {
         { key: MANGA_DIRECTION_KEY, value: "ltr" },
       ]),
     ).toEqual({ mode: "double", direction: "ltr" });
+    expect(parseMangaMeta([{ key: MANGA_MODE_KEY, value: "longstrip-manga" }]).mode).toBe(
+      "longstrip-manga",
+    );
   });
 
   it("reads none, or an unknown value, as not set", () => {
@@ -125,8 +149,10 @@ describe("the mode by content", () => {
     expect(isWebtoonSource(undefined)).toBe(false);
   });
 
-  it("picks the manga's own mode first, then a genre, then the source, then the default", () => {
-    const base = { genres: ["Long Strip"], sourceName: "Webtoons.com", global: "double" as const };
+  const prefs = { mode: "double", detectWebtoons: true, webtoonMode: "webtoon" } as const;
+
+  it("picks the manga's own mode first, then a genre, then the source, then the mode for manga", () => {
+    const base = { genres: ["Long Strip"], sourceName: "Webtoons.com", prefs };
     expect(resolveReaderMode({ ...base, manga: "paged" })).toEqual({
       mode: "paged",
       origin: { kind: "manga" },
@@ -144,13 +170,49 @@ describe("the mode by content", () => {
         manga: null,
         genres: ["Fantasy"],
         sourceName: "Maple Manga",
-        global: "double",
+        prefs,
       }),
     ).toEqual({ mode: "double", origin: { kind: "default" } });
-    expect(resolveReaderMode({ manga: null, genres: [], global: "paged" })).toEqual({
+    expect(
+      resolveReaderMode({ manga: null, genres: [], prefs: { ...prefs, mode: "paged" } }),
+    ).toEqual({
       mode: "paged",
       origin: { kind: "default" },
     });
+  });
+
+  it("opens a detected webtoon in the mode for webtoons, whatever that is", () => {
+    const p = { ...prefs, webtoonMode: "longstrip-manga" } as const;
+    expect(resolveReaderMode({ manga: null, genres: ["Manhwa"], prefs: p })).toEqual({
+      mode: "longstrip-manga",
+      origin: { kind: "genre", genre: "Manhwa" },
+    });
+    expect(
+      resolveReaderMode({ manga: null, genres: [], sourceName: "Webtoons.com", prefs: p }).mode,
+    ).toBe("longstrip-manga");
+  });
+
+  it("detects nothing with the detection off: the manga's own mode, else the mode for manga", () => {
+    const off = { ...prefs, detectWebtoons: false };
+    const base = { genres: ["Long Strip"], sourceName: "Webtoons.com", prefs: off };
+    expect(resolveReaderMode({ ...base, manga: null })).toEqual({
+      mode: "double",
+      origin: { kind: "default" },
+    });
+    expect(resolveReaderMode({ ...base, manga: "webtoon" })).toEqual({
+      mode: "webtoon",
+      origin: { kind: "manga" },
+    });
+  });
+
+  it("knows the strips from the paged modes, and tells them apart in a dropdown", () => {
+    expect(READER_MODES.filter(isStrip)).toEqual(["webtoon", "longstrip-manga"]);
+    expect(READER_MODES.map(modeOptionLabel)).toEqual([
+      "Single",
+      "Double",
+      "Long Strip (Webtoon): pages run together",
+      "Long Strip (Manga): a space between pages",
+    ]);
   });
 
   it("takes the manga's direction, else the global one", () => {
@@ -160,10 +222,12 @@ describe("the mode by content", () => {
 
   it("says where a mode came from", () => {
     expect(modeOriginLabel({ kind: "manga" })).toBe("This manga's");
-    expect(modeOriginLabel({ kind: "genre", genre: "Manhwa" })).toBe("From the genre “Manhwa”");
-    expect(modeOriginLabel({ kind: "source", source: "Webtoons.com" })).toBe(
-      "From the source (Webtoons.com)",
+    expect(modeOriginLabel({ kind: "genre", genre: "Manhwa" })).toBe(
+      "Detected as a webtoon from the genre \u201cManhwa\u201d",
     );
-    expect(modeOriginLabel({ kind: "default" })).toBe("The default");
+    expect(modeOriginLabel({ kind: "source", source: "Webtoons.com" })).toBe(
+      "Detected as a webtoon from the source (Webtoons.com)",
+    );
+    expect(modeOriginLabel({ kind: "default" })).toBe("The mode for manga");
   });
 });

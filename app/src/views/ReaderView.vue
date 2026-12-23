@@ -47,7 +47,7 @@ import {
   spreadPagesToLoad,
 } from "../utils/doublePage";
 import { panKeyDirection, zoomKeyAction } from "../utils/zoom";
-import { BACKGROUND_COLORS } from "../utils/readerSettings";
+import { BACKGROUND_COLORS, isStrip } from "../utils/readerSettings";
 import ErrorNotice from "../components/ErrorNotice.vue";
 import PagedReader from "../components/reader/PagedReader.vue";
 import ReaderSettings from "../components/reader/ReaderSettings.vue";
@@ -64,7 +64,8 @@ import WebtoonReader from "../components/reader/WebtoonReader.vue";
  * pages around the reader, at most 4 at a time, and the backend prefetches the next block and, near the end, the
  * next chapter's first pages.
  *
- * The webtoon mode (`WebtoonReader`), switched from the toolbar for the session. The strip reports the page
+ * The two Long Strip modes (one `WebtoonReader`: they differ in the space between pages and in the size of a two-page
+ * spread, so switching between them keeps the strip and its place). The strip reports the page
  * at its top as the position, and the pages to load around its viewport, which replace the paged ±N; the wheel
  * scrolls it natively, the keys scroll it by a line or a screen, and past its ends they open the next or previous
  * chapter. Switching modes keeps the page.
@@ -79,8 +80,8 @@ import WebtoonReader from "../components/reader/WebtoonReader.vue";
  *
  * The settings. The mode and the direction are the manga's own (its meta), else by its genres and its
  * source's name (the mode), else the global defaults on this device (useMangaReaderSettings); the reader waits for
- * them before it shows a page. The toolbar's mode and direction switches save this manga's own; the page gap is
- * global and Shift is for the session. The settings sheet (the toolbar's Settings) sets both. The page fit, the
+ * them before it shows a page. The toolbar's mode and direction switches save this manga's own;
+ * Shift is for the session. The settings sheet (the toolbar's Settings) sets both. The page fit, the
  * strip's width, the background and the preload count are global: a fit that makes a page bigger than the window
  * scrolls it with the wheel and the keys before the page turns.
  *
@@ -104,6 +105,7 @@ const settings = useMangaReaderSettings(
   () => manga.data.value ?? null,
 );
 const mode = computed(() => settings.mode.value);
+const inStrip = computed(() => isStrip(mode.value));
 const direction = computed(() => settings.direction.value);
 /** The manga and its own settings are in (or couldn't be read): the mode won't change under the reader. */
 const modeReady = computed(
@@ -235,7 +237,8 @@ watch(position, (p) => {
  * would stand for the new pages, and the loader dropped the page held ahead as outside it.
  */
 const webtoonWindow = ref<{ chapterId: number; pages: number[] } | null>(null);
-watch(mode, () => {
+// Not between the two strips: it is the same one, and it reports its window only when that changes.
+watch(inStrip, () => {
   webtoonWindow.value = null;
 });
 /** The double-page mode's pages to load (the spread, the pages after it and before it). */
@@ -261,7 +264,7 @@ const loader = usePageLoader({
   pages,
   position: () => position.value ?? 0,
   wanted: () =>
-    mode.value === "webtoon"
+    inStrip.value
       ? webtoonWindow.value?.chapterId === props.chapterId
         ? webtoonWindow.value.pages
         : null
@@ -437,9 +440,10 @@ function onKey(event: KeyboardEvent) {
     stats.value = !stats.value;
     return;
   }
-  if (mode.value !== "webtoon" && (zoomKey(event) || scrollKey(event))) return;
-  const action: KeyAction | WebtoonKeyAction | null =
-    mode.value === "webtoon" ? webtoonKeyAction(event) : keyAction(event, direction.value);
+  if (!inStrip.value && (zoomKey(event) || scrollKey(event))) return;
+  const action: KeyAction | WebtoonKeyAction | null = inStrip.value
+    ? webtoonKeyAction(event)
+    : keyAction(event, direction.value);
   if (!action) return;
   event.preventDefault();
   switch (action) {
@@ -524,7 +528,7 @@ const pageEdgeWheel = createEdgeWheel();
 function onWheel(event: WheelEvent) {
   if ((event.target as Element | null)?.closest?.("[data-reader-sheet]")) return;
   const dy = wheelPixels(event.deltaY, event.deltaMode, window.innerHeight);
-  if (mode.value === "webtoon") {
+  if (inStrip.value) {
     // The strip scrolls natively; at its bottom (top) a new gesture goes on into the next (previous) chapter.
     if (event.ctrlKey) {
       event.preventDefault();
@@ -648,14 +652,15 @@ watch(
       {{ backend.ready ? `Loading ${chapterName}…` : "Waiting for the backend…" }}
     </p>
     <WebtoonReader
-      v-else-if="mode === 'webtoon'"
+      v-else-if="inStrip"
       :key="`strip-${chapterId}`"
       ref="strip"
       :position="position"
       :page-count="pageCount"
       :page-state="loader.state"
       :page-size="loader.size"
-      :gap="reader.prefs.pageGap ? PAGE_GAP : 0"
+      :gap="mode === 'longstrip-manga' ? PAGE_GAP : 0"
+      :wide-spreads="mode === 'longstrip-manga'"
       :max-width="reader.prefs.stripWidth"
       :preload="reader.prefs.preload"
       :chapter-name="chapterName"
@@ -700,7 +705,6 @@ watch(
       :page-count="pageCount"
       :direction="direction"
       :mode="mode"
-      :page-gap="reader.prefs.pageGap"
       :shift="reader.shift"
       :spread="currentSpread"
       :has-previous="neighbours.hasPrevious"
@@ -712,7 +716,6 @@ watch(
       @next-chapter="openChapter('next')"
       @toggle-direction="settings.setDirection(direction === 'rtl' ? 'ltr' : 'rtl')"
       @set-mode="settings.setMode($event)"
-      @toggle-page-gap="reader.togglePageGap()"
       @toggle-shift="reader.toggleShift()"
       @toggle-fullscreen="fullscreen.toggle()"
       @open-settings="openSheet"

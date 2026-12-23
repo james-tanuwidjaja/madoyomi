@@ -1,22 +1,28 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { ReadingDirection } from "../../utils/pagedNav";
-import { MODE_LABELS, READER_MODES, type ReaderMode } from "../../utils/readerSettings";
+import {
+  isStrip,
+  MODE_LABELS,
+  MODE_SHORT_LABELS,
+  READER_MODES,
+  type ReaderMode,
+} from "../../utils/readerSettings";
 
 /**
  * The reader's toolbar (a first step 11): back to the manga and the chapter's name at the top; the
  * previous and next chapter, the page slider with "12 / 92", the reading direction and fullscreen at the bottom.
- * Reading right to left, the slider fills from the right and the chapter buttons swap sides, as in Mihon. It
- * has the mode switch (paged / webtoon) and, in the webtoon mode, the page gap; the direction is the paged mode's
- * only, and the webtoon slider fills from the left. Settings opens the settings sheet.
+ * Reading right to left, the slider fills from the right and the chapter buttons swap sides, as in Mihon. The
+ * direction is the paged modes' only; in the strips the slider fills from the left. Settings opens the settings sheet.
  *
- * Three modes in a segmented control (Single, Double, Webtoon); the direction in both paged modes, and in
- * the double-page one "Shift" and a spread's label ("4–5 / 92"). A mouse click on a button leaves the focus where it
- * was (the reader), so Space then turns the page instead of pressing the button again; Tab still reaches every
+ * The four modes in a segmented control, the strips under short names (the full one is the tooltip and the accessible
+ * name): with the full ones, Double's buttons don't fit one row in the default window (1280 px). The direction in both
+ * paged modes, and in the double-page one "Shift" and a spread's label ("4-5 / 92"). A mouse click on a button leaves
+ * the focus where it was (the reader), so Space then turns the page instead of pressing the button again; Tab still reaches every
  * button, and Space or Enter presses the focused one. The slider gives the focus back once a pointer lets it go.
  *
- * The mode and the direction are the manga's (the reader saves a switch as this manga's own), the page gap
- * the global one; Shift stays for the session. "Settings" opens the reader's settings sheet.
+ * The mode and the direction are the manga's (the reader saves a switch as this manga's own);
+ * Shift stays for the session. "Settings" opens the reader's settings sheet.
  */
 const props = defineProps<{
   mangaTitle: string;
@@ -26,7 +32,6 @@ const props = defineProps<{
   pageCount: number;
   direction: ReadingDirection;
   mode: ReaderMode;
-  pageGap: boolean;
   /** The double-page "shift by one". */
   shift: boolean;
   /** The spread shown (its first and last page), in the double-page mode. */
@@ -43,13 +48,12 @@ const emit = defineEmits<{
   nextChapter: [];
   toggleDirection: [];
   setMode: [mode: ReaderMode];
-  togglePageGap: [];
   toggleShift: [];
   toggleFullscreen: [];
   openSettings: [];
 }>();
 
-const paged = computed(() => props.mode !== "webtoon");
+const paged = computed(() => !isStrip(props.mode));
 /** The slider's and the buttons' order: the reading direction in the paged modes, top to bottom (left) in the strip. */
 const flow = computed(() => (paged.value ? props.direction : "ltr"));
 
@@ -128,21 +132,13 @@ function releaseSlider(event: Event) {
         class="btn seg"
         :data-action="`mode-${m}`"
         :aria-pressed="mode === m"
+        :aria-label="MODE_LABELS[m]"
+        :title="MODE_SHORT_LABELS[m] === MODE_LABELS[m] ? undefined : MODE_LABELS[m]"
         @click="emit('setMode', m)"
       >
-        {{ MODE_LABELS[m] }}
+        {{ MODE_SHORT_LABELS[m] }}
       </button>
     </div>
-    <button
-      v-if="mode === 'webtoon'"
-      type="button"
-      class="btn"
-      data-action="page-gap"
-      :aria-pressed="pageGap"
-      @click="emit('togglePageGap')"
-    >
-      {{ pageGap ? "Page gap: on" : "Page gap: off" }}
-    </button>
     <button
       v-if="mode === 'double'"
       type="button"
