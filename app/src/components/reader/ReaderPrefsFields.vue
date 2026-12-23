@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useReaderStore } from "../../stores/reader";
+import { AUTO_SCROLL_SPEED, PAGE_TIMER } from "../../utils/autoScroll";
 import type { ReadingDirection } from "../../utils/pagedNav";
 import {
   BACKGROUND_LABELS,
@@ -27,7 +28,7 @@ const props = defineProps<{ idPrefix: string }>();
 const reader = useReaderStore();
 
 const id = (name: string) => `${props.idPrefix}-${name}`;
-const value = (e: Event) => (e.target as HTMLSelectElement).value;
+const value = (e: Event) => (e.target as HTMLSelectElement | HTMLInputElement).value;
 </script>
 
 <template>
@@ -180,6 +181,65 @@ const value = (e: Event) => (e.target as HTMLSelectElement).value;
       </select>
     </div>
     <div class="row">
+      <label class="text" :for="id('auto-scroll-speed')">
+        <span>Auto-scroll speed</span>
+        <span class="summary">Long Strip: Space starts and pauses it.</span>
+      </label>
+      <span class="range">
+        <input
+          :id="id('auto-scroll-speed')"
+          type="range"
+          data-pref="autoScrollSpeed"
+          :min="AUTO_SCROLL_SPEED.min"
+          :max="AUTO_SCROLL_SPEED.max"
+          :step="AUTO_SCROLL_SPEED.step"
+          :value="reader.prefs.autoScrollSpeed"
+          :aria-valuetext="`${reader.prefs.autoScrollSpeed} pixels per second`"
+          @input="reader.set({ autoScrollSpeed: Number(value($event)) })"
+        />
+        <span class="amount">{{ reader.prefs.autoScrollSpeed }} px/s</span>
+      </span>
+    </div>
+    <div class="row">
+      <label class="text" :for="id('page-seconds')">
+        <span>Page timer</span>
+        <span class="summary">
+          Single and Double pages: Space starts and pauses turning the page by itself.
+        </span>
+      </label>
+      <span class="range">
+        <input
+          :id="id('page-seconds')"
+          type="range"
+          data-pref="pageSeconds"
+          :min="PAGE_TIMER.min"
+          :max="PAGE_TIMER.max"
+          :step="PAGE_TIMER.step"
+          :value="reader.prefs.pageSeconds"
+          :aria-valuetext="`${reader.prefs.pageSeconds} seconds per page`"
+          @input="reader.set({ pageSeconds: Number(value($event)) })"
+        />
+        <span class="amount">{{ reader.prefs.pageSeconds }} s</span>
+      </span>
+    </div>
+    <div class="row">
+      <label class="text" :for="id('auto-next-chapter')">
+        <span>Go on into the next chapter</span>
+        <span class="summary">
+          Auto-scroll and the page timer wait a moment at a chapter's end, then open the next one.
+          Off, they stop there.
+        </span>
+      </label>
+      <input
+        :id="id('auto-next-chapter')"
+        type="checkbox"
+        class="check"
+        data-pref="autoNextChapter"
+        :checked="reader.prefs.autoNextChapter"
+        @change="reader.set({ autoNextChapter: ($event.target as HTMLInputElement).checked })"
+      />
+    </div>
+    <div class="row">
       <div class="text">
         <span>Reset</span>
         <span class="summary">These settings back to their defaults. Each manga's own stay.</span>
@@ -231,6 +291,24 @@ const value = (e: Event) => (e.target as HTMLSelectElement).value;
 
 .field {
   flex: none;
+}
+
+.range {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.range input {
+  width: 120px;
+  accent-color: var(--color-accent);
+}
+
+.amount {
+  min-width: 8ch;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .check {

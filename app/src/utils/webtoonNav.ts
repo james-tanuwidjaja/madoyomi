@@ -279,6 +279,32 @@ export function stripPagesToLoad(
   return out;
 }
 
+/**
+ * How far auto-scroll may go now: to the strip's end, or to where the first page in view that isn't loaded has to be
+ * waited for. A loading page waits with its top at the viewport's middle (or where it is, once it covers the middle),
+ * a failed one with its message, in the page's middle, there. One the user has scrolled past holds nothing up.
+ */
+export function autoScrollLimit(
+  layout: StripLayout,
+  scrollTop: number,
+  viewportHeight: number,
+  statusOf: (index: number) => "loading" | "loaded" | "error" | undefined,
+): number {
+  const half = viewportHeight / 2;
+  const middle = scrollTop + half;
+  const [a, b] = itemsBetween(layout, scrollTop, scrollTop + viewportHeight);
+  for (let p = Math.max(a, 0); p <= Math.min(b, layout.pageCount - 1); p++) {
+    const status = statusOf(p);
+    if (status === "loaded") continue;
+    const start = itemStart(layout, p);
+    const height = itemHeight(layout, p);
+    const line = status === "error" ? start + height / 2 : start;
+    if (line >= middle - 1) return Math.max(line - half, scrollTop);
+    if (status !== "error" && start + height > middle) return scrollTop;
+  }
+  return maxScroll(layout, viewportHeight);
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Keys
 
@@ -286,9 +312,9 @@ export type WebtoonKeyAction =
   Exclude<KeyAction, "next" | "previous"> | "lineDown" | "lineUp" | "screenDown" | "screenUp";
 
 /**
- * The keys in the strip: ↓ and ↑ scroll a little, Page Down, Page Up and Space (Shift+Space back) a screen; Home and
- * End go to the first and last page, [ and ] to the previous and next chapter, M toggles the toolbar, F fullscreen,
- * Esc out (the paged reader's). ← and → do nothing here: the strip has no reading direction.
+ * The keys in the strip: Down and Up scroll a little, Page Down, Page Up and S (Shift+S back) a screen; Home and End go
+ * to the first and last page, [ and ] to the previous and next chapter, Space starts and pauses auto-scroll, M toggles
+ * the toolbar, F fullscreen, Esc out (the paged reader's). Left and Right do nothing here: the strip has no reading direction.
  */
 export function webtoonKeyAction(e: KeyLike): WebtoonKeyAction | null {
   if (e.ctrlKey || e.altKey || e.metaKey) return null;
@@ -301,8 +327,8 @@ export function webtoonKeyAction(e: KeyLike): WebtoonKeyAction | null {
       return "screenDown";
     case "PageUp":
       return "screenUp";
-    case " ":
-    case "Spacebar":
+    case "s":
+    case "S":
       return e.shiftKey ? "screenUp" : "screenDown";
     case "ArrowLeft":
     case "ArrowRight":

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import type { PageSize, PageState } from "../../composables/usePageLoader";
+import type { AutoScrollStep } from "../../utils/autoScroll";
 import {
   anchorAt,
   atStripEnd,
+  autoScrollLimit,
   itemHeight,
   itemsBetween,
   itemStart,
@@ -40,6 +42,10 @@ import PageFailure from "./PageFailure.vue";
  * It is both Long Strip modes: they differ in the `gap` and in `wideSpreads` (a two-page spread as tall as the pages
  * around it, wider than the strip on both sides, up to the window's width), so switching between them is a new layout
  * of the same strip and keeps the place.
+ *
+ * `autoScroll(px)` is one frame of the reader's auto-scroll. Its scroll is a third kind: it moves the anchor as the
+ * user's does (else the strip would jump back when a page's size arrives), but isn't reported as `scrolled` (the toolbar
+ * can stay open meanwhile). It waits for a page that isn't loaded, and while the user scrolls, then goes on from there.
  *
  * The width (`maxWidth`) and the load window (`preload`) are settings. A new width is a new layout, so the
  * anchor holds the point at the viewport's centre as it does for a resize. The colours follow the reader's background
@@ -182,6 +188,44 @@ function seek(position: number) {
   applyAnchor();
 }
 
+/**
+ * Auto-scroll keeps off until then (performance.now()): the wheel and the keys scroll smoothly, over several frames,
+ * and a scrollTop set meanwhile would cut that short.
+ */
+let userScrollUntil = -Infinity;
+const USER_SCROLL_MS = 150;
+
+function userScrolls() {
+  userScrollUntil = performance.now() + USER_SCROLL_MS;
+}
+
+/** Auto-scroll's exact place: the browser rounds scrollTop to device pixels, so slow steps added to that would stall. */
+let exact = 0;
+
+/** Scrolls on by `px`, up to a page that has to be waited for. */
+function autoScroll(px: number): AutoScrollStep {
+  const el = scroller.value;
+  if (!el || !ready.value || performance.now() < userScrollUntil) return "waiting";
+  if (atStripEnd(layout.value, scrollTop.value, viewport.height)) return "end";
+  // Not where it left the strip: the user scrolled, or the anchor moved it when a page's size arrived.
+  if (Math.abs(el.scrollTop - exact) > 1.5) exact = el.scrollTop;
+  const limit = autoScrollLimit(
+    layout.value,
+    exact,
+    viewport.height,
+    (i) => props.pageState(i)?.status,
+  );
+  const to = Math.min(exact + px, limit);
+  if (to <= exact) return "waiting";
+  exact = to;
+  const before = el.scrollTop;
+  el.scrollTop = to;
+  if (el.scrollTop !== before) programmatic = el.scrollTop;
+  scrollTop.value = el.scrollTop;
+  anchor = anchorAt(layout.value, el.scrollTop, viewport.height, 0.5);
+  return "moved";
+}
+
 function onScroll() {
   const el = scroller.value;
   if (!el) return;
@@ -190,6 +234,7 @@ function onScroll() {
   programmatic = null;
   scrollTop.value = y;
   if (own) return;
+  userScrolls();
   anchor = anchorAt(layout.value, y, viewport.height, 0.5);
   emit("scrolled");
 }
@@ -211,6 +256,7 @@ function scrollStep(kind: "line" | "screen", dir: 1 | -1): boolean {
   if (dir > 0 && atStripEnd(layout.value, scrollTop.value, viewport.height)) return false;
   if (dir < 0 && scrollTop.value <= 1) return false;
   const top = dir * scrollAmount(kind, viewport.height);
+  userScrolls();
   if (typeof el.scrollBy === "function") el.scrollBy({ top, behavior: "smooth" });
   else {
     el.scrollTop = el.scrollTop + top;
@@ -228,7 +274,7 @@ function edges(): { top: boolean; bottom: boolean } {
   };
 }
 
-defineExpose({ scrollStep, edges });
+defineExpose({ scrollStep, edges, autoScroll });
 
 // The pages' sizes, the window or the gap changed: the anchor goes back on its line. The strip's own scrollTop moves
 // at once (so the page shown is never read from the old offset in the new layout), the element's once the DOM has
@@ -289,6 +335,7 @@ onBeforeUnmount(() => observer?.disconnect());
     :data-shown="shown"
     :data-blank="blank"
     @scroll.passive="onScroll"
+    @wheel.passive="userScrolls"
     @click="emit('menu')"
   >
     <div class="sizer" :style="{ width: `${width}px`, height: `${layout.total}px` }">

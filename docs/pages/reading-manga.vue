@@ -70,18 +70,17 @@
           click the right third (the left third reading right to left), <kbd>&rarr;</kbd> (<kbd
             >&larr;</kbd
           >
-          right to left), <kbd>&darr;</kbd>, <kbd>Page Down</kbd>, <kbd>Space</kbd>, or the mouse
-          wheel
+          right to left), <kbd>&darr;</kbd>, <kbd>Page Down</kbd>, <kbd>S</kbd>, or the mouse wheel
         </td>
-        <td>scroll, <kbd>&darr;</kbd>, <kbd>Page Down</kbd>, <kbd>Space</kbd></td>
+        <td>scroll, <kbd>&darr;</kbd>, <kbd>Page Down</kbd>, <kbd>S</kbd></td>
       </tr>
       <tr>
         <td>Previous page</td>
         <td>
           the other third, the other arrow, <kbd>&uarr;</kbd>, <kbd>Page Up</kbd>,
-          <kbd>Shift</kbd>+<kbd>Space</kbd>
+          <kbd>Shift</kbd>+<kbd>S</kbd>
         </td>
-        <td>scroll up, <kbd>&uarr;</kbd>, <kbd>Page Up</kbd></td>
+        <td>scroll up, <kbd>&uarr;</kbd>, <kbd>Page Up</kbd>, <kbd>Shift</kbd>+<kbd>S</kbd></td>
       </tr>
       <tr>
         <td>First or last page</td>
@@ -94,6 +93,11 @@
         <td>the same</td>
       </tr>
       <tr>
+        <td>Start or pause reading hands-free</td>
+        <td><kbd>Space</kbd> or <Ui>Page timer</Ui></td>
+        <td><kbd>Space</kbd> or <Ui>Auto-scroll</Ui></td>
+      </tr>
+      <tr>
         <td>Fullscreen</td>
         <td><kbd>F</kbd> or <Ui>Fullscreen</Ui></td>
         <td>the same</td>
@@ -101,6 +105,37 @@
     </tbody>
   </table>
   <p>The slider in the bottom toolbar jumps to any page.</p>
+  <Heading id="auto-scroll">Read hands-free</Heading>
+  <p>
+    Press <kbd>Space</kbd>, or the button at the right of the top toolbar, to start. Press it again
+    to pause.
+  </p>
+  <ul>
+    <li>
+      In both Long Strip modes, <Ui>Auto-scroll</Ui> scrolls the strip at the speed you set, in
+      pixels per second.
+    </li>
+    <li>
+      In Single and Double, <Ui>Page timer</Ui> turns the page after the seconds you set. A page
+      bigger than the window scrolls a screen at a time first.
+    </li>
+  </ul>
+  <p>
+    The slider beside the button changes the speed, also while it runs (<kbd>M</kbd> shows the
+    toolbar without pausing). Madoyomi remembers it. The mouse wheel and the keys still work: it
+    goes on from where you moved to. It waits for a page that is still loading or that failed, and
+    the screen stays on while it runs.
+  </p>
+  <p>
+    A click in the page pauses it and shows the toolbar (in Single and Double, a click in the
+    middle: the sides still turn the page). Opening the settings, dragging the page slider and
+    minimizing the window pause it too.
+  </p>
+  <p>
+    At a chapter's end it waits a moment, then goes on into the next chapter. To stop there instead,
+    turn off <Ui>Go on into the next chapter</Ui> in the
+    <RouterLink to="/guide/reading-manga#reader-settings">reader's settings</RouterLink>.
+  </p>
   <Heading id="zoom">Zoom</Heading>
   <p>In Single and Double:</p>
   <ul>
@@ -142,8 +177,10 @@
       <Ui>All manga</Ui>: <Ui>Detect webtoons automatically</Ui>, the
       <Ui>Reading mode for manga</Ui> and the <Ui>Reading mode for webtoons</Ui>, the default
       direction, <Ui>Page fit</Ui> (fit screen, width or height, or original size),
-      <Ui>Strip width</Ui> for the Long Strip modes, the <Ui>Background</Ui> around the pages, and
-      how many <Ui>Pages to preload</Ui>. The same settings are in <Ui>Settings &rarr; Reader</Ui>.
+      <Ui>Strip width</Ui> for the Long Strip modes, the <Ui>Background</Ui> around the pages, how
+      many <Ui>Pages to preload</Ui>, and the <Ui>Auto-scroll speed</Ui>, the
+      <Ui>Page timer</Ui> and <Ui>Go on into the next chapter</Ui> for reading hands-free. The same
+      settings are in <Ui>Settings &rarr; Reader</Ui>.
     </li>
   </ul>
   <Shot src="/screenshots/reader-settings.png" alt="The reader's settings" />

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   anchorAt,
   atStripEnd,
+  autoScrollLimit,
   createEdgeWheel,
   DEFAULT_PAGE_RATIO,
   estimateRatio,
@@ -236,8 +237,12 @@ describe("the keys", () => {
     expect(webtoonKeyAction({ key: "ArrowUp" })).toBe("lineUp");
     expect(webtoonKeyAction({ key: "PageDown" })).toBe("screenDown");
     expect(webtoonKeyAction({ key: "PageUp" })).toBe("screenUp");
-    expect(webtoonKeyAction({ key: " " })).toBe("screenDown");
-    expect(webtoonKeyAction({ key: " ", shiftKey: true })).toBe("screenUp");
+    expect(webtoonKeyAction({ key: "s" })).toBe("screenDown");
+    expect(webtoonKeyAction({ key: "S", shiftKey: true })).toBe("screenUp");
+    expect(webtoonKeyAction({ key: "S" })).toBe("screenDown"); // Caps Lock
+    expect(webtoonKeyAction({ key: " " })).toBe("autoScroll");
+    expect(webtoonKeyAction({ key: " ", shiftKey: true })).toBeNull();
+    expect(webtoonKeyAction({ key: "s", ctrlKey: true })).toBeNull();
     expect(webtoonKeyAction({ key: "ArrowLeft" })).toBeNull();
     expect(webtoonKeyAction({ key: "ArrowRight" })).toBeNull();
   });
@@ -304,5 +309,33 @@ describe("stripWindow and the preload count", () => {
     expect(stripWindow(900, 2).minAhead).toBe(2);
     expect(stripWindow(900, 8)).toEqual({ behind: 900, ahead: 1800, minAhead: 6, max: 16 });
     expect(stripWindow(900, 12)).toEqual({ behind: 900, ahead: 1800, minAhead: 10, max: 16 });
+  });
+});
+
+describe("how far auto-scroll may go", () => {
+  // Pages of 1200 px, a viewport of 900: its middle is 450 below its top.
+  const l = strip([1200, 1200, 1200]);
+  type Status = "loading" | "loaded" | "error" | undefined;
+  const limit = (y: number, ...status: Status[]) => autoScrollLimit(l, y, VH, (i) => status[i]);
+
+  it("goes to the strip's end when the pages in view are loaded", () => {
+    expect(limit(0, "loaded")).toBe(3600);
+    expect(limit(2600, "loading", "loading", "loaded")).toBe(3600);
+  });
+
+  it("stops with a loading page's top at the middle, and stays while the page covers it", () => {
+    expect(limit(500, "loaded", "loading")).toBe(750);
+    expect(limit(750, "loaded", undefined)).toBe(750);
+    expect(limit(1300, "loaded", "loading")).toBe(1300);
+    expect(limit(0, "loading")).toBe(0);
+  });
+
+  it("stops with a failed page's message at the middle, and goes on once the user is past it", () => {
+    expect(limit(500, "loaded", "error")).toBe(1350);
+    expect(limit(1400, "loaded", "error", "loaded")).toBe(3600);
+  });
+
+  it("goes on past a loading page the user has scrolled to the end of", () => {
+    expect(limit(2000, "loaded", "loading", "loaded")).toBe(3600);
   });
 });

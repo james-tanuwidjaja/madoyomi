@@ -367,6 +367,103 @@ describe("WebtoonReader", () => {
     });
   });
 
+  describe("auto-scroll", () => {
+    let now: number;
+    const strip = () =>
+      wrapper.vm as unknown as {
+        autoScroll: (px: number) => string;
+        scrollStep: (k: "line" | "screen", d: 1 | -1) => boolean;
+      };
+
+    beforeEach(() => {
+      now = 1000;
+      vi.spyOn(performance, "now").mockImplementation(() => now);
+      for (let i = 0; i < 10; i++) load(i, { width: 800, height: 1200 });
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    /** One frame, with the scroll event the browser sends when it moved the strip. */
+    async function frame(px: number) {
+      const before = el().scrollTop;
+      const step = strip().autoScroll(px);
+      if (el().scrollTop !== before) el().dispatchEvent(new Event("scroll"));
+      await flushPromises();
+      return step;
+    }
+
+    it("moves on by fractions of a pixel though the browser rounds, without a scroll of the user's", async () => {
+      await mountStrip();
+      let y = 0;
+      Object.defineProperty(el(), "scrollTop", {
+        configurable: true,
+        get: () => y,
+        set: (v: number) => (y = Math.round(v)),
+      });
+      for (let i = 0; i < 100; i++) expect(await frame(0.3)).toBe("moved");
+      expect(y).toBe(30);
+      expect(wrapper.emitted("scrolled")).toBeUndefined();
+    });
+
+    it("reports the page as it goes", async () => {
+      await mountStrip();
+      for (let i = 0; i < 13; i++) await frame(100);
+      expect(last("position")).toBe(1);
+    });
+
+    it("goes on from the corrected place when a page above gets its real size", async () => {
+      await mountStrip();
+      await scrollTo(5000);
+      now += 1000;
+      await frame(100); // the centre is 750 px into page 4
+      sizes.set(2, { width: 800, height: 1600 }); // 400 px more
+      await flushPromises();
+      expect(el().scrollTop).toBe(5500);
+      await frame(10);
+      expect(el().scrollTop).toBe(5510);
+      expect(emitted("scrolled")).toHaveLength(1);
+    });
+
+    it("keeps off while the user scrolls with the wheel or a key, then goes on from there", async () => {
+      await mountStrip();
+      await frame(100);
+      el().dispatchEvent(new WheelEvent("wheel", { deltaY: 100 }));
+      expect(await frame(100)).toBe("waiting");
+      now += 100;
+      await scrollTo(400); // the smooth scroll's own events
+      now += 100;
+      expect(await frame(100)).toBe("waiting");
+      now += 100;
+      expect(await frame(100)).toBe("moved");
+      expect(el().scrollTop).toBe(500);
+
+      strip().scrollStep("screen", 1);
+      expect(await frame(100)).toBe("waiting");
+      now += 200;
+      await frame(1);
+      expect(el().scrollTop).toBe(500 + 810 + 1);
+    });
+
+    it("waits for a page that isn't loaded, and goes on once it is", async () => {
+      states.set(1, { status: "loading" });
+      await mountStrip();
+      await frame(700);
+      await frame(100);
+      expect(el().scrollTop).toBe(750); // page 2's top at the viewport's middle
+      expect(await frame(100)).toBe("waiting");
+      load(1);
+      await flushPromises();
+      expect(await frame(100)).toBe("moved");
+      expect(el().scrollTop).toBe(850);
+    });
+
+    it("says when it is at the strip's end", async () => {
+      await mountStrip({ pageCount: 2 });
+      expect(await frame(5000)).toBe("moved");
+      expect(el().scrollTop).toBe(2400);
+      expect(await frame(100)).toBe("end");
+    });
+  });
+
   it("shows only the end panel for a chapter with no pages", async () => {
     await mountStrip({ pageCount: 0 });
     const positions = () => items().map((i) => i.attributes("data-position"));

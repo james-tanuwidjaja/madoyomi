@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { AUTO_SCROLL_SPEED, PAGE_TIMER } from "../../utils/autoScroll";
 import type { ReadingDirection } from "../../utils/pagedNav";
 import {
   isStrip,
@@ -18,8 +19,12 @@ import {
  * The four modes in a segmented control, the strips under short names (the full one is the tooltip and the accessible
  * name): with the full ones, Double's buttons don't fit one row in the default window (1280 px). The direction in both
  * paged modes, and in the double-page one "Shift" and a spread's label ("4-5 / 92"). A mouse click on a button leaves
- * the focus where it was (the reader), so Space then turns the page instead of pressing the button again; Tab still reaches every
- * button, and Space or Enter presses the focused one. The slider gives the focus back once a pointer lets it go.
+ * the focus where it was (the reader), so Space then starts or pauses auto-scroll instead of pressing the button again;
+ * Tab still reaches every button, and Space or Enter presses the focused one. The sliders give the focus back once a
+ * pointer lets them go.
+ *
+ * Auto-scroll is at the end of the top bar, where there is room: its speed (px per second in the strips, seconds per
+ * page in Single and Double, where it is the page timer) and its start and pause.
  *
  * The mode and the direction are the manga's (the reader saves a switch as this manga's own);
  * Shift stays for the session. "Settings" opens the reader's settings sheet.
@@ -39,6 +44,12 @@ const props = defineProps<{
   hasPrevious: boolean;
   hasNext: boolean;
   fullscreen: boolean;
+  /** Whether auto-scroll (or the page timer) runs. */
+  running: boolean;
+  /** Its speed in the strips, px per second. */
+  speed: number;
+  /** Its time per page in Single and Double, seconds. */
+  pageSeconds: number;
 }>();
 
 const emit = defineEmits<{
@@ -51,6 +62,9 @@ const emit = defineEmits<{
   toggleShift: [];
   toggleFullscreen: [];
   openSettings: [];
+  toggleAutoScroll: [];
+  setSpeed: [pxPerSecond: number];
+  setPageSeconds: [seconds: number];
 }>();
 
 const paged = computed(() => !isStrip(props.mode));
@@ -73,6 +87,33 @@ function onSlider(event: Event) {
   emit("seek", Number((event.target as HTMLInputElement).value) - 1);
 }
 
+/** The auto-scroll slider: the strip's speed, or the page timer's seconds. */
+const pace = computed(() =>
+  paged.value
+    ? {
+        range: PAGE_TIMER,
+        value: props.pageSeconds,
+        name: "Page timer",
+        label: "Seconds per page",
+        text: `${props.pageSeconds} s`,
+        spoken: `${props.pageSeconds} seconds per page`,
+      }
+    : {
+        range: AUTO_SCROLL_SPEED,
+        value: props.speed,
+        name: "Auto-scroll",
+        label: "Auto-scroll speed",
+        text: `${props.speed} px/s`,
+        spoken: `${props.speed} pixels per second`,
+      },
+);
+
+function onPace(event: Event) {
+  const v = Number((event.target as HTMLInputElement).value);
+  if (paged.value) emit("setPageSeconds", v);
+  else emit("setSpeed", v);
+}
+
 /** A mouse click on a button doesn't take the focus from the reader (keyboard focus still reaches it). */
 function keepFocus(event: MouseEvent) {
   if ((event.target as Element | null)?.closest("button")) event.preventDefault();
@@ -90,6 +131,32 @@ function releaseSlider(event: Event) {
       ← {{ mangaTitle }}
     </button>
     <span class="chapter" data-testid="reader-chapter">{{ chapterName }}</span>
+    <div class="auto" role="group" :aria-label="pace.name" data-testid="auto-scroll">
+      <input
+        class="pace"
+        type="range"
+        :min="pace.range.min"
+        :max="pace.range.max"
+        :step="pace.range.step"
+        :value="pace.value"
+        :aria-label="pace.label"
+        :aria-valuetext="pace.spoken"
+        data-testid="auto-scroll-pace"
+        @input="onPace"
+        @pointerup="releaseSlider"
+      />
+      <span class="amount" data-testid="auto-scroll-amount">{{ pace.text }}</span>
+      <button
+        type="button"
+        class="btn"
+        data-action="auto-scroll"
+        :aria-label="`${running ? 'Pause' : 'Start'} ${paged ? 'the page timer' : 'auto-scroll'}`"
+        :title="`${running ? 'Pause' : 'Start'} (Space)`"
+        @click="emit('toggleAutoScroll')"
+      >
+        {{ running ? "Pause" : pace.name }}
+      </button>
+    </div>
   </header>
   <footer class="bar bottom" :class="flow" data-testid="reader-bottom" @mousedown="keepFocus">
     <button
@@ -250,6 +317,30 @@ function releaseSlider(event: Event) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.auto {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.pace {
+  width: 120px;
+  accent-color: var(--color-accent);
+}
+
+.amount {
+  min-width: 8ch;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* The same width for its two names, so the slider doesn't move when it starts. */
+.auto .btn {
+  min-width: 100px;
 }
 
 .slider {

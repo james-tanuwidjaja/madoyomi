@@ -86,6 +86,9 @@ describe("ReaderSettings", () => {
     await wrapper.find('[data-pref="detectWebtoons"]').setValue(false);
     await wrapper.find('[data-pref="background"]').setValue("gray");
     await wrapper.find('[data-pref="preload"]').setValue("12");
+    await wrapper.find('[data-pref="autoScrollSpeed"]').setValue("240");
+    await wrapper.find('[data-pref="pageSeconds"]').setValue("25");
+    await wrapper.find('[data-pref="autoNextChapter"]').setValue(false);
     expect({ ...r.prefs }).toEqual({
       mode: "double",
       direction: "ltr",
@@ -95,7 +98,12 @@ describe("ReaderSettings", () => {
       webtoonMode: "longstrip-manga",
       background: "gray",
       preload: 12,
+      autoScrollSpeed: 240,
+      pageSeconds: 25,
+      autoNextChapter: false,
     });
+    expect(wrapper.text()).toContain("240 px/s");
+    expect(wrapper.text()).toContain("25 s");
     expect(JSON.parse(localStorage.getItem(READER_PREFS_KEY)!)).toMatchObject({ preload: 12 });
 
     await wrapper.find('[data-action="reset-reader-prefs"]').trigger("click");

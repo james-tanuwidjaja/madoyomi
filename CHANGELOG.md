@@ -10,6 +10,8 @@ While pull requests come in, each change a user would notice gets a line under *
 - Two Long Strip modes in the reader: Long Strip (Webtoon), where pages run together, and Long Strip (Manga), with a space between pages. They replace Webtoon and its Page gap setting. If Webtoon with Page gap on was your default mode, it is now Long Strip (Manga). A manga you had set to Webtoon yourself, or one detected as a webtoon, opens without the gap until you pick another mode for it or for webtoons.
 - In Long Strip (Manga), a two-page spread is as tall as the pages around it and wider than the strip, so its text stays readable.
 - A reading mode each for manga and for webtoons (Settings → Reader), and a switch to turn off detecting webtoons automatically.
+- Read hands-free: auto-scroll in the Long Strip modes, at a speed you can change while it runs, and a page timer that turns the page in Single and Double. Space or the button in the reader's top bar starts and pauses it, and it goes on into the next chapter unless you turn that off. The screen stays on meanwhile.
+- The reader's keys changed: Space now starts and pauses auto-scroll or the page timer, and S does what Space did (the next page, or a screen down in a Long Strip; Shift+S goes back).
 
 ## 0.5.1
 

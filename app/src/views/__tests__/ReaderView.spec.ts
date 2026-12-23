@@ -244,7 +244,7 @@ describe("ReaderView", () => {
     expect(position()).toBe("1");
     await key("ArrowRight");
     expect(position()).toBe("0");
-    await key(" ");
+    await key("s");
     await key("PageDown");
     expect(position()).toBe("2");
     await key("End");
@@ -878,7 +878,7 @@ describe("ReaderView zoom and pan", () => {
     await mountReader();
     await key("=", { ctrlKey: true });
     expect(zoom()).toBe(1.25);
-    await key(" ");
+    await key("s");
     expect(position()).toBe("1");
     expect(zoom()).toBe(1);
 
@@ -1297,7 +1297,7 @@ describe("ReaderView page fit", () => {
     expect(paged().classes()).toContain("scrollable");
     expect(layer()).toContain("translate(0px, 350px) scale(1)");
 
-    await key(" ");
+    await key("s");
     expect(position()).toBe("0");
     expect(layer()).toContain("translate(0px, -280px)");
     await key("ArrowDown");
@@ -1319,7 +1319,7 @@ describe("ReaderView page fit", () => {
     await flushPromises();
     expect(position()).toBe("0");
     expect(layer()).toContain("translate(0px, 250px)");
-    await key(" ");
+    await key("s");
     expect(layer()).toContain("translate(0px, -350px)");
     // a new gesture at the bottom turns the page
     await new Promise((r) => setTimeout(r, 220));
@@ -1331,7 +1331,7 @@ describe("ReaderView page fit", () => {
   it("goes back to the start view when the fit changes after a pan", async () => {
     useReaderStore().set({ fit: "width" });
     await mountReader();
-    await key(" ");
+    await key("s");
     expect(layer()).toContain("translate(0px, -280px)");
 
     useReaderStore().set({ fit: "screen" });
@@ -1345,7 +1345,7 @@ describe("ReaderView page fit", () => {
     await mountReader();
     expect(paged().attributes("data-fit")).toBe("screen");
     expect(paged().classes()).not.toContain("scrollable");
-    await key(" ");
+    await key("s");
     expect(position()).toBe("1");
   });
 });
@@ -1433,5 +1433,274 @@ describe("ReaderView, the neighbours' opening pages held ahead", () => {
     expect(callsFor("/api/v1/manga/34/chapter/2/page/4")).toBe(1);
     expect(callsFor("/api/v1/manga/34/chapter/2/page/5")).toBe(1);
     expect(callsFor("/api/v1/manga/34/chapter/2/page/0")).toBe(0);
+  });
+});
+
+describe("ReaderView, hands-free", () => {
+  let locks: { released: boolean }[];
+  let visibility: DocumentVisibilityState;
+
+  beforeEach(() => {
+    for (const [prop, value] of [
+      ["clientWidth", 1000],
+      ["clientHeight", 900],
+    ] as const) {
+      const before = Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop);
+      Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, get: () => value });
+      restore.push(() => {
+        if (before) Object.defineProperty(HTMLElement.prototype, prop, before);
+      });
+    }
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance"] });
+    restore.push(() => vi.useRealTimers());
+    locks = [];
+    const request = async () => {
+      const lock = {
+        released: false,
+        release: async () => {
+          lock.released = true;
+        },
+      };
+      locks.push(lock);
+      return lock;
+    };
+    Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request } });
+    visibility = "visible";
+    const seen = vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
+    restore.push(() => {
+      delete (navigator as { wakeLock?: unknown }).wakeLock;
+      seen.mockRestore();
+    });
+  });
+
+  /** Frames for `ms`, with the scroll events the browser sends and the page following the route. */
+  async function run(ms: number) {
+    for (let t = 0; t < ms; t += 100) {
+      const before = strip().exists() ? top() : 0;
+      vi.advanceTimersByTime(100);
+      if (strip().exists() && top() !== before) strip().element.dispatchEvent(new Event("scroll"));
+      await flushPromises();
+      const at = Number(router.currentRoute.value.params.chapterId);
+      if (at && at !== (wrapper.props() as { chapterId: number }).chapterId) {
+        await follow();
+        await flushPromises();
+      }
+    }
+  }
+  const strip = () => wrapper.find('[data-testid="webtoon-reader"]');
+  const top = () => (strip().element as HTMLElement).scrollTop;
+  const toolbar = () => wrapper.find('[data-testid="reader-bottom"]').exists();
+  const button = () => wrapper.find('[data-action="auto-scroll"]');
+  const chapter = () => router.currentRoute.value.params.chapterId;
+
+  async function mountStrip(prefs = {}, ...args: Parameters<typeof mountReader>) {
+    useReaderStore().set({ mode: "webtoon", ...prefs });
+    await mountReader(...args);
+  }
+
+  it("scrolls the strip at the speed set, started and paused with Space, off when the reader opens", async () => {
+    await mountStrip({ autoScrollSpeed: 200 });
+    await run(1000);
+    expect(top()).toBe(0);
+
+    await key(" ");
+    expect(toolbar()).toBe(false);
+    await run(2000);
+    expect(top()).toBeGreaterThan(380);
+    expect(top()).toBeLessThanOrEqual(400);
+    // a held key doesn't start and pause it over and over
+    await key(" ", { repeat: true });
+    const y = top();
+    await run(500);
+    expect(top()).toBeGreaterThan(y + 80);
+
+    await key(" ");
+    const paused = top();
+    await run(1000);
+    expect(top()).toBe(paused);
+  });
+
+  it("keeps the toolbar open to change the speed while it runs, and remembers the speed", async () => {
+    await mountStrip();
+    expect(button().text()).toBe("Auto-scroll");
+    await button().trigger("click");
+    expect(button().text()).toBe("Pause");
+    await run(1000);
+    expect(toolbar()).toBe(true);
+    const slow = top();
+
+    await wrapper.find('[data-testid="auto-scroll-pace"]').setValue("400");
+    expect(wrapper.find('[data-testid="auto-scroll-amount"]').text()).toBe("400 px/s");
+    expect(JSON.parse(localStorage.getItem("madoyomi.reader")!)).toMatchObject({
+      autoScrollSpeed: 400,
+    });
+    await run(1000);
+    expect(top() - slow).toBeGreaterThan(3.5 * slow);
+    expect(toolbar()).toBe(true);
+  });
+
+  it("saves the progress, loads and prefetches on the way, and runs on into the next chapter", async () => {
+    chapters = chapters.map((c) => ({ ...c, pageCount: 6 }));
+    await mountStrip({ autoScrollSpeed: 600 });
+    await key(" ");
+    await run(13_000); // 6 pages of 1200 px
+    expect(ops.updateChapter).toHaveBeenCalledWith(5001, { lastPageRead: 5, isRead: true });
+    expect(assetCalls.some((c) => c.path.endsWith("/chapter/1/page/5"))).toBe(true);
+    expect(ops.prefetchChapterPages).toHaveBeenCalledWith(5002, 0, 5);
+    expect(position()).toBe("6");
+    expect(chapter()).toBe("5001"); // the pause on the end panel
+
+    await run(3000);
+    expect(chapter()).toBe("5002");
+    const y = top();
+    await run(1000);
+    expect(top()).toBeGreaterThan(y + 400);
+  });
+
+  it("stops at the chapter's end when it isn't to go on; Space there opens the next one", async () => {
+    await mountStrip({ autoScrollSpeed: 600, autoNextChapter: false }, 5001, "?page=10");
+    await key(" ");
+    await run(6000);
+    expect(position()).toBe("10");
+    expect(chapter()).toBe("5001");
+    expect(locks.every((l) => l.released)).toBe(true);
+
+    await key(" ");
+    await follow(); // the app's router-view follows before the next frame
+    await flushPromises();
+    await run(1000);
+    expect(chapter()).toBe("5002");
+    expect(top()).toBeGreaterThan(240 + 400);
+  });
+
+  it("stops at the end of the last chapter", async () => {
+    await mountStrip({ autoScrollSpeed: 600 }, 5003, "?page=10");
+    await key(" ");
+    await run(6000);
+    expect(chapter()).toBe("5003");
+    await key("m");
+    expect(button().text()).toBe("Auto-scroll");
+  });
+
+  it("pauses on a click with the toolbar shown, on the settings sheet, the page slider and a hidden window", async () => {
+    await mountStrip();
+    const running = () => locks.some((l) => !l.released);
+    await key(" ");
+    expect(running()).toBe(true);
+    await strip().trigger("click");
+    await flushPromises();
+    expect(running()).toBe(false);
+    expect(toolbar()).toBe(true);
+    // paused, a click hides the toolbar as before
+    await strip().trigger("click");
+    expect(toolbar()).toBe(false);
+
+    await key("m");
+    for (const pause of [
+      () => wrapper.find('[data-testid="page-slider"]').setValue("3"),
+      async () => {
+        await wrapper.find('[data-action="settings"]').trigger("click");
+        await key("Escape");
+      },
+      async () => {
+        await key("m"); // the toolbar shows again with the window
+        visibility = "hidden";
+        document.dispatchEvent(new Event("visibilitychange"));
+        visibility = "visible";
+        document.dispatchEvent(new Event("visibilitychange"));
+      },
+    ]) {
+      await button().trigger("click");
+      await flushPromises();
+      expect(running()).toBe(true);
+      await pause();
+      await flushPromises();
+      expect(running()).toBe(false);
+      expect(button().text()).toBe("Auto-scroll");
+    }
+  });
+
+  it("goes on from where a key scrolled", async () => {
+    await mountStrip();
+    await key(" ");
+    await key("s");
+    expect(top()).toBe(810);
+    await run(1000);
+    expect(top()).toBeGreaterThan(810 + 60);
+    expect(top()).toBeLessThan(810 + 100);
+  });
+
+  it("turns the pages in Single by its timer, from when a page is loaded, and into the next chapter", async () => {
+    useReaderStore().set({ pageSeconds: 5 });
+    autoResolve = false;
+    await mountReader(5001, "?page=9");
+    expect(button().text()).toBe("Page timer");
+    await button().trigger("click");
+    await run(8000);
+    expect(position()).toBe("8"); // still loading
+    autoResolve = true;
+    assetCalls.forEach((c) => c.resolve());
+    await flushPromises();
+    await run(4800);
+    expect(position()).toBe("8");
+    await run(400);
+    expect(position()).toBe("9");
+    expect(toolbar()).toBe(true);
+
+    await run(5000);
+    expect(position()).toBe("10");
+    expect(chapter()).toBe("5001");
+    await run(3200);
+    expect(chapter()).toBe("5002");
+    await run(5200);
+    expect(position()).toBe("1");
+  });
+
+  it("starts the timer over when the reader turns a page itself; a side click turns, the middle pauses", async () => {
+    useReaderStore().set({ pageSeconds: 5 });
+    await mountReader();
+    await key(" ");
+    await run(4000);
+    await clickAt(50); // forward, right to left
+    expect(position()).toBe("1");
+    await run(4000);
+    expect(position()).toBe("1");
+    await run(1200);
+    expect(position()).toBe("2");
+
+    await clickAt(450);
+    await new Promise((r) => setTimeout(r, CLICK_DELAY_MS + 20));
+    await flushPromises();
+    expect(toolbar()).toBe(true);
+    expect(button().text()).toBe("Page timer");
+    await run(6000);
+    expect(position()).toBe("2");
+  });
+
+  it("turns spread by spread in Double, and waits while zoomed in", async () => {
+    useReaderStore().set({ mode: "double", pageSeconds: 5 });
+    await mountReader();
+    await key(" ");
+    await run(5200);
+    expect(position()).toBe("1");
+    await run(5000);
+    expect(position()).toBe("3");
+    await key("=", { ctrlKey: true });
+    await run(12_000);
+    expect(position()).toBe("3");
+    await key("0", { ctrlKey: true });
+    await run(5200);
+    expect(position()).toBe("5");
+  });
+
+  it("pauses between a strip and the paged modes, not between the strips", async () => {
+    await mountStrip();
+    await button().trigger("click");
+    await wrapper.find('[data-action="mode-longstrip-manga"]').trigger("click");
+    await flushPromises();
+    expect(button().text()).toBe("Pause");
+    await wrapper.find('[data-action="mode-paged"]').trigger("click");
+    await flushPromises();
+    expect(button().text()).toBe("Page timer");
   });
 });

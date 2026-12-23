@@ -1,10 +1,11 @@
+import { AUTO_SCROLL_SPEED, PAGE_TIMER, parseInRange } from "./autoScroll";
 import type { ReadingDirection } from "./pagedNav";
 
 /*
  * The reader's settings, pure so they are unit-tested without a store or the API:
  * - global ones, kept on this device (`stores/reader.ts`, one JSON value in `localStorage`): the modes for manga and
  *   for webtoons, whether webtoons are detected, the default direction, the page fit of the paged modes, the strip's
- *   width, the background and the preload count;
+ *   width, the background, the preload count, and auto-scroll's speed, page timer and what it does at a chapter's end;
  * - per-manga ones, kept in the manga's meta (upstream's `setMangaMeta`, strings only; they go into backups): the mode
  *   and the direction, as in Mihon.
  *
@@ -70,6 +71,12 @@ export interface ReaderPrefs {
   stripWidth: number;
   background: ReaderBackground;
   preload: number;
+  /** Auto-scroll in the strips, px per second. */
+  autoScrollSpeed: number;
+  /** The page timer of Single and Double, seconds per page. */
+  pageSeconds: number;
+  /** At a chapter's end, auto-scroll and the page timer go on into the next one (else they stop). */
+  autoNextChapter: boolean;
 }
 
 export const DEFAULT_READER_PREFS: Readonly<ReaderPrefs> = Object.freeze({
@@ -81,6 +88,9 @@ export const DEFAULT_READER_PREFS: Readonly<ReaderPrefs> = Object.freeze({
   stripWidth: 800,
   background: "dark",
   preload: 4,
+  autoScrollSpeed: AUTO_SCROLL_SPEED.default,
+  pageSeconds: PAGE_TIMER.default,
+  autoNextChapter: true,
 });
 
 function oneOf<T>(values: readonly T[], v: unknown): v is T {
@@ -112,6 +122,9 @@ export function parseReaderPrefs(raw: unknown): ReaderPrefs {
     stripWidth: oneOf(STRIP_WIDTHS, r.stripWidth) ? r.stripWidth : d.stripWidth,
     background: oneOf(READER_BACKGROUNDS, r.background) ? r.background : d.background,
     preload: oneOf(PRELOAD_COUNTS, r.preload) ? r.preload : d.preload,
+    autoScrollSpeed: parseInRange(r.autoScrollSpeed, AUTO_SCROLL_SPEED),
+    pageSeconds: parseInRange(r.pageSeconds, PAGE_TIMER),
+    autoNextChapter: typeof r.autoNextChapter === "boolean" ? r.autoNextChapter : d.autoNextChapter,
   };
 }
 

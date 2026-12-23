@@ -37,6 +37,9 @@ describe("parseReaderPrefs", () => {
         stripWidth: 1200,
         background: "white",
         preload: 8,
+        autoScrollSpeed: 250,
+        pageSeconds: 25,
+        autoNextChapter: false,
       }),
     ).toEqual({
       mode: "webtoon",
@@ -47,6 +50,9 @@ describe("parseReaderPrefs", () => {
       stripWidth: 1200,
       background: "white",
       preload: 8,
+      autoScrollSpeed: 250,
+      pageSeconds: 25,
+      autoNextChapter: false,
     });
     expect(
       parseReaderPrefs({
@@ -58,6 +64,9 @@ describe("parseReaderPrefs", () => {
         stripWidth: 700,
         background: "#123456",
         preload: 100,
+        autoScrollSpeed: 5000,
+        pageSeconds: "10",
+        autoNextChapter: "yes",
         extra: 1,
       }),
     ).toEqual(DEFAULT_READER_PREFS);
@@ -83,7 +92,7 @@ describe("parseReaderPrefs", () => {
     expect(parseReaderPrefs({ mode: "webtoon", pageGap: "yes" }).mode).toBe("webtoon");
   });
 
-  it("defaults to Single, webtoons detected and in their strip, right to left, fit screen, 800 px, dark, 4 pages", () => {
+  it("defaults to Single, webtoons detected and in their strip, right to left, fit screen, 800 px, dark, 4 pages, 100 px/s, 10 s", () => {
     expect(DEFAULT_READER_PREFS).toEqual({
       mode: "paged",
       detectWebtoons: true,
@@ -93,6 +102,9 @@ describe("parseReaderPrefs", () => {
       stripWidth: 800,
       background: "dark",
       preload: 4,
+      autoScrollSpeed: 100,
+      pageSeconds: 10,
+      autoNextChapter: true,
     });
   });
 });
