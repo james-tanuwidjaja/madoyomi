@@ -196,6 +196,13 @@ describe("UpdatesView", () => {
     expect(wrapper.find('[data-action="update-library"]').exists()).toBe(true);
   });
 
+  it("says that checks run when the app opens while the schedule is off", async () => {
+    settings = { ...settings, checkOnOpen: true };
+    await mountUpdates();
+    expect(wrapper.text()).toContain("Checks when Madoyomi opens");
+    expect(wrapper.text()).not.toContain("Scheduled checks are off");
+  });
+
   it("says when there is nothing new yet", async () => {
     lists.anime = [];
     await mountUpdates();

@@ -86,6 +86,7 @@ export const STOP_LIBRARY_UPDATE_MUTATION = /* GraphQL */ `
 
 const SETTINGS_FIELDS = `
   intervalHours
+  checkOnOpen
   skipCompleted
   skipUnseen
   skipNotStarted
@@ -103,6 +104,7 @@ export const LIBRARY_UPDATE_SETTINGS_QUERY = /* GraphQL */ `
 export const SET_LIBRARY_UPDATE_SETTINGS_MUTATION = /* GraphQL */ `
   mutation SetLibraryUpdateSettings(
     $intervalHours: Int
+    $checkOnOpen: Boolean
     $skipCompleted: Boolean
     $skipUnseen: Boolean
     $skipNotStarted: Boolean
@@ -111,6 +113,7 @@ export const SET_LIBRARY_UPDATE_SETTINGS_MUTATION = /* GraphQL */ `
     setLibraryUpdateSettings(
       input: {
         intervalHours: $intervalHours
+        checkOnOpen: $checkOnOpen
         skipCompleted: $skipCompleted
         skipUnseen: $skipUnseen
         skipNotStarted: $skipNotStarted

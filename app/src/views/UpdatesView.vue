@@ -49,7 +49,8 @@ const failures = computed(() => failuresOf(check.data.value, kind.value));
 const schedule = computed(() => {
   const s = settings.data.value;
   if (!s) return null;
-  if (s.intervalHours === 0) return "Scheduled checks are off";
+  if (s.intervalHours === 0)
+    return s.checkOnOpen ? "Checks when Madoyomi opens" : "Scheduled checks are off";
   const next = check.data.value?.nextScheduledAt;
   return next
     ? `Every ${s.intervalHours} h, next at ${clockTime(Number(next))}`
@@ -106,7 +107,7 @@ function opened(item: UpdatesItem) {
       <p>No new {{ what }} yet.</p>
       <p class="muted">
         Update library checks the sources of your library's {{ kind }} for new {{ what }}; they show
-        up here. Settings → Updates can run it on a schedule.
+        up here. Settings &rarr; Updates can run it on a schedule or when Madoyomi opens.
       </p>
       <RouterLink to="/settings" class="btn">Update settings</RouterLink>
     </div>

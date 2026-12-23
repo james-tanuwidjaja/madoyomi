@@ -15,6 +15,8 @@ While pull requests come in, each change a user would notice gets a line under *
 - Restoring a Mihon, Komikku or Aniyomi backup can bring its extensions too: "Find extensions" in the restore dialog looks for the sources your titles need, in the repos you added and in those of the backup's you tick. Nothing from the backup is contacted, added or installed unless you pick it.
 - Restoring a backup no longer adds a repo whose signing key isn't the one in the backup any more; it tells you instead.
 - Your own video files in your library: choose their folders under Settings → Local videos, then find them in Browse → Local videos (on the anime side). They play with resume, history and watched marks like anything else, with the subtitle files next to them. Madoyomi only reads your files and never changes or deletes them.
+- Check for new episodes and chapters when Madoyomi opens (Settings → Updates, off by default). It works with the schedule on or off, and is skipped if a check finished in the last hour.
+- The schedule now checks at fixed times by your PC's clock instead of counting from the last check: every 6 hours is midnight, 6 AM, noon and 6 PM, every 12 hours is midnight and noon, and every 24 hours is midnight. A time that passed while Madoyomi was closed is still caught up once, shortly after it opens.
 
 ## 0.5.1
 

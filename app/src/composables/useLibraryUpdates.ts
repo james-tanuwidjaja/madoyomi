@@ -31,6 +31,7 @@ export const UPDATES_PAGE = 50;
 
 export const DEFAULT_LIBRARY_UPDATE_SETTINGS: LibraryUpdateSettings = {
   intervalHours: 0,
+  checkOnOpen: false,
   skipCompleted: true,
   skipUnseen: false,
   skipNotStarted: false,

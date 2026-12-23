@@ -916,7 +916,7 @@ export interface LibraryCheckEntry {
  */
 export interface LibraryCheck {
   running: boolean;
-  trigger: "MANUAL" | "SCHEDULED" | null;
+  trigger: "MANUAL" | "SCHEDULED" | "APP_OPENED" | null;
   startedAt: LongString;
   finishedAt: LongString;
   total: number;
@@ -937,8 +937,10 @@ export interface LibraryCheck {
 
 /** Settings → Updates, kept by the backend for both kinds. */
 export interface LibraryUpdateSettings {
-  /** Hours between scheduled checks; 0: off. */
+  /** Hours between scheduled checks, at fixed times from midnight; 0: off. */
   intervalHours: 0 | 6 | 12 | 24;
+  /** Check when the app opens, unless a check finished in the last hour. */
+  checkOnOpen: boolean;
   skipCompleted: boolean;
   /** Skip entries with unwatched episodes or unread chapters. */
   skipUnseen: boolean;

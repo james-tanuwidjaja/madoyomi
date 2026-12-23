@@ -40,7 +40,7 @@ import java.util.concurrent.CompletableFuture
  * entries' "new" marks. Named apart from upstream's manga-only `updateLibrary`/`libraryUpdateStatus`, which stay.
  */
 
-enum class LibraryCheckTrigger { MANUAL, SCHEDULED }
+enum class LibraryCheckTrigger { MANUAL, SCHEDULED, APP_OPENED }
 
 @GraphQLDescription("A library entry a check looked at")
 data class LibraryCheckEntryType(
@@ -109,8 +109,10 @@ data class LibraryCheckType(
 
 @GraphQLDescription("The library update settings (Settings → Updates), kept in the backend's data dir, for both kinds")
 data class LibraryUpdateSettingsType(
-    @GraphQLDescription("Hours between scheduled checks: 0 (off), 6, 12 or 24")
+    @GraphQLDescription("Hours between scheduled checks, at fixed times from midnight: 0 (off), 6, 12 or 24")
     val intervalHours: Int,
+    @GraphQLDescription("Check when the app opens, unless a check finished in the last hour")
+    val checkOnOpen: Boolean,
     @GraphQLDescription("Skip entries whose status is completed")
     val skipCompleted: Boolean,
     @GraphQLDescription("Skip entries with unwatched episodes or unread chapters")
@@ -120,7 +122,14 @@ data class LibraryUpdateSettingsType(
     @GraphQLDescription("The app shows a Windows toast when a check finds new items")
     val notify: Boolean,
 ) {
-    constructor(s: LibraryUpdateSettings) : this(s.intervalHours, s.skipCompleted, s.skipUnseen, s.skipNotStarted, s.notify)
+    constructor(s: LibraryUpdateSettings) : this(
+        s.intervalHours,
+        s.checkOnOpen,
+        s.skipCompleted,
+        s.skipUnseen,
+        s.skipNotStarted,
+        s.notify,
+    )
 }
 
 @GraphQLDescription("A library entry with new items since it was last opened")
@@ -276,6 +285,7 @@ class LibraryUpdateMutation {
     data class SetLibraryUpdateSettingsInput(
         val clientMutationId: String? = null,
         val intervalHours: Int? = null,
+        val checkOnOpen: Boolean? = null,
         val skipCompleted: Boolean? = null,
         val skipUnseen: Boolean? = null,
         val skipNotStarted: Boolean? = null,
@@ -325,7 +335,7 @@ class LibraryUpdateMutation {
         LibraryCheckPayload(input.clientMutationId, LibraryCheckType(LibraryUpdater.stop()))
 
     @RequireAuth
-    @GraphQLDescription("Changes the library update settings; a new interval reschedules at once")
+    @GraphQLDescription("Changes the library update settings; a new interval reschedules at once, checkOnOpen counts from the next start")
     fun setLibraryUpdateSettings(input: SetLibraryUpdateSettingsInput): SetLibraryUpdateSettingsPayload =
         SetLibraryUpdateSettingsPayload(
             input.clientMutationId,
@@ -333,6 +343,7 @@ class LibraryUpdateMutation {
                 LibraryUpdateSettingsStore.update(
                     LibraryUpdateSettings.Patch(
                         intervalHours = input.intervalHours,
+                        checkOnOpen = input.checkOnOpen,
                         skipCompleted = input.skipCompleted,
                         skipUnseen = input.skipUnseen,
                         skipNotStarted = input.skipNotStarted,

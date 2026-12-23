@@ -73,7 +73,7 @@ import suwayomi.tachidesk.server.settings.value
 object LibraryUpdater {
     private val logger = KotlinLogging.logger {}
 
-    enum class Trigger { MANUAL, SCHEDULED }
+    enum class Trigger { MANUAL, SCHEDULED, APP_OPENED }
 
     /** What to check: the library of a kind ([categoryId] null), or one category of it. Manga is per user. */
     data class Target(
@@ -294,7 +294,10 @@ object LibraryUpdater {
                 if (run === r && _status.value.done >= _status.value.total) {
                     run = null
                     r.channels.values.forEach { it.close() }
-                    _status.value = _status.value.copy(running = false, checking = emptyList(), finishedAt = System.currentTimeMillis())
+                    val at = System.currentTimeMillis()
+                    runCatching { LibraryUpdateSettingsStore.checked(at) }
+                        .onFailure { logger.warn(it) { "library update: could not save when it finished" } }
+                    _status.value = _status.value.copy(running = false, checking = emptyList(), finishedAt = at)
                     val s = _status.value
                     logger.info {
                         "library update (${s.trigger}) done: ${s.done} checked, ${s.failures.size} failed, " +

@@ -19,12 +19,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import madoyomi.core.anime.FakeAnimeSource
 import madoyomi.core.anime.FakeAnimeSource.Companion.episode
 import madoyomi.core.anime.model.table.AnimeTable
 import madoyomi.core.anime.model.table.EpisodeTable
 import madoyomi.core.library.LibraryUpdateScheduler
+import madoyomi.core.library.LibraryUpdateSettings
 import madoyomi.core.library.LibraryUpdateSettingsStore
 import madoyomi.core.library.LibraryUpdater
 import madoyomi.exthost.ExtensionKind
@@ -43,6 +45,9 @@ import suwayomi.tachidesk.manga.model.table.MangaTable
 import suwayomi.tachidesk.manga.model.table.MangaUserTable
 import suwayomi.tachidesk.server.database.dbTransaction
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -119,6 +124,7 @@ class LibraryUpdateApiTest : AnimeApiTest() {
     fun resetUpdater() {
         LibraryUpdateScheduler.stop()
         LibraryUpdateScheduler.intervalOverrideMs = null
+        LibraryUpdateScheduler.startupDelayMs = 60_000
         LibraryUpdater.reset()
         LibraryUpdater.staggerMs = 1_000
         LibraryUpdater.parallelSourcesOverride = null
@@ -503,24 +509,26 @@ class LibraryUpdateApiTest : AnimeApiTest() {
     @Test
     fun `the settings are kept in the data dir, checked, and a schedule runs the check`() {
         val defaults =
-            graphql("{ libraryUpdateSettings { intervalHours skipCompleted skipUnseen skipNotStarted notify } }")
+            graphql("{ libraryUpdateSettings { intervalHours checkOnOpen skipCompleted skipUnseen skipNotStarted notify } }")
                 .assertNoErrors()
                 .dataPath("libraryUpdateSettings")
         assertEquals(
-            mapOf("intervalHours" to 0, "skipCompleted" to true, "skipUnseen" to false, "skipNotStarted" to false, "notify" to false),
+            mapOf(
+                "intervalHours" to 0,
+                "checkOnOpen" to false,
+                "skipCompleted" to true,
+                "skipUnseen" to false,
+                "skipNotStarted" to false,
+                "notify" to false,
+            ),
             defaults,
-            "the schedule and the toast are off by default (the user's decisions)",
+            "the schedule, the check when the app opens and the toast are off by default (the user's decisions)",
         )
         assertEquals(
             "BAD_REQUEST",
             graphql("mutation { setLibraryUpdateSettings(input: {intervalHours: 5}) { settings { intervalHours } } }").errorCode,
         )
         assertEquals(null, graphql("{ libraryCheck { nextScheduledAt } }").assertNoErrors().dataPath("libraryCheck", "nextScheduledAt"))
-
-        // the schedule's maths: one interval after the anchor; an overdue check waits for the startup delay
-        assertEquals(1_000L, LibraryUpdateScheduler.nextDelay(now = 10_000, anchor = 9_000, interval = 2_000, startupDelay = 500))
-        assertEquals(500L, LibraryUpdateScheduler.nextDelay(now = 10_000, anchor = 1_000, interval = 2_000, startupDelay = 500))
-        assertEquals(2_000L, LibraryUpdateScheduler.nextDelay(now = 10_000, anchor = 1_000, interval = 2_000, startupDelay = 60_000))
 
         val a = libraryAnime(7_330L, "/scheduled")
         val checked = AtomicInteger()
@@ -529,6 +537,7 @@ class LibraryUpdateApiTest : AnimeApiTest() {
             0
         }
         LibraryUpdateScheduler.intervalOverrideMs = 400
+        LibraryUpdateScheduler.startupDelayMs = 0
         LibraryUpdateScheduler.start()
         val before = System.currentTimeMillis()
         val set =
@@ -537,7 +546,7 @@ class LibraryUpdateApiTest : AnimeApiTest() {
                 .dataPath("setLibraryUpdateSettings", "settings")
         assertEquals(mapOf("intervalHours" to 6, "notify" to true), set)
         val next = graphql("{ libraryCheck { nextScheduledAt } }").assertNoErrors().dataPath("libraryCheck", "nextScheduledAt")
-        assertTrue((next as String).toLong() in before + 300..before + 2_000, "the first check one interval after turning it on")
+        assertTrue((next as String).toLong() in before..before + 2_000, "the first check at the next time after turning it on")
         assertTrue(LibraryUpdateSettingsStore.current().scheduleAnchorAt >= before)
 
         runBlocking { withTimeout(10_000) { while (checked.get() < 2) delay(20) } }
@@ -550,5 +559,213 @@ class LibraryUpdateApiTest : AnimeApiTest() {
         LibraryUpdateSettingsStore.reload()
         assertEquals(0, LibraryUpdateSettingsStore.current().intervalHours)
         assertTrue(LibraryUpdateSettingsStore.current().notify)
+    }
+
+    // --- the check when the app opens ---
+
+    /** Opens the app at [at] and says which check is due once its first minute is over, and that none is before. */
+    private fun dueAfterOpening(
+        at: Long,
+        appOpened: Boolean = true,
+    ): LibraryUpdater.Trigger? {
+        LibraryUpdateScheduler.begin(appOpened, at)
+        assertEquals(null, LibraryUpdateScheduler.due(at + 59_000), "nothing in the first minute")
+        val due = LibraryUpdateScheduler.due(at + 60_000)
+        assertEquals(null, LibraryUpdateScheduler.due(at + 61_000), "never two checks for one start")
+        return due
+    }
+
+    private fun saved(settings: LibraryUpdateSettings) {
+        LibraryUpdateSettingsStore.file().writeText(Json.encodeToString(LibraryUpdateSettings.serializer(), settings))
+        LibraryUpdateSettingsStore.reload()
+    }
+
+    // noon on a day without a clock change, so no scheduled time is near
+    private val noon =
+        LocalDate
+            .of(2026, 1, 15)
+            .atTime(12, 0)
+            .atZone(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
+    private val minute = 60_000L
+    private val hour = 60 * minute
+
+    @Test
+    fun `opening the app checks once when the setting is on, with the schedule off or on`() {
+        val at = noon + hour
+        assertEquals(null, dueAfterOpening(at), "off by default")
+
+        for (interval in listOf(0, 6)) {
+            saved(LibraryUpdateSettings(intervalHours = interval, checkOnOpen = true, scheduleAnchorAt = noon))
+            assertEquals(LibraryUpdater.Trigger.APP_OPENED, dueAfterOpening(at), "every $interval h")
+            assertEquals(null, dueAfterOpening(at, appOpened = false), "the shell restarted a crashed backend")
+            assertEquals(noon, LibraryUpdateSettingsStore.current().scheduleAnchorAt, "the schedule keeps its times")
+            assertEquals(if (interval == 0) null else noon + 6 * hour, LibraryUpdateScheduler.nextAt)
+        }
+    }
+
+    @Test
+    fun `a scheduled time that passed while the app was closed is the check for that start too`() {
+        for (onOpen in listOf(true, false)) {
+            saved(LibraryUpdateSettings(intervalHours = 6, checkOnOpen = onOpen, scheduleAnchorAt = noon - 24 * hour))
+            assertEquals(LibraryUpdater.Trigger.SCHEDULED, dueAfterOpening(noon + hour), "once for the four times missed")
+            assertEquals(noon + 6 * hour, LibraryUpdateScheduler.nextAt)
+        }
+        // also after a crash
+        saved(LibraryUpdateSettings(intervalHours = 6, scheduleAnchorAt = noon - hour))
+        assertEquals(LibraryUpdater.Trigger.SCHEDULED, dueAfterOpening(noon + hour, appOpened = false))
+
+        // opened just before a scheduled time: that check waits for the first minute, and is the only one
+        saved(LibraryUpdateSettings(intervalHours = 6, checkOnOpen = true, scheduleAnchorAt = noon - hour))
+        LibraryUpdateScheduler.begin(true, noon - 30_000)
+        assertEquals(noon + 30_000, LibraryUpdateScheduler.nextAt)
+        assertEquals(null, LibraryUpdateScheduler.due(noon))
+        assertEquals(LibraryUpdater.Trigger.SCHEDULED, LibraryUpdateScheduler.due(noon + 30_000))
+        assertEquals(null, LibraryUpdateScheduler.due(noon + 31_000))
+    }
+
+    @Test
+    fun `opening the app within an hour of the last finished check doesn't check again`() {
+        val a = libraryAnime(7_331L, "/recent")
+        LibraryUpdater.checkOverride = { 0 }
+        LibraryUpdateSettingsStore.update(LibraryUpdateSettings.Patch(checkOnOpen = true))
+        assertEquals(setOf(a), checkedIds(), "a manual check of one kind counts too")
+        val last = LibraryUpdateSettingsStore.current().lastCheckAt
+        assertTrue(System.currentTimeMillis() - last in 0..60_000)
+        LibraryUpdateSettingsStore.reload()
+
+        assertEquals(null, dueAfterOpening(last + 58 * minute))
+        assertEquals(LibraryUpdater.Trigger.APP_OPENED, dueAfterOpening(last + 59 * minute), "an hour when it would run")
+        assertEquals(LibraryUpdater.Trigger.APP_OPENED, dueAfterOpening(last - 24 * hour), "the clock was ahead then")
+
+        // a stopped check didn't finish
+        LibraryUpdater.checkOverride = { _ -> 0.also { delay(30_000) } }
+        start("kind: ANIME")
+        LibraryUpdater.stop()
+        assertEquals(last, LibraryUpdateSettingsStore.current().lastCheckAt)
+    }
+
+    @Test
+    fun `turning the check on starts nothing, turning it off before its minute is over stops it`() {
+        LibraryUpdateScheduler.begin(true, noon)
+        LibraryUpdateSettingsStore.update(LibraryUpdateSettings.Patch(checkOnOpen = true))
+        assertEquals(null, LibraryUpdateScheduler.due(noon + minute))
+        assertEquals(null, LibraryUpdateScheduler.due(noon + 5 * hour))
+
+        LibraryUpdateScheduler.begin(true, noon)
+        LibraryUpdateSettingsStore.update(LibraryUpdateSettings.Patch(checkOnOpen = false))
+        assertEquals(null, LibraryUpdateScheduler.due(noon + minute))
+    }
+
+    @Test
+    fun `the check at opening runs as any other, and is skipped while one runs`() {
+        val a = libraryAnime(7_332L, "/opened")
+        val checked = Collections.synchronizedList(mutableListOf<Int>())
+        LibraryUpdater.checkOverride = { entry -> 0.also { checked += entry.id } }
+        LibraryUpdateSettingsStore.update(LibraryUpdateSettings.Patch(checkOnOpen = true))
+        LibraryUpdateScheduler.startupDelayMs = 50
+        LibraryUpdateScheduler.start(appOpened = true)
+        runBlocking { withTimeout(10_000) { while (LibraryUpdateSettingsStore.current().lastCheckAt == 0L) delay(20) } }
+        assertEquals("APP_OPENED", finished().path("trigger"))
+        assertTrue(a in checked)
+
+        LibraryUpdateScheduler.stop()
+        saved(LibraryUpdateSettings(checkOnOpen = true))
+        LibraryUpdater.checkOverride = { _ -> 0.also { delay(1_000) } }
+        start("kind: ANIME")
+        LibraryUpdateScheduler.start(appOpened = true)
+        assertEquals("MANUAL", finished().path("trigger"))
+        runBlocking { delay(300) }
+        assertEquals(
+            "MANUAL",
+            LibraryUpdater.status.value.trigger
+                ?.name,
+            "skipped, not put off",
+        )
+    }
+
+    // --- the schedule's clock times ---
+
+    @Test
+    fun `the schedule runs at fixed clock times from midnight, whatever other checks ran`() {
+        val zone = ZoneId.of("Europe/Berlin")
+
+        fun at(text: String) =
+            LocalDateTime
+                .parse(text)
+                .atZone(zone)
+                .toInstant()
+                .toEpochMilli()
+        val now = at("2026-01-15T13:20")
+        val expected = mapOf(6 to ("12:00" to "15T18:00"), 12 to ("12:00" to "16T00:00"), 24 to ("00:00" to "16T00:00"))
+        for ((hours, times) in expected) {
+            val clock = LibraryUpdateScheduler.ClockTimes(hours, zone)
+            assertEquals(at("2026-01-15T${times.first}"), clock.last(now), "every $hours h")
+            assertEquals(at("2026-01-${times.second}"), clock.next(now), "every $hours h")
+        }
+        val clock = LibraryUpdateScheduler.ClockTimes(6, zone)
+        val noonThere = at("2026-01-15T12:00")
+        assertEquals(noonThere, clock.last(noonThere), "the time itself is due")
+        assertEquals(at("2026-01-15T18:00"), clock.next(noonThere))
+
+        // daylight saving time: 5 hours from midnight to 6:00 on Mar 29, 7 on Oct 25
+        for ((day, gap) in listOf("2026-03-29" to 5, "2026-10-25" to 7)) {
+            val midnight = at("${day}T00:00")
+            assertEquals(at("${day}T06:00"), clock.next(midnight))
+            assertEquals(gap * hour, clock.next(midnight) - midnight)
+            assertEquals(midnight, clock.last(at("${day}T05:59")))
+        }
+        // where the clock change skips midnight, that day's first time is 1:00
+        val cairo = ZoneId.of("Africa/Cairo")
+        val first = LocalDateTime.parse("2026-04-24T01:00").atZone(cairo).toInstant()
+        assertEquals(first.toEpochMilli(), LibraryUpdateScheduler.ClockTimes(24, cairo).next(first.toEpochMilli() - minute))
+    }
+
+    @Test
+    fun `a time that passes while the PC sleeps is caught up once, a minute after it wakes`() {
+        saved(LibraryUpdateSettings(intervalHours = 6, scheduleAnchorAt = noon))
+        LibraryUpdateScheduler.begin(true, noon + hour)
+        assertEquals(null, LibraryUpdateScheduler.due(noon + hour + minute))
+        val awake = noon + 13 * hour
+        assertEquals(null, LibraryUpdateScheduler.due(awake), "the network needs a moment")
+        assertEquals(awake + minute, LibraryUpdateScheduler.nextAt)
+        assertEquals(null, LibraryUpdateScheduler.due(awake + 30_000))
+        assertEquals(LibraryUpdater.Trigger.SCHEDULED, LibraryUpdateScheduler.due(awake + minute))
+        assertEquals(null, LibraryUpdateScheduler.due(awake + 2 * minute))
+        assertEquals(noon + 18 * hour, LibraryUpdateScheduler.nextAt)
+    }
+
+    @Test
+    fun `a new interval, a restored file and a clock set back don't start a check or stop the schedule`() {
+        // midnight dealt with; noon isn't a time of every 24 hours, but is one of every 6
+        saved(LibraryUpdateSettings(intervalHours = 24, scheduleAnchorAt = noon - 12 * hour))
+        LibraryUpdateScheduler.begin(true, noon + hour)
+        LibraryUpdateSettingsStore.update(LibraryUpdateSettings.Patch(intervalHours = 6))
+        LibraryUpdateScheduler.reschedule(noon + 2 * hour)
+        assertEquals(null, LibraryUpdateScheduler.due(noon + 2 * hour + 30_000))
+        assertEquals(noon + 6 * hour, LibraryUpdateScheduler.nextAt)
+
+        saved(LibraryUpdateSettings(intervalHours = 6, scheduleAnchorAt = noon + 1_000 * hour))
+        LibraryUpdateScheduler.begin(false, noon + hour)
+        assertEquals(null, LibraryUpdateScheduler.due(noon + hour + minute))
+        assertEquals(noon + 6 * hour, LibraryUpdateScheduler.nextAt)
+        assertTrue(LibraryUpdateSettingsStore.current().scheduleAnchorAt <= noon + hour + minute, "not held until the old date")
+    }
+
+    @Test
+    fun `a settings file from before the check at opening reads with it off`() {
+        LibraryUpdateSettingsStore.file().writeText("{\"intervalHours\": 12, \"notify\": true, \"scheduleAnchorAt\": 5}")
+        LibraryUpdateSettingsStore.reload()
+        assertEquals(LibraryUpdateSettings(intervalHours = 12, notify = true, scheduleAnchorAt = 5), LibraryUpdateSettingsStore.current())
+        assertEquals(false, LibraryUpdateSettingsStore.current().checkOnOpen)
+        assertEquals(
+            mapOf("checkOnOpen" to true, "intervalHours" to 12),
+            graphql("mutation { setLibraryUpdateSettings(input: {checkOnOpen: true}) { settings { checkOnOpen intervalHours } } }")
+                .assertNoErrors()
+                .dataPath("setLibraryUpdateSettings", "settings"),
+        )
+        LibraryUpdateSettingsStore.reload()
+        assertEquals(true, LibraryUpdateSettingsStore.current().checkOnOpen)
     }
 }

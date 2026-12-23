@@ -167,6 +167,13 @@ const setUpdates = useSetLibraryUpdateSettings();
 const libraryCheck = useLibraryCheck();
 const updates = computed(() => updateSettings.data.value ?? null);
 const INTERVALS = [0, 6, 12, 24] as const;
+/** When a schedule checks: fixed times on this PC's clock. */
+const CHECK_TIMES = {
+  0: "",
+  6: ", at midnight, 6 AM, noon and 6 PM",
+  12: ", at midnight and noon",
+  24: ", at midnight",
+} as const;
 const nextCheck = computed(() => {
   const next = libraryCheck.data.value?.nextScheduledAt;
   return updates.value?.intervalHours && next ? `Next check at ${clockTime(Number(next))}.` : "";
@@ -610,8 +617,10 @@ const unknown = computed(
             <label class="text" for="settings-interval">
               <span>Check for new episodes and chapters</span>
               <span class="summary">
-                Checks the library's sources while the app runs, both anime and manga. Update
-                library in the Library or Updates checks at once. {{ nextCheck }}
+                Checks the library's sources while the app runs, both anime and manga{{
+                  CHECK_TIMES[updates.intervalHours]
+                }}. A time that passed while it was closed is caught up once, shortly after it
+                opens. Update library in the Library or Updates checks at once. {{ nextCheck }}
               </span>
             </label>
             <select
@@ -625,6 +634,24 @@ const unknown = computed(
                 {{ h === 0 ? "Off" : `Every ${h} hours` }}
               </option>
             </select>
+          </div>
+          <div class="row">
+            <div class="text">
+              <span id="settings-check-on-open">Check when Madoyomi opens</span>
+              <span class="summary">
+                About a minute after it opens, with the schedule on or off, unless a check finished
+                in the last hour. Starts with the next time you open it.
+              </span>
+            </div>
+            <SwitchRoot
+              :model-value="updates.checkOnOpen"
+              class="switch"
+              aria-labelledby="settings-check-on-open"
+              data-testid="check-on-open-switch"
+              @update:model-value="(v: boolean) => setUpdates.mutate({ checkOnOpen: v })"
+            >
+              <SwitchThumb class="switch-thumb" />
+            </SwitchRoot>
           </div>
           <div class="row">
             <div class="text">

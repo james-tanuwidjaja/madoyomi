@@ -586,11 +586,12 @@ export const libraryCheck = {
   newEpisodes: 3,
   newChapters: 4,
   cancelled: false,
-  nextScheduledAt: String(NOW + 22 * HOUR),
+  nextScheduledAt: String(NOW + 5.5 * HOUR), // midnight
 };
 
 export const libraryUpdateSettings = {
   intervalHours: 24,
+  checkOnOpen: true,
   skipCompleted: true,
   skipUnseen: false,
   skipNotStarted: false,

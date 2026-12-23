@@ -609,6 +609,7 @@ describe("SettingsView: Updates", () => {
       "Every 24 hours",
     ]);
     const state = (id: string) => wrapper.find(`[data-testid="${id}"]`).attributes("data-state");
+    expect(state("check-on-open-switch")).toBe("unchecked");
     expect(state("skip-completed-switch")).toBe("checked");
     expect(state("skip-unseen-switch")).toBe("unchecked");
     expect(state("skip-not-started-switch")).toBe("unchecked");
@@ -621,6 +622,10 @@ describe("SettingsView: Updates", () => {
     expect(ops.setLibraryUpdateSettings).toHaveBeenLastCalledWith({ intervalHours: 12 });
     await flushPromises();
     expect(section.text()).toContain("Next check at 6:00 PM.");
+    expect(section.text()).toContain("both anime and manga, at midnight and noon.");
+    await choose("interval-select", "6");
+    expect(section.text()).toContain("at midnight, 6 AM, noon and 6 PM.");
+    await choose("interval-select", "12");
 
     await wrapper.find('[data-testid="notify-switch"]').trigger("click");
     await flushPromises();
@@ -630,6 +635,23 @@ describe("SettingsView: Updates", () => {
     expect(ops.setLibraryUpdateSettings).toHaveBeenLastCalledWith({ skipCompleted: false });
     expect(updateSettings).toMatchObject({ intervalHours: 12, notify: true, skipCompleted: false });
     expect(state("notify-switch")).toBe("checked");
+  });
+
+  it("turns the check when the app opens on by itself, whatever the schedule, and starts nothing", async () => {
+    await mountSettings();
+    const toggle = wrapper.find('[data-testid="check-on-open-switch"]');
+    const label = document.getElementById(toggle.attributes("aria-labelledby")!)!;
+    expect(label.textContent).toBe("Check when Madoyomi opens");
+    expect(label.nextElementSibling!.textContent).toContain(
+      "Starts with the next time you open it",
+    );
+
+    await toggle.trigger("click");
+    await flushPromises();
+    expect(ops.setLibraryUpdateSettings).toHaveBeenLastCalledWith({ checkOnOpen: true });
+    expect(updateSettings).toMatchObject({ checkOnOpen: true, intervalHours: 0 });
+    expect(toggle.attributes("data-state")).toBe("checked");
+    expect(el<HTMLSelectElement>("interval-select").value).toBe("0");
   });
 });
 

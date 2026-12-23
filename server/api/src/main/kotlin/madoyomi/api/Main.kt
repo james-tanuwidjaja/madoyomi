@@ -32,6 +32,7 @@ import kotlin.system.exitProcess
  * Contract with the shell (see server/UPSTREAM.md, "Startup contract"):
  * - `--data-dir <path>`: data directory (database, settings, extensions, logs). Default: `%APPDATA%\Madoyomi`.
  * - env `MADOYOMI_TOKEN`: API token. Every request except `GET /health` and CORS preflights must send it.
+ * - env `MADOYOMI_APP_OPENED=1`: the user opened the app, rather than the shell restarting a crashed backend.
  * - binds `127.0.0.1` on a random free port and prints one line `MADOYOMI_PORT=<port>` on stdout once listening.
  * - exits when stdin closes, i.e. when the parent process goes away.
  */
@@ -131,9 +132,9 @@ private fun reapPlaybackOrphans() {
         .onFailure { KotlinLogging.logger {}.warn(it) { "could not check for mpv processes left by an earlier backend" } }
 }
 
-/** The scheduled library update check, from `<data dir>/library-update.json`. */
+/** The library update checks on a schedule and when the app opens, from `<data dir>/library-update.json`. */
 private fun scheduleLibraryUpdates() {
-    runCatching { LibraryUpdateScheduler.start() }
+    runCatching { LibraryUpdateScheduler.start(appOpened = System.getenv("MADOYOMI_APP_OPENED") == "1") }
         .onFailure { KotlinLogging.logger {}.warn(it) { "could not schedule the library update check" } }
 }
 
