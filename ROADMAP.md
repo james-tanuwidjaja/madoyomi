@@ -6,11 +6,14 @@ Ideas and requests are welcome as [feature requests](https://github.com/james-ta
 
 ## Next
 
-Nothing yet: what was here shipped in 0.4.0 (see the [changelog](CHANGELOG.md)). The next features will come from **Later** and from your ideas.
+- **Smarter manga and webtoon detection**: open each title in the right reading mode by itself, using the reading mode its source states and the shape of its pages, not only its genres.
+- **Revamp the video player**: faster controls that answer every click at once, a choice of two looks (today's controls over the picture, or a classic layout with a fixed bar of clearly visible controls below it), and keyboard shortcuts you can change.
+- **Revamp the manga reader**: a cleaner reader with icons instead of text buttons, controls that show when you move the mouse instead of needing a click, the same choice of today's look or a classic layout, and keyboard shortcuts you can change, such as next page and auto-scroll.
 
 ## Later
 
-Nothing yet: what was here shipped in 0.5.0 (see the [changelog](CHANGELOG.md)).
+- **Keep running in the background**: close the window to the system tray, so checks for new episodes and chapters and downloads go on.
+- **Start with Windows**: open Madoyomi in the background when you sign in to Windows.
 
 ## Exploring
 
