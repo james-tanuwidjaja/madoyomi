@@ -14,6 +14,7 @@ While pull requests come in, each change a user would notice gets a line under *
 - The reader's keys changed: Space now starts and pauses auto-scroll or the page timer, and S does what Space did (the next page, or a screen down in a Long Strip; Shift+S goes back).
 - Restoring a Mihon, Komikku or Aniyomi backup can bring its extensions too: "Find extensions" in the restore dialog looks for the sources your titles need, in the repos you added and in those of the backup's you tick. Nothing from the backup is contacted, added or installed unless you pick it.
 - Restoring a backup no longer adds a repo whose signing key isn't the one in the backup any more; it tells you instead.
+- Your own video files in your library: choose their folders under Settings → Local videos, then find them in Browse → Local videos (on the anime side). They play with resume, history and watched marks like anything else, with the subtitle files next to them. Madoyomi only reads your files and never changes or deletes them.
 
 ## 0.5.1
 

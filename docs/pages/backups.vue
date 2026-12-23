@@ -7,7 +7,8 @@
   <p>
     Both kinds' library, categories, progress and history, your repos, the certificates you trusted,
     the list of extensions you installed (not their files), the source settings and Madoyomi's
-    settings. <strong>Not</strong> the downloads.
+    settings. <strong>Not</strong> the downloads or
+    <RouterLink to="/guide/watching-anime#your-own-videos">your own video files</RouterLink>.
   </p>
   <p>
     Backups are <code>.madoyomi-backup</code> files in the backup folder,

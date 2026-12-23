@@ -166,6 +166,66 @@
       next episode is then only offered.
     </li>
   </ul>
+  <Heading id="your-own-videos">Your own video files</Heading>
+  <p>
+    Films and series you already have on your PC can be in your library too, with the same resume,
+    history and watched marks. Madoyomi only reads your files: it never renames, moves, changes or
+    deletes them, and sends nothing about them anywhere.
+  </p>
+  <Steps>
+    <Step
+      ><p>
+        In <Ui>Settings &rarr; Local videos</Ui>, click <Ui>Add a folder&hellip;</Ui> and pick the
+        folder your videos are in. You can add several.
+      </p>
+      <Shot src="/screenshots/settings-local-videos.png" alt="Settings &rarr; Local videos" />
+    </Step>
+    <Step
+      ><p>
+        With the sidebar on <Ui>Anime</Ui>, open <Ui>Browse &rarr; Local videos</Ui>. It lists what
+        is in your folders, and you add titles to your library as from any other source.
+      </p>
+      <Shot src="/screenshots/local-videos.png" alt="Browse &rarr; Local videos" />
+    </Step>
+    <Step>Open a title and click <Ui>Play</Ui>. It starts at once, where you stopped.</Step>
+  </Steps>
+  <Heading id="how-your-folders-are-read" :level="3">How your folders are read</Heading>
+  <ul>
+    <li>
+      A folder with one video is a film, named after the video file, with one episode called
+      <Ui>Movie</Ui>. So is a video directly in the folder you chose.
+    </li>
+    <li>
+      A folder with several videos is a series: it has the folder's name, and each video is an
+      episode. Numbers such as <code>S01E02</code> or <code>03</code> in the names order them. If
+      each season has its own folder, each season is its own title.
+    </li>
+    <li>
+      Names are shown as your files have them, without tidying. Folders can be inside other folders:
+      <Ui>Filters</Ui> narrows the list to one of those, and sorts it.
+    </li>
+    <li>
+      The cover is a <code>poster.jpg</code> or <code>cover.jpg</code> in the title's folder, or a
+      picture named like the video. Without one, it is a frame of the video.
+    </li>
+    <li>
+      Subtitle files next to a video with the same name are loaded with it, such as
+      <code>Harbor Walk.srt</code> or <code>Harbor Walk.en.srt</code> for
+      <code>Harbor Walk.mkv</code>, besides the subtitles inside the video.
+    </li>
+    <li>
+      New files show up when you open <Ui>Local videos</Ui> or click <Ui>Refresh</Ui>. New episodes
+      of a series in your library are also found by <Ui>Update library</Ui>.
+    </li>
+  </ul>
+  <Heading id="when-a-folder-moves" :level="3">When a folder moves or a drive is unplugged</Heading>
+  <p>
+    Titles in your library stay there while their drive is unplugged, and play again once it is
+    back. If the folder is somewhere else now, or its drive has another letter, choose
+    <Ui>Change&hellip;</Ui> next to it in <Ui>Settings &rarr; Local videos</Ui>: your progress
+    stays. Renaming a file or folder inside it makes it a new title or episode. <Ui>Remove</Ui> only
+    takes the folder off the list; the files stay.
+  </p>
   <Heading id="player-settings">Player settings</Heading>
   <p>Under <Ui>Settings &rarr; Player</Ui>:</p>
   <ul>

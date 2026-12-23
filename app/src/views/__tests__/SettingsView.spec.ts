@@ -57,6 +57,8 @@ const ops = vi.hoisted(() => ({
   fetchDownloadsFolder: vi.fn(),
   setDownloadsFolder: vi.fn(),
   fetchDiagnostics: vi.fn(),
+  fetchLocalVideoFolders: vi.fn(),
+  changeLocalVideoFolders: vi.fn(),
 }));
 vi.mock("../../api/operations", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -229,6 +231,7 @@ beforeEach(() => {
     change: null,
   };
   ops.fetchDownloadsFolder.mockImplementation(async () => folder);
+  ops.fetchLocalVideoFolders.mockResolvedValue([]);
   ops.fetchDiagnostics.mockResolvedValue('{"backend":{}}');
   setBackendReady();
   useBackendStore().mode = "tauri";

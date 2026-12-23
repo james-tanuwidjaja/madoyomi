@@ -1,0 +1,46 @@
+import { afterEach, expect, it, vi } from "vitest";
+
+const client = vi.hoisted(() => ({ gql: vi.fn() }));
+
+vi.mock("../client", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../client")>();
+  return { ...real, api: { ...real.api, gql: client.gql } };
+});
+
+import {
+  ADD_LOCAL_VIDEO_FOLDER_MUTATION,
+  CHANGE_LOCAL_VIDEO_FOLDER_MUTATION,
+  changeLocalVideoFolders,
+  fetchLocalVideoFolders,
+  REMOVE_LOCAL_VIDEO_FOLDER_MUTATION,
+} from "../operations/localVideos";
+
+afterEach(() => vi.clearAllMocks());
+
+const localVideoFolders = [{ key: "Videos", path: "D:\\Videos", reachable: true }];
+
+it("reads the folders, and gives them as they are after each change", async () => {
+  client.gql.mockResolvedValueOnce({ localVideoFolders });
+  expect(await fetchLocalVideoFolders()).toEqual(localVideoFolders);
+
+  client.gql.mockResolvedValueOnce({ addLocalVideoFolder: { localVideoFolders } });
+  expect(await changeLocalVideoFolders({ action: "add", path: "D:\\Videos" })).toEqual(
+    localVideoFolders,
+  );
+  expect(client.gql).toHaveBeenLastCalledWith(ADD_LOCAL_VIDEO_FOLDER_MUTATION, {
+    path: "D:\\Videos",
+  });
+
+  client.gql.mockResolvedValueOnce({ changeLocalVideoFolder: { localVideoFolders } });
+  await changeLocalVideoFolders({ action: "change", key: "Videos", path: "E:\\Videos" });
+  expect(client.gql).toHaveBeenLastCalledWith(CHANGE_LOCAL_VIDEO_FOLDER_MUTATION, {
+    key: "Videos",
+    path: "E:\\Videos",
+  });
+
+  client.gql.mockResolvedValueOnce({ removeLocalVideoFolder: { localVideoFolders: [] } });
+  expect(await changeLocalVideoFolders({ action: "remove", key: "Videos" })).toEqual([]);
+  expect(client.gql).toHaveBeenLastCalledWith(REMOVE_LOCAL_VIDEO_FOLDER_MUTATION, {
+    key: "Videos",
+  });
+});

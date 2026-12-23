@@ -139,7 +139,7 @@ export const shots = [
     setup: (page) =>
       page.waitForFunction(
         () =>
-          document.querySelectorAll("[data-testid=search-row]").length === 2 &&
+          document.querySelectorAll("[data-testid=search-row]").length === 3 &&
           !document.querySelector("[data-testid=search-row][data-state=loading]"),
       ),
   },
@@ -304,6 +304,19 @@ export const shots = [
       await page.getByRole("button", { name: "Subtitles", exact: true }).click();
     },
     settle: 600,
+  },
+  {
+    name: "settings-local-videos",
+    path: "/settings",
+    storage: anime,
+    ready: "[data-testid=video-folder]",
+    clip: settingsSection("local-videos"),
+  },
+  {
+    name: "local-videos",
+    path: "/browse/1883143175514989321",
+    storage: anime,
+    ready: "[data-testid=results]",
   },
 
   // Downloads

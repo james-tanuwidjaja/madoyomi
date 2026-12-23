@@ -14,6 +14,8 @@ import eu.kanade.tachiyomi.network.awaitSuccess
 import madoyomi.core.anime.model.table.AnimeTable
 import madoyomi.core.error.ErrorCode
 import madoyomi.core.error.MadoyomiException
+import madoyomi.core.local.LocalVideoImages
+import madoyomi.core.local.LocalVideoSource
 import okhttp3.CacheControl
 import okhttp3.Response
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -36,6 +38,8 @@ import kotlin.coroutines.cancellation.CancellationException
  *   once, then the request is retried.
  * - When the source can't be used (uninstalled, untrusted, not loadable), the stored URL is fetched with the plain
  *   client, as upstream does for a `StubSource`. No extension code runs then.
+ * - A title of the user's own videos ([LocalVideoSource]) has no URL: its picture comes from the disk
+ *   ([LocalVideoImages]).
  */
 object AnimeThumbnails {
     private val applicationDirs: ApplicationDirs by injectLazy()
@@ -48,6 +52,9 @@ object AnimeThumbnails {
     /** The image and its MIME type; `NOT_FOUND` for an unknown anime or one without a thumbnail. */
     suspend fun get(animeId: Int): Pair<InputStream, String> {
         val row = AnimeEntries.animeRow(animeId)
+        if (row[AnimeTable.sourceReference] == LocalVideoSource.ID) {
+            return LocalVideoImages.cover(animeId, row[AnimeTable.url], row[AnimeTable.thumbnailUrl])
+        }
         val source = usableSource(row[AnimeTable.sourceReference])
         return ImageResponse.getImageResponse(applicationDirs.tempThumbnailCacheRoot, cacheName(animeId)) {
             if (source is AnimeHttpSource) fromSource(source, row, refreshUrl = false) else plain(row)

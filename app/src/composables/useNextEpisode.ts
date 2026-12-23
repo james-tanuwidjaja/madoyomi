@@ -1,6 +1,6 @@
 import { onScopeDispose, ref, shallowRef, watch } from "vue";
 import { fetchEpisodeVideos, fetchHosterVideos, stopPlayback } from "../api/operations";
-import type { Episode } from "../api/types";
+import { LOCAL_VIDEOS_SOURCE_ID, type Episode } from "../api/types";
 import { usePlaybackStore } from "../stores/playback";
 import { NEXT_EPISODE_COUNTDOWN_SECONDS, usePlayerPrefsStore } from "../stores/playerPrefs";
 import { useVideoChoicesStore } from "../stores/videoChoices";
@@ -32,8 +32,8 @@ export interface NextEpisodeOptions {
  * the next episode plays without the picker (the user's decision): the videos are fetched, the remembered choice for
  * the source is taken (else the player settings' preference, else the source's pick), and it plays from its
  * resume point (as the picker's default, with the settings' watched threshold), else
- * from the start. A downloaded next episode plays from its file instead, with nothing asked of the
- * source. If that can't work, the picker opens for that episode with why.
+ * from the start. A downloaded next episode, or one of the local videos, plays from its file instead, with nothing asked
+ * of the source. If that can't work, the picker opens for that episode with why.
  *
  * `playEpisode` plays a given episode the same way at once (the player's previous and next buttons).
  *
@@ -119,8 +119,8 @@ export function useNextEpisode(options: NextEpisodeOptions) {
     const sourceId = options.sourceId();
     const remembered = choices.choiceOf(sourceId);
     try {
-      // A downloaded next episode plays from its file (offline too), from its resume point
-      if (episode.downloaded) {
+      // An episode with a file plays from it (offline too), from its resume point
+      if (episode.downloaded || sourceId === LOCAL_VIDEOS_SOURCE_ID) {
         const resumeAt = resumePoint(
           episode.isWatched,
           episodeProgress(episode, null),

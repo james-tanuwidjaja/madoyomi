@@ -1,10 +1,15 @@
-import { LOCAL_SOURCE_ID, type Source, type SourceBase } from "../api/types";
+import {
+  LOCAL_SOURCE_ID,
+  LOCAL_VIDEOS_SOURCE_ID,
+  type Source,
+  type SourceBase,
+} from "../api/types";
 import { formatLang } from "./format";
 
 /**
  * Whether a source can be browsed:
- * - `builtIn`: upstream's Local source (manga, id 0). Its fake extension has no signature, so it reads as untrusted,
- *   but it is part of the backend;
+ * - `builtIn`: part of the backend: upstream's Local source (manga, id 0) and Local videos (anime). Neither has an
+ *   extension with a signature, so they read as untrusted;
  * - `ok`: its extension is trusted and loaded;
  * - `untrusted`: its extension's certificate isn't trusted, so the backend doesn't load it (the trust prompt, in
  *   Extensions, fixes that);
@@ -13,10 +18,15 @@ import { formatLang } from "./format";
 export type SourceAccess = "builtIn" | "ok" | "untrusted" | "notLoaded";
 
 export function sourceAccess(s: Pick<SourceBase, "id" | "extension">): SourceAccess {
-  if (s.id === LOCAL_SOURCE_ID) return "builtIn";
+  if (s.id === LOCAL_SOURCE_ID || s.id === LOCAL_VIDEOS_SOURCE_ID) return "builtIn";
   if (!s.extension.isTrusted) return "untrusted";
   if (!s.extension.isLoaded) return "notLoaded";
   return "ok";
+}
+
+/** What Browse says under a built-in source's name. */
+export function builtInText(s: Pick<SourceBase, "id">): string {
+  return s.id === LOCAL_VIDEOS_SOURCE_ID ? "Your own video files" : "Files in your data folder";
 }
 
 export const canBrowse = (access: SourceAccess) => access === "builtIn" || access === "ok";
@@ -44,7 +54,7 @@ const byName = (a: Source, b: Source) => a.name.localeCompare(b.name);
 
 /**
  * Browse's order of a kind's sources, in sections: the pinned ones first (in the order they were pinned), then by
- * language ("All languages" first, "Other" last, the rest by code), each by name, and the built-in Local source
+ * language ("All languages" first, "Other" last, the rest by code), each by name, and the built-in source
  * last. Global search lists its rows in the same order.
  */
 export function sourceSections(

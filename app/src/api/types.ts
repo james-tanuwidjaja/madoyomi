@@ -44,6 +44,7 @@ export const SERVER_ERROR_CODES = [
   "PLAYER_NOT_FOUND",
   "PLAYER_FAILED",
   "DOWNLOADS_UNREACHABLE",
+  "LOCAL_VIDEOS_UNREACHABLE",
   "BAD_REQUEST",
   "UNAUTHORIZED",
   "FORBIDDEN",
@@ -190,6 +191,21 @@ export interface SourceBase {
 
 /** Upstream's built-in Local source (manga): its fake extension has no signature, but it is always usable. */
 export const LOCAL_SOURCE_ID = "0";
+
+/**
+ * Madoyomi's built-in "Local videos" source (anime, `madoyomi.core.local.LocalVideoSource`): the user's own video files,
+ * in the folders chosen in Settings. Its episodes play from their files, and there is nothing to download.
+ */
+export const LOCAL_VIDEOS_SOURCE_ID = "1883143175514989321";
+
+/** A chosen folder of the user's own videos (`localVideoFolders`). */
+export interface LocalVideoFolder {
+  /** What its titles are stored under; it stays when the folder is changed. */
+  key: string;
+  path: string;
+  /** False when the folder isn't there (an unplugged drive). */
+  reachable: boolean;
+}
 
 export interface Source extends SourceBase {
   kind: MediaKind;

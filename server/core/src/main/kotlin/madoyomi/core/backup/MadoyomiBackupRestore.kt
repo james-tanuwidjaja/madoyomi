@@ -35,6 +35,7 @@ import madoyomi.core.extension.ExtensionActions
 import madoyomi.core.extension.SignatureTrust
 import madoyomi.core.library.LibraryUpdateScheduler
 import madoyomi.core.library.LibraryUpdateSettingsStore
+import madoyomi.core.local.LocalVideoFolders
 import madoyomi.core.player.PlayerSettingsStore
 import madoyomi.core.reader.ReaderSettingsStore
 import madoyomi.core.repo.RepoIndexFormat
@@ -247,6 +248,7 @@ object MadoyomiBackupRestore {
         LibraryUpdateSettingsStore.reload()
         DownloadSettingsStore.reload()
         BackupSettingsStore.reload()
+        LocalVideoFolders.reload()
         runCatching { LibraryUpdateScheduler.reschedule() }
         runCatching { BackupScheduler.reschedule() }
         DownloadSettingsStore.onChange?.invoke(DownloadSettingsStore.current())

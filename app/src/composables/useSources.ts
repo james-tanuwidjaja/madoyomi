@@ -2,7 +2,12 @@ import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { useInfiniteQuery, useQuery, useQueryClient, type QueryClient } from "@tanstack/vue-query";
 import { useBackendStore } from "../stores/backend";
 import { browseSource, fetchSourceFilters, fetchSources } from "../api/operations";
-import type { BrowseType, FilterChange, MediaKind } from "../api/types";
+import {
+  LOCAL_VIDEOS_SOURCE_ID,
+  type BrowseType,
+  type FilterChange,
+  type MediaKind,
+} from "../api/types";
 import { queryKeys, type BrowseKey } from "./queryKeys";
 
 /** The sources of `kind`'s installed extensions. They change with installs, which invalidate this. */
@@ -16,7 +21,10 @@ export function useSources(kind: MaybeRefOrGetter<MediaKind>) {
   });
 }
 
-/** A source's filter list. It only changes with the extension (an update invalidates `sources`, and this with it). */
+/**
+ * A source's filter list. It only changes with the extension (an update invalidates `sources`, and this with it), and for
+ * the local videos with the folders on the disk (each first page of {@link useSourceBrowse} reads it again).
+ */
 export function useSourceFilters(
   kind: MaybeRefOrGetter<MediaKind>,
   sourceId: MaybeRefOrGetter<string | null>,
@@ -73,7 +81,8 @@ function browseKey(p: BrowseParams): BrowseKey {
  * `hasNextPage`. A change of kind, source, type, query or filters starts over at page 1.
  *
  * The request isn't aborted when the view goes away: the server has done the work by then, and the page stays
- * cached for a return visit (5 min).
+ * cached for a return visit (5 min). The local videos are shown from the cache too, but read from the disk again on each
+ * visit, together with their filters (the folders).
  */
 export function useSourceBrowse(params: MaybeRefOrGetter<BrowseParams | null>) {
   const queryClient = useQueryClient();
@@ -95,12 +104,17 @@ export function useSourceBrowse(params: MaybeRefOrGetter<BrowseParams | null>) {
         filters: k.filters ?? undefined,
       });
       noteBrowsed(queryClient, k.kind, k.sourceId);
+      if (k.sourceId === LOCAL_VIDEOS_SOURCE_ID && pageParam === 1) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.sourceFilters(k.kind, k.sourceId),
+        });
+      }
       return page;
     },
     initialPageParam: 1,
     getNextPageParam: (last, pages) => (last.hasNextPage ? pages.length + 1 : undefined),
     enabled: computed(() => backend.ready && key.value !== null),
-    staleTime: 5 * 60_000,
+    staleTime: computed(() => (key.value?.sourceId === LOCAL_VIDEOS_SOURCE_ID ? 0 : 5 * 60_000)),
     gcTime: 10 * 60_000,
   });
 }

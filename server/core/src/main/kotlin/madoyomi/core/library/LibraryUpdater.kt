@@ -30,6 +30,7 @@ import madoyomi.core.anime.model.table.AnimeTable
 import madoyomi.core.anime.model.table.EpisodeTable
 import madoyomi.core.error.ErrorCode
 import madoyomi.core.error.MadoyomiException
+import madoyomi.core.local.LocalVideoSource
 import madoyomi.exthost.ExtensionKind
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.and
@@ -62,7 +63,7 @@ import suwayomi.tachidesk.server.settings.value
  *   the UNSET ones, and an entry in an EXCLUDE category is left out; with a category, that category's entries
  *   whatever its flag. Entries whose source said "fetch once" are left out, and so are the ones the settings skip
  *   (completed, with unwatched or unread items, not started: [LibraryUpdateSettings]).
- * - **Rate limits:** the entries of one source are checked one at a time, [staggerMs] apart; at most
+ * - **Rate limits:** the entries of one source are checked one at a time, [staggerMs] apart (not the local videos); at most
  *   `serverConfig.maxSourcesInParallel` sources (upstream's setting, 6) are checked at once. Each source's own rate
  *   limits (its OkHttp interceptors) apply on top.
  * - **New items:** the items inserted by the check (`fetched_at` from its start; a re-listed item keeps its old date).
@@ -246,7 +247,8 @@ object LibraryUpdater {
         scope.launch(r.job) {
             var first = true
             for (entry in channel) {
-                if (!first && staggerMs > 0) delay(staggerMs)
+                // the user's own files need no pause between them
+                if (!first && staggerMs > 0 && entry.sourceId != LocalVideoSource.ID) delay(staggerMs)
                 first = false
                 r.semaphore.withPermit { checkEntry(r, entry) }
             }

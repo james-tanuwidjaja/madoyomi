@@ -7,6 +7,7 @@ package madoyomi.core.backup
 
 import madoyomi.core.anime.model.table.AnimeSourceTable
 import madoyomi.core.extension.SignatureTrust
+import madoyomi.core.local.LocalVideoSource
 import madoyomi.core.repo.RepoService
 import madoyomi.exthost.ExtensionKind
 import org.jetbrains.exposed.v1.core.and
@@ -126,7 +127,8 @@ object MadoyomiBackupReport {
                     )
                 }
             val mangaSources = SourceTable.selectAll().map { it[SourceTable.id].value }.toSet()
-            val animeSources = AnimeSourceTable.selectAll().map { it[AnimeSourceTable.id].value }.toSet()
+            // the local videos need no extension, here as on the PC the backup is from
+            val animeSources = AnimeSourceTable.selectAll().map { it[AnimeSourceTable.id].value }.toSet() + LocalVideoSource.ID
             val providers =
                 backup.extensions.flatMap { e -> e.sourceIds.map { (kindOf(e.kind) to it) to e.pkgName } }.toMap()
             val mangaNames = backup.backupSources.associate { it.sourceId to it.name }

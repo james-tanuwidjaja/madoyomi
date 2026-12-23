@@ -8,6 +8,7 @@ package madoyomi.core.anime
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import io.github.oshai.kotlinlogging.KotlinLogging
 import madoyomi.core.error.MadoyomiException
+import madoyomi.core.local.LocalVideoSource
 import madoyomi.exthost.SourceRegistry
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
@@ -19,6 +20,10 @@ import kotlin.coroutines.cancellation.CancellationException
  * A source is loaded on first use: [getSource] checks that its extension is installed and trusted
  * ([AnimeSourceAccess]), then instantiates the whole extension behind the trust gate ([AnimeExtensionLoader]) and
  * caches every source it provides. Install and trust load eagerly and [register] what they instantiated.
+ *
+ * The one source without an extension is Madoyomi's own [LocalVideoSource]. It is answered here by its id, ahead of the
+ * cache, so nothing an extension registers can take its place and dropping all sources doesn't lose it. Every other id
+ * goes through the trust gate.
  */
 object AnimeGetSource {
     private val logger = KotlinLogging.logger {}
@@ -34,14 +39,16 @@ object AnimeGetSource {
     }
 
     /** The cached source [sourceId], without loading anything. */
-    fun cached(sourceId: Long): AnimeSource? = sourceCache[sourceId]
+    fun cached(sourceId: Long): AnimeSource? = builtIn(sourceId) ?: sourceCache[sourceId]
+
+    private fun builtIn(sourceId: Long): AnimeSource? = if (sourceId == LocalVideoSource.ID) LocalVideoSource else null
 
     /**
      * The source [sourceId], loading its extension if needed. Throws a [MadoyomiException]: `NOT_FOUND` (no such
      * source, not installed, or the extension no longer provides it), `UNTRUSTED` or `LOAD_FAILED`.
      */
     suspend fun getSource(sourceId: Long): AnimeSource {
-        sourceCache[sourceId]?.let { return it }
+        cached(sourceId)?.let { return it }
         val extension = AnimeSourceAccess.loadableExtension(sourceId)
         AnimeExtensionLoader.loadInstalled(extension)
         return sourceCache[sourceId] ?: throw AnimeSourceAccess.notProvided(sourceId, extension)

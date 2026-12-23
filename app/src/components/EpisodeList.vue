@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
-import type { DownloadItem, Episode } from "../api/types";
+import { LOCAL_VIDEOS_SOURCE_ID, type DownloadItem, type Episode } from "../api/types";
 import {
   useChangeDownloads,
   useDeleteDownloads,
@@ -47,6 +47,9 @@ import VideoPicker from "./VideoPicker.vue";
  * (Retry once it failed); a downloaded one has a badge, and its Play plays the file from where it stopped, with
  * nothing asked of the source (offline too), while "Stream…" opens the picker. The selection has Download and Delete
  * downloads, and the toolbar's "Download…" queues the next 1, 5, 10 or 25 unwatched episodes, or all of them.
+ *
+ * The local videos (`LOCAL_VIDEOS_SOURCE_ID`) are files already: Play plays the file from where it stopped, there is no
+ * picker (what would open it plays, or says what went wrong), and nothing to download or delete.
  */
 defineOptions({ inheritAttrs: false });
 
@@ -68,11 +71,24 @@ const items = computed(() =>
   props.episodes.map((e) => fromEpisode(e, live.value, playback.retrying)),
 );
 
+const byId = computed(() => new Map(props.episodes.map((e) => [e.id, e])));
+const playLocal = usePlayDownloadedEpisode();
+const threshold = useWatchedThreshold();
+
+const isLocal = computed(() => props.sourceId === LOCAL_VIDEOS_SOURCE_ID);
+/** Why one of the local videos didn't play (the picker's failure, without a picker). */
+const localFailure = shallowRef<PickerFailure | null>(null);
+
 const pickerOpen = ref(false);
 const pickerEpisode = ref<Episode | null>(null);
 const pickerFailure = shallowRef<PickerFailure | null>(null);
 function openPicker(id: number, failure: PickerFailure | null = null) {
   next.dismiss();
+  if (isLocal.value) {
+    if (failure) localFailure.value = { ...failure, title: "Couldn't play the file" };
+    else play(id);
+    return;
+  }
   pickerEpisode.value = props.episodes.find((e) => e.id === id) ?? null;
   pickerFailure.value = pickerEpisode.value ? failure : null;
   pickerOpen.value = pickerEpisode.value !== null;
@@ -175,8 +191,6 @@ const downloads = useEntryDownloads("anime", () => props.animeId);
 const enqueue = useEnqueueDownloads();
 const change = useChangeDownloads();
 const remove = useDeleteDownloads();
-const playLocal = usePlayDownloadedEpisode();
-const threshold = useWatchedThreshold();
 const downloadError = computed(
   () =>
     enqueue.error.value ??
@@ -185,8 +199,6 @@ const downloadError = computed(
     playLocal.error.value ??
     null,
 );
-
-const byId = computed(() => new Map(props.episodes.map((e) => [e.id, e])));
 
 function downloadOf(id: number): DownloadItem | undefined {
   return downloads.value.get(id);
@@ -229,11 +241,13 @@ function retry(item: DownloadItem) {
   change.mutate({ action: "retry", ids: [item.id] });
 }
 
-/** Play on a downloaded episode: its file, from where it stopped (as the next episode and History resume). */
+/** Play on an episode with a file: the file, from where it stopped (as the next episode and History resume). */
 function play(id: number) {
   const episode = byId.value.get(id);
-  if (!episode?.downloaded) return openPicker(id);
+  if (!episode) return;
+  if (!episode.downloaded && !isLocal.value) return openPicker(id);
   next.dismiss();
+  localFailure.value = null;
   playLocal.reset();
   const startSeconds = resumePoint(
     episode.isWatched,
@@ -274,11 +288,15 @@ function onNext() {
     :items="items"
     :noun="{ one: 'episode', many: 'episodes' }"
     :done-labels="{ done: 'Watched', notDone: 'Unwatched' }"
-    note="Play lets you choose the video, and resumes where you stopped. Downloaded episodes play offline."
+    :note="
+      isLocal
+        ? 'Play resumes where you stopped. Your files are only read, never changed.'
+        : 'Play lets you choose the video, and resumes where you stopped. Downloaded episodes play offline.'
+    "
     selectable
   >
     <template #tools>
-      <label class="control">
+      <label v-if="!isLocal" class="control">
         <span class="sr-only">Download unwatched episodes</span>
         <select
           v-model="nextChoice"
@@ -309,10 +327,20 @@ function onNext() {
       <ErrorNotice
         v-if="downloadError"
         :title="
-          playLocal.error.value ? 'Couldn\'t play the download' : 'Couldn\'t change the downloads'
+          playLocal.error.value
+            ? isLocal
+              ? 'Couldn\'t play the file'
+              : 'Couldn\'t play the download'
+            : 'Couldn\'t change the downloads'
         "
         :error="downloadError"
         data-testid="download-error"
+      />
+      <ErrorNotice
+        v-else-if="localFailure"
+        :title="localFailure.title"
+        :error="localFailure.error"
+        data-testid="local-failure"
       />
     </template>
     <template #bulk-actions="{ ids }">
@@ -346,6 +374,7 @@ function onNext() {
         Mark previous as watched
       </button>
       <button
+        v-if="!isLocal"
         type="button"
         class="btn"
         data-action="download-selected"
@@ -360,6 +389,7 @@ function onNext() {
         Download
       </button>
       <button
+        v-if="!isLocal"
         type="button"
         class="btn"
         data-action="delete-downloads"
@@ -411,7 +441,7 @@ function onNext() {
         </button>
       </template>
       <button
-        v-else-if="!item.downloaded"
+        v-else-if="!item.downloaded && !isLocal"
         type="button"
         class="btn"
         data-action="download"
@@ -422,7 +452,7 @@ function onNext() {
         Download
       </button>
       <button
-        v-else
+        v-else-if="!isLocal"
         type="button"
         class="btn"
         data-action="stream"

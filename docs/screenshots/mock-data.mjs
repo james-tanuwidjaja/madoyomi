@@ -100,6 +100,9 @@ function source(kind, id, name, pkg) {
   };
 }
 
+/** The app's `LOCAL_VIDEOS_SOURCE_ID`. */
+export const LOCAL_VIDEOS_ID = "1883143175514989321";
+
 const FILTERS = [
   { __typename: "HeaderFilter", name: "Narrow the results down" },
   {
@@ -168,6 +171,33 @@ export const sources = [
   source("anime", "1002", "Example Source", "org.example.anime.example"),
   source("manga", "2001", "Sample Source", "org.example.manga.sample"),
   source("manga", "2002", "Example Source", "org.example.manga.example"),
+  {
+    ...source("anime", LOCAL_VIDEOS_ID, "Local videos", "madoyomi.core.local"),
+    lang: "localsourcelang",
+    baseUrl: null,
+    isConfigurable: false,
+    extension: {
+      pkgName: "madoyomi.core.local",
+      name: "Local videos",
+      isTrusted: false,
+      isLoaded: true,
+    },
+    filters: [
+      {
+        __typename: "SortFilter",
+        name: "Sort by",
+        values: ["Folder order", "Title", "Date added"],
+        default: { index: 0, ascending: true },
+      },
+      {
+        __typename: "SelectFilter",
+        name: "Folder",
+        values: ["All folders", "Family", "Short films"],
+        default: 0,
+      },
+    ],
+    preferences: [],
+  },
 ];
 
 /* --- titles --- */
@@ -246,6 +276,33 @@ export const anime = ANIME_TITLES.map((title, i) => ({
   seasonNumber: -1,
   parentId: null,
 }));
+
+/** What the made-up folders of local videos hold. */
+export const localVideos = [
+  "Garden in Spring",
+  "Harbor Walk",
+  "Kitchen Experiments",
+  "Lantern Parade",
+  "Night Train Window",
+  "Our Boat Trip",
+  "Paper Theatre",
+  "Rain on the Roof",
+  "Snow Day",
+  "The Clay Fox",
+].map((title, i) => ({
+  ...anime[0],
+  id: 301 + i,
+  sourceId: LOCAL_VIDEOS_ID,
+  url: `Videos/${title}`,
+  title,
+  thumbnailUrl: cover(`a${301 + i}`),
+  inLibrary: i === 5,
+}));
+
+export const localVideoFolders = [
+  { key: "Videos", path: "D:\\Videos", reachable: true },
+  { key: "Family", path: "E:\\Family", reachable: true },
+];
 
 export const manga = MANGA_TITLES.map((title, i) => ({
   id: 101 + i,

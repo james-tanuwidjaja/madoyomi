@@ -19,14 +19,18 @@ import madoyomi.core.anime.model.table.EpisodeTable
 import madoyomi.core.error.ErrorCode
 import madoyomi.core.error.MadoyomiException
 import madoyomi.core.library.LibraryUpdater
+import madoyomi.core.local.LocalVideoLibrary
+import madoyomi.core.local.LocalVideoSource
 import madoyomi.core.player.PlaybackSessions
 import madoyomi.core.player.PlayerSettingsStore
 import madoyomi.exthost.ExtensionKind
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
+import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.count
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
+import org.jetbrains.exposed.v1.core.neq
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -281,7 +285,8 @@ object AnimeDownloads {
 
     /**
      * Queues [episodeIds] for [userId] in watching order (by anime, then the source's order, oldest first). Episodes
-     * already downloaded (their file there) and unknown ids are left out. Returns how many were queued.
+     * already downloaded (their file there), the user's own videos (on the disk already) and unknown ids are left out.
+     * Returns how many were queued.
      */
     fun enqueue(
         userId: Int,
@@ -292,7 +297,7 @@ object AnimeDownloads {
             dbTransaction {
                 (EpisodeTable innerJoin AnimeTable)
                     .selectAll()
-                    .where { EpisodeTable.id inList episodeIds.distinct() }
+                    .where { (EpisodeTable.id inList episodeIds.distinct()) and (AnimeTable.sourceReference neq LocalVideoSource.ID) }
                     .orderBy(EpisodeTable.anime to SortOrder.ASC, EpisodeTable.sourceOrder to SortOrder.ASC)
                     .toList()
             }
@@ -385,17 +390,51 @@ object AnimeDownloads {
     }
 
     /**
-     * Plays the downloaded episode [episodeId] in mpv from [startSeconds] (with [resume] and no start: from where it
+     * Plays the episode [episodeId] in mpv from its file, from [startSeconds] (with [resume] and no start: from where it
      * stopped, by the app's rule, [resumePoint]): the player's session (progress saves, the watched mark, the next
-     * episode), with the local file in place of the URL and its subtitle files as the external tracks. Nothing goes to
-     * the source, and a failure isn't retried with fetched videos. `NOT_FOUND` when the episode isn't downloaded or its
-     * file is gone; `DOWNLOADS_UNREACHABLE` when the whole downloads folder is.
+     * episode), with the local file in place of the URL and its subtitle files as the external tracks. The file is its
+     * download, or for the user's own videos ([LocalVideoSource]) the video itself. Nothing goes to the source, and a
+     * failure isn't retried with fetched videos. `NOT_FOUND` when the episode isn't downloaded or its file is gone;
+     * `DOWNLOADS_UNREACHABLE` when the whole downloads folder is, `LOCAL_VIDEOS_UNREACHABLE` for a folder of videos.
      */
     fun play(
         episodeId: Int,
         startSeconds: Double?,
         resume: Boolean = false,
     ): PlaybackSessions.Session {
+        val episode = AnimeEntries.episodeRow(episodeId)
+        val anime = AnimeEntries.animeRow(episode[EpisodeTable.anime].value)
+        val video =
+            if (anime[AnimeTable.sourceReference] == LocalVideoSource.ID) {
+                localVideo(episode[EpisodeTable.url])
+            } else {
+                downloadedVideo(episodeId)
+            }
+        val start =
+            startSeconds ?: if (resume) {
+                resumePoint(
+                    episode[EpisodeTable.watched],
+                    episode[EpisodeTable.lastSecondSeen],
+                    episode[EpisodeTable.totalSeconds],
+                    PlayerSettingsStore.current().watchedThreshold,
+                )
+            } else {
+                null
+            }
+        logger.info {
+            "playback: episode $episodeId from its file (${video.subtitleTracks.size} subtitles, ${video.audioTracks.size} audio tracks)"
+        }
+        return PlaybackSessions.launch(
+            episodeId,
+            anime[AnimeTable.id].value,
+            "${anime[AnimeTable.title]} - ${episode[EpisodeTable.name]}",
+            video,
+            start,
+            ref = null,
+        )
+    }
+
+    private fun downloadedVideo(episodeId: Int): AnimeVideos.EpisodeVideo {
         val local =
             local(episodeId)
                 ?: throw MadoyomiException(ErrorCode.NOT_FOUND, "Episode $episodeId isn't downloaded", mapOf("episodeId" to episodeId))
@@ -408,50 +447,48 @@ object AnimeDownloads {
                 mapOf("episodeId" to episodeId, "path" to local.file.path),
             )
         }
-        val episode = AnimeEntries.episodeRow(episodeId)
-        val anime = AnimeEntries.animeRow(episode[EpisodeTable.anime].value)
-        val start =
-            startSeconds ?: if (resume) {
-                resumePoint(
-                    episode[EpisodeTable.watched],
-                    episode[EpisodeTable.lastSecondSeen],
-                    episode[EpisodeTable.totalSeconds],
-                    PlayerSettingsStore.current().watchedThreshold,
-                )
-            } else {
-                null
-            }
-        val video =
-            AnimeVideos.EpisodeVideo(
-                index = 0,
-                videoTitle = local.videoTitle.ifBlank { local.file.name },
-                videoUrl = local.file.absolutePath,
-                videoPageUrl = "",
-                resolution = null,
-                bitrate = null,
-                headers = emptyList(),
-                preferred = true,
-                initialized = true,
-                subtitleTracks =
-                    local.subtitles.filter { it.first.isFile }.map { (f, lang) ->
-                        AnimeVideos.VideoTrack(f.absolutePath, lang)
-                    },
-                audioTracks = local.audio.filter { it.first.isFile }.map { (f, lang) -> AnimeVideos.VideoTrack(f.absolutePath, lang) },
-                timestamps = emptyList(),
-                mpvArgs = emptyList(),
-            )
-        logger.info {
-            "playback: episode $episodeId from its download (${local.subtitles.size} subtitles, ${local.audio.size} audio tracks)"
-        }
-        return PlaybackSessions.launch(
-            episodeId,
-            anime[AnimeTable.id].value,
-            "${anime[AnimeTable.title]} - ${episode[EpisodeTable.name]}",
-            video,
-            start,
-            ref = null,
+        return fileVideo(
+            title = local.videoTitle.ifBlank { local.file.name },
+            path = local.file.absolutePath,
+            subtitles =
+                local.subtitles.filter { it.first.isFile }.map { (f, lang) ->
+                    AnimeVideos.VideoTrack(f.absolutePath, lang)
+                },
+            audio = local.audio.filter { it.first.isFile }.map { (f, lang) -> AnimeVideos.VideoTrack(f.absolutePath, lang) },
         )
     }
+
+    private fun localVideo(url: String): AnimeVideos.EpisodeVideo {
+        val video = LocalVideoLibrary.playable(url).toVideo()
+        return fileVideo(
+            title = video.videoTitle,
+            path = video.videoUrl,
+            subtitles = video.subtitleTracks.map { AnimeVideos.VideoTrack(it.url, it.lang) },
+            mpvArgs = video.mpvArgs.map { (name, value) -> AnimeVideos.VideoHeader(name, value) },
+        )
+    }
+
+    private fun fileVideo(
+        title: String,
+        path: String,
+        subtitles: List<AnimeVideos.VideoTrack>,
+        audio: List<AnimeVideos.VideoTrack> = emptyList(),
+        mpvArgs: List<AnimeVideos.VideoHeader> = emptyList(),
+    ) = AnimeVideos.EpisodeVideo(
+        index = 0,
+        videoTitle = title,
+        videoUrl = path,
+        videoPageUrl = "",
+        resolution = null,
+        bitrate = null,
+        headers = emptyList(),
+        preferred = true,
+        initialized = true,
+        subtitleTracks = subtitles,
+        audioTracks = audio,
+        timestamps = emptyList(),
+        mpvArgs = mpvArgs,
+    )
 
     /**
      * Where a stopped episode resumes, in seconds (the app's `resumePoint`): from its position when it is not watched

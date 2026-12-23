@@ -136,7 +136,7 @@ export function usePlayEpisode() {
 }
 
 /**
- * Plays a downloaded episode from its file (`playDownloadedEpisode`): the same mpv session as
+ * Plays a downloaded episode, or one of the local videos, from its file (`playDownloadedEpisode`): the same mpv session as
  * `playEpisode` (progress, the watched mark, the next episode), with nothing asked of the source, so it plays offline.
  */
 export function usePlayDownloadedEpisode() {

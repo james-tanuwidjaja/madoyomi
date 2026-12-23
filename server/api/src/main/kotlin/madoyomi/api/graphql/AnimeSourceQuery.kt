@@ -7,8 +7,9 @@ package madoyomi.api.graphql
 
 import madoyomi.api.graphql.AnimeSourceNodeList.Companion.toNodeList
 import madoyomi.core.anime.model.table.AnimeSourceTable
-import org.jetbrains.exposed.v1.core.SortOrder
+import madoyomi.core.local.LocalVideoSource
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.neq
 import org.jetbrains.exposed.v1.jdbc.andWhere
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import suwayomi.tachidesk.graphql.directives.RequireAuth
@@ -23,15 +24,27 @@ class AnimeSourceQuery {
         val extensionPkgName: String? = null,
     )
 
-    /** The sources of the installed anime extensions (manga sources are upstream's `sources`). */
+    /** The sources of the installed anime extensions and the built-in local videos (manga sources are upstream's `sources`). */
     @RequireAuth
-    fun animeSources(condition: AnimeSourceCondition? = null): AnimeSourceNodeList =
+    fun animeSources(condition: AnimeSourceCondition? = null): AnimeSourceNodeList {
+        val builtIn =
+            AnimeSourceType.localVideos().takeIf {
+                (condition?.id == null || condition.id == it.id) &&
+                    (condition?.name == null || condition.name == it.name) &&
+                    (condition?.lang == null || condition.lang == it.lang) &&
+                    (condition?.extensionPkgName == null || condition.extensionPkgName == it.extension.pkgName)
+            }
+        return (extensionSources(condition) + listOfNotNull(builtIn)).sortedBy { it.name }.toNodeList()
+    }
+
+    private fun extensionSources(condition: AnimeSourceCondition?): List<AnimeSourceType> =
         dbTransaction {
-            val query = AnimeSourceTable.innerJoin(ExtensionTable).selectAll()
+            // the built-in source's id is its own: an extension that claims it is never asked for it either
+            val query = AnimeSourceTable.innerJoin(ExtensionTable).selectAll().where { AnimeSourceTable.id neq LocalVideoSource.ID }
             condition?.id?.let { id -> query.andWhere { AnimeSourceTable.id eq id } }
             condition?.name?.let { name -> query.andWhere { AnimeSourceTable.name eq name } }
             condition?.lang?.let { lang -> query.andWhere { AnimeSourceTable.lang eq lang } }
             condition?.extensionPkgName?.let { pkg -> query.andWhere { ExtensionTable.pkgName eq pkg } }
-            query.orderBy(AnimeSourceTable.name to SortOrder.ASC).map(::AnimeSourceType)
-        }.toNodeList()
+            query.map(::AnimeSourceType)
+        }
 }

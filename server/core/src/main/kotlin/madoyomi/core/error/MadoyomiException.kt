@@ -69,6 +69,12 @@ enum class ErrorCode(
      */
     DOWNLOADS_UNREACHABLE(503),
 
+    /**
+     * A folder of the user's own videos isn't there (an unplugged drive), or isn't one of the chosen folders any more:
+     * its titles stay in the library and play again once it is back.
+     */
+    LOCAL_VIDEOS_UNREACHABLE(503),
+
     /** The request itself is invalid: a GraphQL syntax or validation error, a bad argument. */
     BAD_REQUEST(400),
 

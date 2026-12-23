@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRoute } from "vue-router";
 import {
   SwitchRoot,
   SwitchThumb,
@@ -66,6 +66,7 @@ import {
 import { BACKUP_INTERVALS, BACKUP_KEEP, backupFileText, restoreStatusText } from "../utils/backups";
 import ErrorNotice from "../components/ErrorNotice.vue";
 import DownloadsFolderRow from "../components/DownloadsFolderRow.vue";
+import LocalVideosSettings from "../components/LocalVideosSettings.vue";
 import ExportLogs from "../components/ExportLogs.vue";
 import PageLayout from "../components/PageLayout.vue";
 
@@ -94,6 +95,8 @@ import PageLayout from "../components/PageLayout.vue";
  * folder downloads are saved in (the data dir's, the user's decision), with
  * Show in Explorer. The backend keeps them, for both kinds. New episodes too, and the two programs anime
  * downloads use, ffmpeg (HLS) and yt-dlp (its fallback), each with its path (empty: looked for) and a check, as mpv's.
+ *
+ * Local videos: the folders of the user's own videos (LocalVideosSettings).
  *
  * Backup: Back up now, the schedule (off by default, the user's decision; daily or weekly, keeping
  * the last N), the folder with Show in Explorer, the backup files (Restore…, Show, Delete with a second click), a file
@@ -180,6 +183,21 @@ const downloads = computed(() =>
     ? { ...DEFAULT_DOWNLOAD_SETTINGS, ...downloadSettings.data.value }
     : null,
 );
+
+/**
+ * A link to a section (`/settings#settings-local-videos`) shows it. The sections above it grow when their settings
+ * arrive, so it is scrolled to again after each.
+ */
+const route = useRoute();
+watch(
+  () => [route.hash, !!player.value, !!updates.value, !!downloads.value],
+  () => {
+    if (route.hash)
+      document.getElementById(route.hash.slice(1))?.scrollIntoView({ block: "start" });
+  },
+  { immediate: true, flush: "post" },
+);
+
 const PARALLEL = Array.from({ length: 10 }, (_, i) => i + 1);
 const PER_SOURCE = [1, 2, 3] as const;
 /** Download ahead's choices: 0 is off. */
@@ -869,6 +887,11 @@ const unknown = computed(
         title="Couldn't save the change"
         :error="setDownloads.error.value"
       />
+    </section>
+
+    <section class="group" aria-labelledby="settings-local-videos">
+      <h2 id="settings-local-videos">Local videos</h2>
+      <LocalVideosSettings />
     </section>
 
     <section class="group" aria-labelledby="settings-backup">

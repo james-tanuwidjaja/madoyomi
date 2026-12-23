@@ -4,11 +4,11 @@ import { flushPromises, type VueWrapper } from "@vue/test-utils";
 import type { QueryClient } from "@tanstack/vue-query";
 
 import { createQueryClient } from "../../api/realtime";
-import type { Source } from "../../api/types";
+import { LOCAL_VIDEOS_SOURCE_ID, type Source } from "../../api/types";
 import { useExtensionFiltersStore } from "../../stores/extensionFilters";
 import { useMediaKindStore } from "../../stores/mediaKind";
 import { PINNED_SOURCES_KEY } from "../../stores/pinnedSources";
-import { makeSource } from "../../test/fixtures";
+import { makeLocalVideos, makeSource } from "../../test/fixtures";
 import { createTestRouter, mountView, setBackendReady } from "../../test/mountView";
 
 const ops = vi.hoisted(() => ({ fetchSources: vi.fn() }));
@@ -50,6 +50,7 @@ const local = makeSource({
     isLoaded: false,
   },
 });
+const localVideos = makeLocalVideos();
 const maplemanga = makeSource({
   kind: "manga",
   id: "21",
@@ -215,7 +216,27 @@ describe("BrowseView", () => {
     lists.anime = [];
     await mountBrowse();
 
-    expect(wrapper.find('[data-testid="sources-empty"]').text()).toContain("No anime sources yet");
+    expect(wrapper.find('[data-testid="sources-empty"]').text()).toContain(
+      "No anime extensions yet",
+    );
+  });
+
+  it("lists Local videos as built in, and still points to Extensions while there is nothing else", async () => {
+    lists.anime = [localVideos];
+    await mountBrowse();
+
+    expect(groups()).toEqual([{ key: "builtIn", title: "Built in", names: ["Local videos"] }]);
+    const localRow = row(LOCAL_VIDEOS_SOURCE_ID);
+    expect(localRow.text()).toContain("Your own video files");
+    expect(localRow.text()).not.toContain("Untrusted");
+    expect(localRow.find("a").attributes("href")).toBe(`/browse/${LOCAL_VIDEOS_SOURCE_ID}`);
+    expect(wrapper.find('[data-testid="sources-empty"]').exists()).toBe(true);
+
+    lists.anime = [aspenanime, localVideos];
+    await queryClient.invalidateQueries();
+    await flushPromises();
+    expect(groups().map((g) => g.names)).toEqual([["Aspen Anime"], ["Local videos"]]);
+    expect(wrapper.find('[data-testid="sources-empty"]').exists()).toBe(false);
   });
 
   describe("search all sources", () => {
