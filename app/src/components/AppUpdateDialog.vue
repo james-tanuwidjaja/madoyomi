@@ -12,6 +12,8 @@ import { useAppUpdateStore } from "../stores/appUpdate";
 import { useBackendStore } from "../stores/backend";
 import { usePlaybackStore } from "../stores/playback";
 import { useDownloadQueue } from "../composables/useDownloads";
+import ReleaseNotes from "./ReleaseNotes.vue";
+import UpdateProgress from "./UpdateProgress.vue";
 
 /**
  * "Madoyomi X is out": the version and its release notes, then Install now, Later or Skip this
@@ -67,26 +69,6 @@ const busyNote = computed(() => {
   return `Installing now: ${text}.`;
 });
 
-const percent = computed(() => {
-  const p = updates.progress;
-  if (p?.phase !== "downloading" || !p.total) return null;
-  return Math.min(100, Math.round((p.downloaded / p.total) * 100));
-});
-
-const progressText = computed(() => {
-  const p = updates.progress;
-  if (!updates.installing) return null;
-  if (!p) return "Starting the download…";
-  if (p.phase === "downloading") {
-    const mb = (n: number) => (n / 1024 / 1024).toFixed(1);
-    return p.total
-      ? `Downloading: ${mb(p.downloaded)} of ${mb(p.total)} MB`
-      : `Downloading: ${mb(p.downloaded)} MB`;
-  }
-  if (p.phase === "stopping") return "Stopping the backend and the player…";
-  return "Starting the installer. Madoyomi closes and opens again when it's done.";
-});
-
 const date = computed(() => {
   const d = update.value?.date;
   if (!d) return null;
@@ -137,9 +119,9 @@ const date = computed(() => {
             the new version from the release page.
           </template>
         </DialogDescription>
-        <pre v-if="update.notes" class="notes" data-testid="app-update-notes">{{
-          update.notes
-        }}</pre>
+        <div v-if="update.notes" class="notes">
+          <ReleaseNotes :notes="update.notes" data-testid="app-update-notes" />
+        </div>
         <p
           v-if="busyNote && update.canInstall && !updates.installing"
           class="busy"
@@ -147,11 +129,7 @@ const date = computed(() => {
         >
           {{ busyNote }}
         </p>
-        <div v-if="updates.installing" class="progress" data-testid="app-update-progress">
-          <progress v-if="percent !== null" max="100" :value="percent" />
-          <progress v-else />
-          <span>{{ progressText }}</span>
-        </div>
+        <UpdateProgress />
         <p v-if="updates.installError" class="error" role="alert" data-testid="app-update-error">
           {{ updates.installError }}
         </p>
@@ -225,23 +203,11 @@ const date = computed(() => {
   padding: var(--space-4);
   border-radius: var(--radius-md);
   background: var(--color-surface-sunken);
-  font-family: inherit;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 .busy {
   margin: 0;
   color: var(--color-warning);
-}
-
-.progress {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.progress progress {
-  width: 100%;
 }
 
 .error {

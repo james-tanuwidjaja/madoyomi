@@ -1,7 +1,7 @@
 // A stand-in for the Tauri shell, injected into the page before the app loads (Playwright's addInitScript), so the
 // app in a browser runs as it does in the installed app: `isTauri()` is true, the backend's status and address come
 // from `get_backend_status`/`get_backend_info` (pointing at the mock server), and Settings shows the shell's rows
-// (app updates, folders). Every other command answers null.
+// (the version, app updates, folders). Every other command answers null.
 
 /** Runs in the page: `cfg` is JSON (see capture.mjs). */
 export function tauriShim(cfg) {
@@ -34,6 +34,8 @@ export function tauriShim(cfg) {
           return cfg.info;
         case "get_app_update_settings":
           return updateSettings;
+        case "plugin:app|version":
+          return updateSettings.currentVersion;
         case "set_app_update_check":
           updateSettings = { ...updateSettings, checkOnStart: Boolean(args?.checkOnStart) };
           return updateSettings;

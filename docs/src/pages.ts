@@ -99,6 +99,11 @@ export const groups: readonly PageGroup[] = [
         "Troubleshooting",
         "When Madoyomi, an extension, a video or a download doesn't work, and how to report a bug.",
       ),
+      guide(
+        "new-design",
+        "The new design",
+        "What looks different in 1.0.0, where things moved, and how to go back to 0.6.0.",
+      ),
       guide("faq", "Frequently asked questions", "Short answers to common questions.", "FAQ"),
       {
         path: "/roadmap",

@@ -2,6 +2,7 @@ import { createApp } from "vue";
 import App from "./App.vue";
 import { router } from "./router";
 import Callout from "./components/Callout.vue";
+import Compare from "./components/Compare.vue";
 import ExtLink from "./components/ExtLink.vue";
 import Heading from "./components/Heading.vue";
 import NextStep from "./components/NextStep.vue";
@@ -16,6 +17,7 @@ import "./site.css";
 createApp(App)
   .use(router)
   .component("Callout", Callout)
+  .component("Compare", Compare)
   .component("ExtLink", ExtLink)
   .component("Heading", Heading)
   .component("NextStep", NextStep)

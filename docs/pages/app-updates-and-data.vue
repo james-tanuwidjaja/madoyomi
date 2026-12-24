@@ -4,6 +4,19 @@
     Downloads and so on. The foot of the page shows Madoyomi's version and whether its backend is
     running.
   </p>
+  <Heading id="whats-new">See your version and what's new</Heading>
+  <p>
+    Madoyomi's version is below <Ui>Settings</Ui> at the bottom left, on every page. Click it to see
+    what changed: your version first, then the earlier ones. The versions at the foot of Settings
+    and in <Ui>Settings &rarr; General</Ui> open the same list. It works offline;
+    <Ui>View on GitHub</Ui> opens your version's release page in the browser.
+  </p>
+  <Shot src="/screenshots/changelog.png" alt="What's new in Madoyomi, over the library" />
+  <p>
+    After an update, the list opens by itself once. In 1.0.0 it also tells you about
+    <RouterLink to="/guide/new-design">the new design</RouterLink>, and lets you
+    <RouterLink to="/guide/new-design#go-back">go back to 0.6.0</RouterLink>.
+  </p>
   <Heading id="update-madoyomi">Update Madoyomi</Heading>
   <Heading id="setupexe-installs" :level="3">setup.exe installs</Heading>
   <Steps>

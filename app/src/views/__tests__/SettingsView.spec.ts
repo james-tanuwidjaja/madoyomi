@@ -22,6 +22,7 @@ import type {
 import { DEFAULT_LIBRARY_UPDATE_SETTINGS } from "../../composables/useLibraryUpdates";
 import { DEFAULT_PLAYER_SETTINGS } from "../../composables/usePlayerSettings";
 import { useBackendStore } from "../../stores/backend";
+import { useChangelogStore } from "../../stores/changelog";
 import { AUTO_PLAY_NEXT_KEY } from "../../stores/playerPrefs";
 import { COLOR_THEMES, COLOR_THEME_KEY, THEME_KEY } from "../../stores/theme";
 import { makeLibraryCheck, makeSource } from "../../test/fixtures";
@@ -1039,7 +1040,10 @@ describe("SettingsView: app updates", () => {
     expect(wrapper.find("#settings-general").exists()).toBe(true);
     expect(wrapper.text()).toContain("Check for app updates");
     expect(appSwitch().attributes("data-state")).toBe("unchecked");
-    expect(wrapper.find("[data-testid='app-version']").text()).toBe("0.1.0");
+    const version = wrapper.find("button[data-testid='app-version']");
+    expect(version.text()).toBe("0.1.0");
+    await version.trigger("click");
+    expect(useChangelogStore().open).toBe(true);
 
     await appSwitch().trigger("click");
     await flushPromises();

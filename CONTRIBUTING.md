@@ -252,6 +252,7 @@ Pages use these components (registered globally in `docs/src/main.ts`, in `docs/
 | `<Heading id="..." [:level="3"] [step="1"]>` | A section: `id` is its anchor (keep it when the text changes, so old links still land), `:level="3"` a sub-section, `step` a numbered step heading. The search index and the "On this page" outline are built from these |
 | `<Steps>` / `<Step>` | Numbered steps, each with its `<Shot>` |
 | `<Shot src="/screenshots/<name>.png" alt="..." [caption="..."]>` | A screenshot, with its size from the PNG |
+| `<Compare>` | Two `<Shot>`s beside each other, such as before and after |
 | `<Callout type="note\|tip\|warning" [title="..."]>` | A note, tip or warning |
 | `<Ui>` | The name of a button, menu or setting, as the app writes it |
 | `<RouterLink to="/guide/<slug>#anchor">` | A link to another page (a plain `href="/..."` would miss the site's base) |

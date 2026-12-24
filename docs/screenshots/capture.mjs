@@ -27,6 +27,8 @@ const outDir = process.env.DOCS_SHOTS_DIR
 const look = {
   "madoyomi.theme": process.env.DOCS_THEME ?? "dark",
   "madoyomi.colorTheme": process.env.DOCS_COLOR ?? "default",
+  // not the first start after an update, which opens What's new
+  "madoyomi.lastVersion": appUpdate.settings.currentVersion,
 };
 const APP_PORT = Number(process.env.DOCS_APP_PORT ?? 1430);
 // Fixed, because Settings shows the backend's address
@@ -99,7 +101,7 @@ function shellConfig(backend, shot) {
       slow: false,
       baseUrl: backend.url,
       pid: 4242,
-      serverVersion: "0.2.0",
+      serverVersion: appUpdate.settings.currentVersion,
       error: null,
       exitCode: null,
       retryInMs: null,
@@ -112,7 +114,10 @@ function shellConfig(backend, shot) {
     },
     appUpdate: {
       settings: appUpdate.settings,
-      outcome: shot.update ?? { result: "upToDate", currentVersion: "0.2.0" },
+      outcome: shot.update ?? {
+        result: "upToDate",
+        currentVersion: appUpdate.settings.currentVersion,
+      },
     },
   };
 }

@@ -73,6 +73,7 @@ import ExportLogs from "../components/ExportLogs.vue";
 import PageLayout from "../components/PageLayout.vue";
 import ShellFooter from "../components/ShellFooter.vue";
 import ShortcutSettings from "../components/ShortcutSettings.vue";
+import VersionButton from "../components/VersionButton.vue";
 
 /*
  * Settings: the theme, the colour theme and language, where the backend keeps its data and logs, and the current
@@ -124,7 +125,7 @@ const WINDOW_CHOICES: { value: PlayerWindow; label: string }[] = [
 
 /**
  * General → App updates: "Check for app updates" (on start; off by default, the user's decision),
- * Check now and the version. Apart from Updates below, which is the library's new-items check.
+ * Check now and the version, which opens the changelog. Apart from Updates below, which is the library's new-items check.
  */
 const appUpdates = useAppUpdateStore();
 
@@ -624,9 +625,13 @@ const unknown = computed(
               </span>
             </div>
             <div class="path-actions">
-              <span class="value" data-testid="app-version">{{
-                appUpdates.settings?.currentVersion ?? ""
-              }}</span>
+              <VersionButton
+                v-if="appUpdates.settings"
+                class="value"
+                :version="appUpdates.settings.currentVersion"
+                data-testid="app-version"
+                >{{ appUpdates.settings.currentVersion }}</VersionButton
+              >
               <button
                 type="button"
                 class="btn"

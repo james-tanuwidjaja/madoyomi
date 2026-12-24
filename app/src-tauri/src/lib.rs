@@ -48,6 +48,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             sidecar::get_backend_status,
             sidecar::get_backend_info,
+            sidecar::had_data,
             sidecar::restart_backend,
             sidecar::open_backend_logs,
             sidecar::log_from_ui,
@@ -58,6 +59,7 @@ pub fn run() {
             updater::skip_app_update,
             updater::check_app_update,
             updater::install_app_update,
+            updater::go_back_to_old_design,
             updater::restart_app,
             video_host::set_video_host,
             video_host::set_video_insets,

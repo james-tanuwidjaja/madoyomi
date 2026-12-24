@@ -497,15 +497,31 @@ export const shots = [
     update: {
       result: "available",
       update: {
-        version: "0.3.0",
-        currentVersion: "0.2.0",
+        version: "1.1.0",
+        currentVersion: "1.0.0",
         notes:
           "- Library updates can skip a category.\n- The reader remembers the zoom of each chapter.\n- Downloads resume after the PC wakes from sleep.",
         date: "2026-11-27T12:00:00Z",
         canInstall: true,
       },
     },
-    setup: (page) => page.getByText("Madoyomi 0.3.0 is out").waitFor(),
+    setup: (page) => page.getByText("Madoyomi 1.1.0 is out").waitFor(),
+  },
+  {
+    name: "changelog",
+    path: "/library",
+    storage: anime,
+    setup: async (page) => {
+      await page.locator(".rail [data-action=show-changelog]").click();
+      await page.locator("[data-testid=changelog-dialog]").waitFor();
+    },
+  },
+  {
+    name: "new-design-notice",
+    path: "/library",
+    storage: { ...anime, "madoyomi.lastVersion": "0.6.0" },
+    element: "[data-testid=new-design]",
+    ready: "[data-testid=new-design]",
   },
   {
     name: "settings-backend",

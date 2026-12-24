@@ -142,6 +142,13 @@ pub struct Backend {
     shared: Arc<Shared>,
     token: String,
     _group: Arc<ProcessGroup>,
+    /// Whether the data dir held a database before this start: not a new install.
+    had_data: bool,
+}
+
+/// The backend's database in the data dir, made on its first start.
+fn has_database(data_dir: &Path) -> bool {
+    data_dir.join("database.mv.db").is_file()
 }
 
 impl Backend {
@@ -151,6 +158,7 @@ impl Backend {
             video_wid,
             ..resolve_launch(app)
         };
+        let had_data = has_database(&launch.data_dir);
         let log = Arc::new(SidecarLog::open(&launch.log_dir));
         let shared = Arc::new(Shared {
             app: app.clone(),
@@ -190,6 +198,7 @@ impl Backend {
                     shared,
                     token: String::new(),
                     _group: group,
+                    had_data,
                 };
             }
         };
@@ -207,6 +216,7 @@ impl Backend {
             shared,
             token,
             _group: group,
+            had_data,
         }
     }
 
@@ -295,6 +305,12 @@ impl Drop for Backend {
 #[tauri::command]
 pub fn get_backend_status(backend: tauri::State<'_, Backend>) -> Status {
     backend.shared.status.lock().unwrap().clone()
+}
+
+/// Whether Madoyomi had been used on this data dir before this start, which tells an update from a new install.
+#[tauri::command]
+pub fn had_data(backend: tauri::State<'_, Backend>) -> bool {
+    backend.had_data
 }
 
 /// `{ baseUrl, token }` once the backend is healthy. Waits while it starts or restarts; fails once it is `failed`.
@@ -1893,6 +1909,16 @@ mod tests {
         );
         assert_eq!(data_dir_arg(args(&["--data-dir"])), None);
         assert_eq!(data_dir_arg(args(&["--data-dir="])), None);
+    }
+
+    #[test]
+    fn a_data_dir_with_a_database_has_been_used() {
+        let dir = std::env::temp_dir().join(format!("madoyomi-data-test-{}", std::process::id()));
+        fs::create_dir_all(dir.join("logs")).unwrap();
+        assert!(!has_database(&dir));
+        fs::write(dir.join("database.mv.db"), b"").unwrap();
+        assert!(has_database(&dir));
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

@@ -99,8 +99,14 @@ const long = computed(
 </template>
 
 <style scoped>
-.entry-header {
+/* minmax(0, ...): a long episode name in the main button is cut off, not wider than the panel */
+.entry-header,
+.buttons {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.entry-header {
   gap: 14px;
 }
 
@@ -183,7 +189,6 @@ h1 {
 }
 
 .buttons {
-  display: grid;
   gap: var(--space-2);
 }
 

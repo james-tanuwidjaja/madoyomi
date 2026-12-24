@@ -5,6 +5,7 @@ import { ToggleGroupItem, ToggleGroupRoot } from "reka-ui";
 import type { AcceptableValue } from "reka-ui";
 import type { MediaKind } from "../api/types";
 import type { NavItem } from "../router";
+import { useChangelogStore } from "../stores/changelog";
 import { useMediaKindStore } from "../stores/mediaKind";
 import { useUpdateMarks } from "../composables/useLibraryUpdates";
 import { useDownloadQueue } from "../composables/useDownloads";
@@ -15,16 +16,19 @@ import { useBack } from "../composables/useBack";
 import { createShellSlots, shellSlotsKey } from "../composables/useShellSlots";
 import AppIcon from "./AppIcon.vue";
 import AppUpdateDialog from "./AppUpdateDialog.vue";
+import ChangelogDialog from "./ChangelogDialog.vue";
+import VersionButton from "./VersionButton.vue";
 
 /**
- * The app shell: a slim rail with the Back button, the sections, Help and Settings; a top bar with the anime/manga
- * switch and what the page puts there (its search box and its main action, see ShellSlot.vue); and the page (the slot).
+ * The app shell: a slim rail with the Back button, the sections, Help, Settings and the version (which opens the
+ * changelog); a top bar with the anime/manga switch and what the page puts there (its search box and its main action, see ShellSlot.vue); and the page (the slot).
  * Help opens the user guide in the browser, at the page about what is open. The window keeps its native Windows title
  * bar, which is the drag region.
  */
 const route = useRoute();
 const router = useRouter();
 const mediaKind = useMediaKindStore();
+const changelog = useChangelogStore();
 // Back to the page before; off on the first page
 const nav = useBack();
 // The parts of the top bar a page fills, set to their elements below
@@ -154,6 +158,7 @@ watch(
         <span class="nav-icon"><AppIcon :name="settings.id" :size="21" /></span>
         <span>{{ settings.label }}</span>
       </RouterLink>
+      <VersionButton v-if="changelog.version" class="rail-version" :version="changelog.version" />
     </nav>
 
     <header class="top-bar">
@@ -176,6 +181,7 @@ watch(
     </main>
     <!-- The app's own update, checked on start when the setting is on -->
     <AppUpdateDialog />
+    <ChangelogDialog />
   </div>
 </template>
 
@@ -266,6 +272,12 @@ watch(
   font-weight: var(--font-weight-bold);
   line-height: 20px;
   text-align: center;
+}
+
+.rail-version {
+  flex: none;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-caption);
 }
 
 /* The search box is in the middle of what the switch and the actions leave, which take equal sides while they fit */

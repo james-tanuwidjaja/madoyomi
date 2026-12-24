@@ -683,6 +683,18 @@ a {
   color: var(--color-text-tertiary);
 }
 
+/* two of them beside each other (<Compare>) */
+.compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--space-4);
+  margin: var(--space-4) 0;
+}
+
+.compare .shot {
+  margin: 0;
+}
+
 /* numbered steps */
 
 .prose .steps {

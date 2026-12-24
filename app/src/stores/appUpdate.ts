@@ -137,7 +137,16 @@ export const useAppUpdateStore = defineStore("appUpdate", () => {
 
   /** Downloads and installs. On success the app exits (the installer starts the new version). */
   async function install() {
-    if (installing.value || !available.value?.canInstall) return;
+    if (available.value?.canInstall) await run("install_app_update");
+  }
+
+  /** Installs 0.6.0 in place of 1.0.0 (NewDesignNotice). On success the app exits and 0.6.0 starts. */
+  async function goBack() {
+    await run("go_back_to_old_design");
+  }
+
+  async function run(command: string) {
+    if (installing.value) return;
     installing.value = true;
     installError.value = null;
     progress.value = null;
@@ -145,7 +154,7 @@ export const useAppUpdateStore = defineStore("appUpdate", () => {
       progress.value = event.payload;
     });
     try {
-      await invoke("install_app_update");
+      await invoke(command);
     } catch (e) {
       // `InstallError`: after a failed installer start the backend is stopped, so only a restart helps
       const failure = e as Partial<InstallError> | null;
@@ -185,6 +194,7 @@ export const useAppUpdateStore = defineStore("appUpdate", () => {
     later,
     skip,
     install,
+    goBack,
     restartApp,
     openReleases,
   };

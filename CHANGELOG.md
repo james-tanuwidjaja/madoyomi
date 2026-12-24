@@ -10,7 +10,7 @@ While pull requests come in, each change a user would notice gets a line under *
 - The sidebar is now a slim bar of icons. The Anime / Manga switch, the search box and the page's main button (Update library, Repos) are in a bar at the top.
 - A title's page has two parts: its cover, buttons and description on the left, and its episodes or chapters on the right. The button that adds a title now says In library once it's added; point at it to remove the title. An anime's page has a Start watching or Continue button, as a manga's does.
 - In the Library, the filters are behind a button beside the sort, and Select, Categories and Update (category) are in the … menu next to it.
-- Settings shows one section at a time, with a button for each at the top. Madoyomi's version and its backend's status moved from the sidebar to the foot of Settings.
+- Settings shows one section at a time, with a button for each at the top. The backend's status moved from the sidebar to the foot of Settings.
 - Help, at the bottom left, opens the user guide in your browser at the page about what you're looking at. The user guide has the new look too.
 - Make your own colour themes (Settings → General → New theme). Simple needs two colours, and Advanced lets you pick every part, also separately for dark and light. The whole app shows the colours while you pick, and text stays readable whatever you choose. Rename, change or delete your themes, and share one as a code others can import.
 - The player in the Madoyomi window answers every click and key at once, and no longer misses any when you press quickly. Clicking the picture pauses without a delay, and holding a volume key keeps changing the volume.
@@ -22,6 +22,9 @@ While pull requests come in, each change a user would notice gets a line under *
 - Two looks for the reader: the controls over the page, or Classic, with a bar below the page that stays. Choose in the reader's settings or in Settings → Reader.
 - Change the reader's keyboard shortcuts in Settings → Shortcuts, such as next page and auto-scroll. New keys: comma and full stop make auto-scroll or the page timer slower and faster, also while it runs.
 - The reader has a list of the chapters, to open another one without leaving it.
+- Click Madoyomi's version, below Settings in the sidebar, to see what changed in each version. After an update, this opens by itself once.
+- The dialog for a new version shows what's new as a list.
+- After an update from 0.6.0 or before, What's new tells you about the new design, and lets you go back to 0.6.0.
 
 ## 0.6.0
 

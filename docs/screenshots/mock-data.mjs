@@ -1011,7 +1011,7 @@ export const appUpdate = {
   settings: {
     checkOnStart: true,
     skippedVersion: null,
-    currentVersion: "0.2.0",
+    currentVersion: "1.0.0",
     install: "nsis",
     releasesUrl: "https://github.com/james-tanuwidjaja/madoyomi/releases/latest",
   },
