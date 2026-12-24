@@ -44,9 +44,9 @@ $Apks = @(
         File = 'tachiyomi-en.mangapill-v1.6.1.apk'
         # Keiyoushi rebuilds its APKs into new release tags and deletes the old ones: when this 404s, take the URL from
         # https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.json (the extension's resources.apkUrl) and
-        # its SHA-256 (GitHub's digest). Re-pinned in the same 1.6.1, rebuilt on 2026-11-08, 2026-12-06, 2026-12-15 and 2026-12-16.
-        Url  = 'https://github.com/keiyoushi/extensions/releases/download/f8f1cfa-1/tachiyomi-en.mangapill-v1.6.1.apk'
-        Sha  = 'b9e874dfa5f4424a7f1299b4146c6f27ee4f21e20f326c66819871532a943217'
+        # its SHA-256 (GitHub's digest). Re-pinned in the same 1.6.1, rebuilt on 2026-11-08, 2026-12-06, 2026-12-15, 2026-12-16 and 2026-12-22.
+        Url  = 'https://github.com/keiyoushi/extensions/releases/download/0a06b5f-1/tachiyomi-en.mangapill-v1.6.1.apk'
+        Sha  = 'c4a05d155cc410c228169b3cf6c32fc7f34b0afb5b54b5ca02d943dd133e7dbd'
     }
 )
 
