@@ -205,37 +205,6 @@ const rows = computed(() =>
   cursor: pointer;
 }
 
-.switch {
-  position: relative;
-  width: 40px;
-  height: 20px;
-  padding: 0;
-  border: 1px solid var(--color-text-secondary);
-  border-radius: 10px;
-  background: transparent;
-  cursor: pointer;
-}
-
-.switch[data-state="checked"] {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-}
-
-.switch-thumb {
-  display: block;
-  width: 12px;
-  height: 12px;
-  margin-left: 3px;
-  border-radius: 50%;
-  background: var(--color-text-secondary);
-  transition: transform var(--duration-fast) var(--easing-standard);
-}
-
-.switch[data-state="checked"] .switch-thumb {
-  background: var(--color-on-accent);
-  transform: translateX(20px);
-}
-
 .row {
   display: grid;
   gap: var(--space-2);
@@ -251,9 +220,9 @@ const rows = computed(() =>
 
 .icon {
   flex: none;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-sm);
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-xs);
 }
 
 .icon-fallback {
@@ -275,11 +244,11 @@ const rows = computed(() =>
 
 .strip {
   display: grid;
-  grid-auto-columns: 140px;
+  grid-auto-columns: 148px;
   grid-auto-flow: column;
-  gap: var(--space-2);
+  gap: var(--space-4);
   margin: 0;
-  padding: 0 0 var(--space-2);
+  padding: 0 0 var(--space-3);
   overflow-x: auto;
   list-style: none;
 }

@@ -1,6 +1,6 @@
 /**
  * The site's pages. The guide's pages are Vue SFCs in docs/pages/ (docs/pages/<slug>.vue at /guide/<slug>); the
- * Roadmap and the Changelog are rendered from the repo's ROADMAP.md and CHANGELOG.md. The sidebar, prev/next, the
+ * Roadmap and the Changelog are rendered from the repo's ROADMAP.md and CHANGELOG.md. The menus, prev/next, the
  * search index, the static HTML copies (vite.config.ts) and the link check (tools/check-docs-links.mjs) all read this
  * list.
  */
@@ -8,9 +8,9 @@ export interface Page {
   /** The page's path on the site. */
   path: string;
   title: string;
-  /** A shorter name for the sidebar, when the title is long. */
+  /** A shorter name for the menus, when the title is long. */
   nav?: string;
-  /** One line about the page: the guide overview, the "Next" cards and the page's meta description. */
+  /** One line about the page: its banner, the guide overview, the "Next" cards and the page's meta description. */
   description: string;
   /** The file the page is made from, from the repo's root. */
   file: string;
@@ -18,7 +18,7 @@ export interface Page {
 
 export interface PageGroup {
   title: string;
-  /** Show the pages as numbered steps in the sidebar. */
+  /** Show the pages as numbered steps. */
   numbered?: boolean;
   pages: Page[];
 }
@@ -70,7 +70,7 @@ export const groups: readonly PageGroup[] = [
       guide(
         "watching-anime",
         "Watching anime",
-        "Play episodes in the Madoyomi window or in mpv, the video picker and the player's keys.",
+        "Play episodes in the Madoyomi window or in mpv, the video picker, the player's two looks and its shortcuts.",
       ),
       guide("downloads", "Downloads", "Download chapters and episodes to read and watch offline."),
       guide(
@@ -99,6 +99,11 @@ export const groups: readonly PageGroup[] = [
         "Troubleshooting",
         "When Madoyomi, an extension, a video or a download doesn't work, and how to report a bug.",
       ),
+      guide(
+        "new-design",
+        "The new design",
+        "What looks different in 1.0.0, where things moved, and how to go back to 0.6.0.",
+      ),
       guide("faq", "Frequently asked questions", "Short answers to common questions.", "FAQ"),
       {
         path: "/roadmap",
@@ -116,7 +121,7 @@ export const groups: readonly PageGroup[] = [
   },
 ];
 
-/** Every page in the sidebar, in order: prev/next follow it. */
+/** Every page of the groups, in order: prev/next follow it. */
 export const pages: readonly Page[] = groups.flatMap((g) => g.pages);
 
 /** The guide's overview at /guide: every page, by group. */

@@ -33,8 +33,8 @@ function stored(): ReaderPrefs {
 }
 
 /**
- * The reader's global settings, kept on this device like the theme: the modes for manga and for webtoons and whether
- * webtoons are detected, the default direction (a manga's own mode and direction, in its meta, come first:
+ * The reader's global settings, kept on this device like the theme: the look of the controls, the modes for manga and
+ * for webtoons and whether webtoons are detected, the default direction (a manga's own mode and direction, in its meta, come first:
  * `useMangaReaderSettings`), the page fit of the paged modes, the strip's width, the background, the preload count
  * and auto-scroll's speed, page timer and next chapter (whether it runs isn't kept).
  * A value that isn't known reads as its default

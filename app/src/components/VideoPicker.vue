@@ -33,6 +33,7 @@ import {
   videoOf,
   type VideoPick,
 } from "../utils/videos";
+import AppIcon from "./AppIcon.vue";
 import ErrorNotice from "./ErrorNotice.vue";
 
 /**
@@ -212,136 +213,149 @@ const busy = computed(() => play.isPending.value);
   <DialogRoot v-model:open="open">
     <DialogPortal>
       <DialogOverlay class="dialog-overlay" />
-      <DialogContent class="dialog picker" data-testid="video-picker">
-        <DialogTitle class="dialog-title">{{ episode?.name ?? "Play" }}</DialogTitle>
+      <DialogContent class="sheet picker" data-testid="video-picker">
+        <header class="sheet-header">
+          <DialogTitle class="dialog-title">{{ episode?.name ?? "Play" }}</DialogTitle>
+          <DialogClose class="btn btn-icon" aria-label="Close" title="Close">
+            <AppIcon name="close" :size="18" />
+          </DialogClose>
+        </header>
         <DialogDescription class="dialog-description">
           Choose a video. It plays
           {{ playsInApp ? "in the Madoyomi window" : "in mpv's own window" }}.
         </DialogDescription>
 
-        <div v-if="failure" class="failure" data-testid="picker-failure">
-          <ErrorNotice :title="failure.title" :error="failure.error" />
-          <p v-if="insteadPick && !videos.loading.value" class="muted" data-testid="picker-instead">
-            {{ insteadPick.videoTitle || "The next video" }} is selected instead.
-          </p>
-        </div>
-
-        <p v-if="videos.loading.value" class="muted" data-testid="picker-loading">
-          Fetching the videos from {{ sourceName }}…
-        </p>
-        <ErrorNotice
-          v-else-if="videos.error.value"
-          title="Couldn't get the videos"
-          :error="videos.error.value"
-          data-testid="picker-error"
-          @retry="episode && start(episode.id)"
-        />
-        <ErrorNotice
-          v-else-if="nothingToPlay"
-          title="Nothing to play"
-          :error="nothingToPlay"
-          data-testid="picker-empty"
-          @retry="episode && start(episode.id)"
-        />
-
-        <div
-          v-if="!videos.loading.value && videos.hosters.value.length"
-          class="hosters"
-          role="radiogroup"
-          aria-label="Videos"
-        >
-          <section
-            v-for="h in videos.hosters.value"
-            :key="h.index"
-            class="hoster"
-            data-testid="picker-hoster"
-            :data-index="h.index"
-          >
-            <header class="hoster-head">
-              <span v-if="hosterLabel(h.name)" class="hoster-name">{{ hosterLabel(h.name) }}</span>
-              <span v-if="h.state === 'READY'" class="muted">
-                {{ h.videos.length }} {{ h.videos.length === 1 ? "video" : "videos" }}
-              </span>
-              <template v-else-if="h.state === 'IDLE'">
-                <span class="muted">Not loaded</span>
-                <button
-                  type="button"
-                  class="btn btn-small"
-                  data-action="load-hoster"
-                  :disabled="hosterLoading(h)"
-                  @click="loadHoster(h)"
-                >
-                  {{ hosterLoading(h) ? "Loading…" : "Load" }}
-                </button>
-              </template>
-              <template v-else>
-                <span class="badge danger">Failed</span>
-                <button
-                  type="button"
-                  class="btn btn-small"
-                  data-action="retry-hoster"
-                  :disabled="hosterLoading(h)"
-                  @click="loadHoster(h)"
-                >
-                  {{ hosterLoading(h) ? "Loading…" : "Retry" }}
-                </button>
-              </template>
-            </header>
-            <p v-if="h.state === 'ERROR'" class="hoster-error" data-testid="hoster-error">
-              <code v-if="h.errorCode">{{ h.errorCode }}</code> {{ h.errorMessage ?? "failed" }}
-            </p>
-            <ErrorNotice
-              v-if="videos.hosterErrors.value[h.index]"
-              :title="`Couldn't load ${hosterLabel(h.name) ?? 'the videos'}`"
-              :error="videos.hosterErrors.value[h.index]"
-            />
-            <label
-              v-for="v in h.videos"
-              :key="v.index"
-              class="video"
-              :class="{ selected: selectedKey === keyOf(h.index, v.index) }"
-              data-testid="picker-video"
+        <div class="sheet-body body">
+          <div v-if="failure" class="failure" data-testid="picker-failure">
+            <ErrorNotice :title="failure.title" :error="failure.error" />
+            <p
+              v-if="insteadPick && !videos.loading.value"
+              class="muted"
+              data-testid="picker-instead"
             >
-              <input
-                v-model="selectedKey"
-                type="radio"
-                name="video"
-                :value="keyOf(h.index, v.index)"
-                :disabled="busy"
+              {{ insteadPick.videoTitle || "The next video" }} is selected instead.
+            </p>
+          </div>
+
+          <p v-if="videos.loading.value" class="muted" data-testid="picker-loading">
+            Fetching the videos from {{ sourceName }}&hellip;
+          </p>
+          <ErrorNotice
+            v-else-if="videos.error.value"
+            title="Couldn't get the videos"
+            :error="videos.error.value"
+            data-testid="picker-error"
+            @retry="episode && start(episode.id)"
+          />
+          <ErrorNotice
+            v-else-if="nothingToPlay"
+            title="Nothing to play"
+            :error="nothingToPlay"
+            data-testid="picker-empty"
+            @retry="episode && start(episode.id)"
+          />
+
+          <div
+            v-if="!videos.loading.value && videos.hosters.value.length"
+            class="hosters"
+            role="radiogroup"
+            aria-label="Videos"
+          >
+            <section
+              v-for="h in videos.hosters.value"
+              :key="h.index"
+              class="hoster"
+              data-testid="picker-hoster"
+              :data-index="h.index"
+            >
+              <header class="hoster-head">
+                <span v-if="hosterLabel(h.name)" class="hoster-name">{{
+                  hosterLabel(h.name)
+                }}</span>
+                <span v-if="h.state === 'READY'" class="muted">
+                  {{ h.videos.length }} {{ h.videos.length === 1 ? "video" : "videos" }}
+                </span>
+                <template v-else-if="h.state === 'IDLE'">
+                  <span class="muted">Not loaded</span>
+                  <button
+                    type="button"
+                    class="btn btn-small"
+                    data-action="load-hoster"
+                    :disabled="hosterLoading(h)"
+                    @click="loadHoster(h)"
+                  >
+                    {{ hosterLoading(h) ? "Loading\u2026" : "Load" }}
+                  </button>
+                </template>
+                <template v-else>
+                  <span class="badge danger">Failed</span>
+                  <button
+                    type="button"
+                    class="btn btn-small"
+                    data-action="retry-hoster"
+                    :disabled="hosterLoading(h)"
+                    @click="loadHoster(h)"
+                  >
+                    {{ hosterLoading(h) ? "Loading\u2026" : "Retry" }}
+                  </button>
+                </template>
+              </header>
+              <p v-if="h.state === 'ERROR'" class="hoster-error" data-testid="hoster-error">
+                <code v-if="h.errorCode">{{ h.errorCode }}</code> {{ h.errorMessage ?? "failed" }}
+              </p>
+              <ErrorNotice
+                v-if="videos.hosterErrors.value[h.index]"
+                :title="`Couldn't load ${hosterLabel(h.name) ?? 'the videos'}`"
+                :error="videos.hosterErrors.value[h.index]"
               />
-              <span class="video-title">{{ v.videoTitle || "Video" }}</span>
-              <span class="facts">
-                <span v-for="f in videoFacts(v)" :key="f">{{ f }}</span>
-              </span>
-              <span v-if="isSourcePick(h, v)" class="badge" data-testid="source-pick">
-                Source's pick
-              </span>
-              <span
-                v-if="isPreferencePick(h, v)"
-                class="badge"
-                data-testid="preference-pick"
-                title="Your preferred server or quality (Settings → Player)"
-                >Preferred</span
+              <label
+                v-for="v in h.videos"
+                :key="v.index"
+                class="video"
+                :class="{ selected: selectedKey === keyOf(h.index, v.index) }"
+                data-testid="picker-video"
               >
-              <span v-if="isLastUsed(h, v)" class="badge ok" data-testid="last-used"
-                >Last used</span
-              >
-            </label>
-          </section>
+                <input
+                  v-model="selectedKey"
+                  type="radio"
+                  name="video"
+                  :value="keyOf(h.index, v.index)"
+                  :disabled="busy"
+                />
+                <span class="video-title">{{ v.videoTitle || "Video" }}</span>
+                <span class="facts">
+                  <span v-for="f in videoFacts(v)" :key="f">{{ f }}</span>
+                </span>
+                <span v-if="isSourcePick(h, v)" class="badge" data-testid="source-pick">
+                  Source's pick
+                </span>
+                <span
+                  v-if="isPreferencePick(h, v)"
+                  class="badge"
+                  data-testid="preference-pick"
+                  title="Your preferred server or quality (Settings &rarr; Player)"
+                  >Preferred</span
+                >
+                <span v-if="isLastUsed(h, v)" class="badge ok" data-testid="last-used"
+                  >Last used</span
+                >
+              </label>
+            </section>
+          </div>
+
+          <p v-if="resumeAt !== null" class="muted" data-testid="resume-note">
+            You stopped at {{ formatClock(resumeAt) }}.
+          </p>
+
+          <ErrorNotice
+            v-if="play.error.value"
+            title="Couldn't play the episode"
+            :error="play.error.value"
+            data-testid="play-error"
+          />
         </div>
 
-        <p v-if="resumeAt !== null" class="muted" data-testid="resume-note">
-          You stopped at {{ formatClock(resumeAt) }}.
-        </p>
-
-        <ErrorNotice
-          v-if="play.error.value"
-          title="Couldn't play the episode"
-          :error="play.error.value"
-          data-testid="play-error"
-        />
-
-        <div class="dialog-actions">
+        <div class="sheet-actions">
           <DialogClose class="btn" data-action="cancel-play">Cancel</DialogClose>
           <template v-if="resumeAt !== null">
             <button
@@ -387,7 +401,7 @@ const busy = computed(() => play.isPending.value);
 
 <style scoped>
 .picker {
-  width: min(640px, calc(100vw - 2 * var(--space-6)));
+  width: min(480px, calc(100vw - 2 * var(--space-3)));
 }
 
 .failure {
@@ -402,14 +416,12 @@ const busy = computed(() => play.isPending.value);
 
 .hosters {
   display: grid;
-  gap: var(--space-3);
-  max-height: 50vh;
-  overflow: auto;
+  gap: var(--space-4);
 }
 
 .hoster {
   display: grid;
-  gap: var(--space-1);
+  gap: 6px;
 }
 
 .hoster-head {
@@ -432,8 +444,9 @@ const busy = computed(() => play.isPending.value);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  gap: 6px var(--space-3);
+  min-height: 52px;
+  padding: 10px var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   cursor: pointer;
@@ -444,7 +457,8 @@ const busy = computed(() => play.isPending.value);
 }
 
 .video.selected {
-  border-color: var(--color-accent);
+  border-color: transparent;
+  background: var(--color-accent-soft);
 }
 
 .video-title {
@@ -457,5 +471,11 @@ const busy = computed(() => play.isPending.value);
   gap: var(--space-2);
   color: var(--color-text-tertiary);
   font-size: var(--font-size-caption);
+}
+
+.body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
 }
 </style>

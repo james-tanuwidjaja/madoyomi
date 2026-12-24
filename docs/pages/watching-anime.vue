@@ -1,7 +1,7 @@
 <template>
   <p>
-    Episodes play in mpv, which comes with Madoyomi. Switch the sidebar to <Ui>Anime</Ui> and open
-    an anime from your <Ui>Library</Ui> or a source.
+    Episodes play in mpv, which comes with Madoyomi. Choose <Ui>Anime</Ui> at the top and open an
+    anime from your <Ui>Library</Ui> or a source.
   </p>
   <Heading id="choose-where-episodes-play">Choose where episodes play</Heading>
   <p><Ui>Settings &rarr; Player &rarr; Play episodes</Ui> has two choices:</p>
@@ -27,8 +27,9 @@
   <Steps>
     <Step
       ><p>
-        On the anime's page, click <Ui>Play</Ui> next to an episode. A partly watched episode shows
-        how much is left under its name.
+        On the anime's page, click <Ui>Play</Ui> next to an episode, or the button under the anime's
+        name: <Ui>Start watching</Ui>, or <Ui>Continue: (episode)</Ui> once you've begun. A partly
+        watched episode shows how much is left under its name.
       </p>
     </Step>
     <Step
@@ -61,17 +62,20 @@
   </p>
   <Heading id="the-player-in-the-madoyomi-window">The player in the Madoyomi window</Heading>
   <Shot src="/screenshots/player.png" alt="An episode playing in the Madoyomi window" />
-  <p>Move the mouse to show the controls:</p>
+  <p>Move the mouse to show the controls; they hide again when it rests for 3 seconds:</p>
   <ul>
     <li>
       The <Ui>seek bar</Ui> shows the episode's chapters (opening, ending, and so on, when the video
       has them); hover to see the time.
     </li>
     <li>
-      <Ui>Play/Pause</Ui>, <Ui>back and forward 10 seconds</Ui>, <Ui>Skip 85 s</Ui> (for an
-      opening), <Ui>previous and next episode</Ui>.
+      <Ui>Play/Pause</Ui>, <Ui>back and forward 10 seconds</Ui>, <Ui>+85 s</Ui> (past an opening),
+      <Ui>previous and next episode</Ui>. A click on the picture pauses and plays too.
     </li>
-    <li><Ui>Volume</Ui> and <Ui>Mute</Ui>. Madoyomi keeps your volume for the next episode.</li>
+    <li>
+      <Ui>Volume</Ui> and <Ui>Mute</Ui>; the mouse wheel over the picture changes the volume as
+      well. Madoyomi keeps your volume for the next episode.
+    </li>
     <li><Ui>Speed</Ui>: from 0.5&times; to 2&times;.</li>
     <li>
       <Ui>Subtitles</Ui>: choose a track, or <Ui>Off</Ui>; <Ui>Earlier</Ui> and <Ui>Later</Ui> move
@@ -79,13 +83,35 @@
     </li>
     <li><Ui>Audio</Ui>: choose a language track, when the video has several.</li>
     <li><Ui>Chapters</Ui>: jump to one.</li>
+    <li><Ui>Episodes</Ui>: play another one.</li>
     <li>
-      <Ui>Fullscreen</Ui>, and <Ui>Pop out to a separate mpv window</Ui> to keep watching in mpv's
-      own window.
+      <Ui>Player settings</Ui>: the player's look, and whether the next episode plays by itself.
+    </li>
+    <li>
+      <Ui>Fullscreen</Ui> (or double-click the picture), and
+      <Ui>Pop out to a separate mpv window</Ui> to keep watching in mpv's own window.
     </li>
   </ul>
   <Shot src="/screenshots/player-subtitles.png" alt="The subtitles menu" />
-  <Heading id="keys" :level="3">Keys</Heading>
+  <Heading id="two-looks" :level="3">Two looks</Heading>
+  <p>
+    Choose one in the player under <Ui>Player settings</Ui>, or in
+    <Ui>Settings &rarr; Player &rarr; Look of the player</Ui>:
+  </p>
+  <ul>
+    <li>
+      <Ui>Over the picture</Ui> (the default): the video fills the window, and the controls lie over
+      it while you move the mouse.
+    </li>
+    <li>
+      <Ui>Classic</Ui>: the controls have a bar of their own below the picture, which is always
+      there, with a <Ui>Stop</Ui> button that goes back to the anime's page. In fullscreen the bar
+      hides until you move the mouse.
+    </li>
+  </ul>
+  <Shot src="/screenshots/player-classic.png" alt="The same episode in the classic look" />
+  <Heading id="keyboard-shortcuts">Keyboard shortcuts</Heading>
+  <p>These are the keys to start with:</p>
   <table>
     <thead>
       <tr>
@@ -141,6 +167,33 @@
     </tbody>
   </table>
   <p>The media keys of your keyboard work too.</p>
+  <Heading id="change-a-shortcut" :level="3">Change a shortcut</Heading>
+  <Steps>
+    <Step
+      ><p>
+        Open <Ui>Settings &rarr; Shortcuts</Ui> and click the key you want to change, or <Ui>+</Ui>
+        to add a second one.
+      </p>
+      <Shot src="/screenshots/settings-shortcuts.png" alt="Settings &rarr; Shortcuts" />
+    </Step>
+    <Step
+      >Press the new key, with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Shift</kbd> if you like.
+      <kbd>Esc</kbd> cancels.</Step
+    >
+    <Step
+      >If another shortcut has that key, Madoyomi says which one. <Ui>Use it here</Ui> moves the
+      key, <Ui>Cancel</Ui> leaves both as they are.</Step
+    >
+  </Steps>
+  <p>
+    <Ui>Reset</Ui> next to a shortcut brings back its own keys, <Ui>Reset all</Ui> those of the
+    whole list. A few keys can't be used because they always do the same: <kbd>Esc</kbd>,
+    <kbd>Tab</kbd>, <kbd>Enter</kbd>, <kbd>Alt</kbd>+<kbd>&larr;</kbd> and the media keys. Your
+    shortcuts work in the Madoyomi window; the separate mpv window has mpv's own keys. The manga
+    reader has
+    <RouterLink to="/guide/reading-manga#keyboard-shortcuts">a list of its own</RouterLink>
+    on the same page.
+  </p>
   <Heading id="the-separate-mpv-window">The separate mpv window</Heading>
   <p>
     With <Ui>In a separate mpv window</Ui>, mpv opens next to Madoyomi with its own on-screen
@@ -182,8 +235,8 @@
     </Step>
     <Step
       ><p>
-        With the sidebar on <Ui>Anime</Ui>, open <Ui>Browse &rarr; Local videos</Ui>. It lists what
-        is in your folders, and you add titles to your library as from any other source.
+        With <Ui>Anime</Ui> chosen at the top, open <Ui>Browse &rarr; Local videos</Ui>. It lists
+        what is in your folders, and you add titles to your library as from any other source.
       </p>
       <Shot src="/screenshots/local-videos.png" alt="Browse &rarr; Local videos" />
     </Step>
@@ -214,8 +267,8 @@
       <code>Harbor Walk.mkv</code>, besides the subtitles inside the video.
     </li>
     <li>
-      New files show up when you open <Ui>Local videos</Ui> or click <Ui>Refresh</Ui>. New episodes
-      of a series in your library are also found by <Ui>Update library</Ui>.
+      New files show up when you open <Ui>Local videos</Ui> or click <Ui>Refresh</Ui> there. New
+      episodes of a series in your library are also found by <Ui>Update library</Ui>.
     </li>
   </ul>
   <Heading id="when-a-folder-moves" :level="3">When a folder moves or a drive is unplugged</Heading>
@@ -229,6 +282,10 @@
   <Heading id="player-settings">Player settings</Heading>
   <p>Under <Ui>Settings &rarr; Player</Ui>:</p>
   <ul>
+    <li>
+      <Ui>Look of the player</Ui>:
+      <RouterLink to="#two-looks">over the picture or classic</RouterLink>.
+    </li>
     <li>
       <Ui>Preferred quality</Ui> and <Ui>Preferred server</Ui>: which video the picker selects
       first. Your last choice for a source still comes first.

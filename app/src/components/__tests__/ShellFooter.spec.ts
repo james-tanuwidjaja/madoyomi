@@ -4,10 +4,11 @@ import { flushPromises, mount } from "@vue/test-utils";
 
 import ShellFooter from "../ShellFooter.vue";
 import { useBackendStore } from "../../stores/backend";
+import { useChangelogStore } from "../../stores/changelog";
 import { useEventsStore } from "../../stores/events";
 import { backendStatus, healthyStatus } from "../../test/backendStatus";
 
-// Ported from the early HomeView tests: the sidebar footer now shows what the placeholder home did.
+// The foot of Settings: the versions, the address and the live connection.
 const tauri = vi.hoisted(() => ({
   isTauri: vi.fn(() => true),
   invoke: vi.fn(),
@@ -21,6 +22,7 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 let pinia: Pinia;
 
 async function mountFooter() {
+  await useChangelogStore().start();
   const wrapper = mount(ShellFooter, { global: { plugins: [pinia] } });
   await flushPromises();
   return wrapper;
@@ -35,6 +37,7 @@ function setReady() {
 
 describe("ShellFooter", () => {
   beforeEach(() => {
+    localStorage.clear();
     pinia = createPinia();
     setActivePinia(pinia);
     tauri.isTauri.mockReturnValue(true);
@@ -45,11 +48,13 @@ describe("ShellFooter", () => {
     vi.clearAllMocks();
   });
 
-  it("shows the app name and version", async () => {
+  it("shows the app name and version, which opens the changelog", async () => {
     const wrapper = await mountFooter();
 
     expect(wrapper.find(".name").text()).toBe("Madoyomi");
-    expect(wrapper.find(".version").text()).toBe("v0.1.0");
+    expect(wrapper.find("button.version").text()).toBe("v0.1.0");
+    await wrapper.find("button.version").trigger("click");
+    expect(useChangelogStore().open).toBe(true);
   });
 
   it("shows the server version and URL once the backend is ready, never the token", async () => {

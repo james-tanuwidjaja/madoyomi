@@ -7,13 +7,11 @@ import {
   MAX_ZOOM,
   overflows,
   panBy,
-  panKeyDirection,
   panStep,
   startView,
   toggleZoomAt,
   wheelZoomFactor,
   zoomAt,
-  zoomKeyAction,
   type Rect,
 } from "../zoom";
 
@@ -114,24 +112,6 @@ describe("wheelZoomFactor", () => {
 });
 
 describe("keys", () => {
-  it("zooms with Ctrl+=, Ctrl+− and Ctrl+0 only", () => {
-    expect(zoomKeyAction({ key: "=", ctrlKey: true })).toBe("zoomIn");
-    expect(zoomKeyAction({ key: "+", ctrlKey: true, shiftKey: true })).toBe("zoomIn");
-    expect(zoomKeyAction({ key: "-", ctrlKey: true })).toBe("zoomOut");
-    expect(zoomKeyAction({ key: "0", ctrlKey: true })).toBe("zoomReset");
-    expect(zoomKeyAction({ key: "0" })).toBeNull();
-    expect(zoomKeyAction({ key: "=", ctrlKey: true, altKey: true })).toBeNull();
-  });
-
-  it("pans with the arrows, without modifiers", () => {
-    expect(panKeyDirection({ key: "ArrowDown" })).toEqual({ x: 0, y: 1 });
-    expect(panKeyDirection({ key: "ArrowUp" })).toEqual({ x: 0, y: -1 });
-    expect(panKeyDirection({ key: "ArrowLeft" })).toEqual({ x: -1, y: 0 });
-    expect(panKeyDirection({ key: "ArrowRight" })).toEqual({ x: 1, y: 0 });
-    expect(panKeyDirection({ key: "ArrowRight", shiftKey: true })).toBeNull();
-    expect(panKeyDirection({ key: " " })).toBeNull();
-  });
-
   it("pans 15 % of the box, at least 60 px", () => {
     expect(panStep(view)).toEqual({ x: 150, y: 120 });
     expect(panStep({ width: 200, height: 100 })).toEqual({ x: 60, y: 60 });

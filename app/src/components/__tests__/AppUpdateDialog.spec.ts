@@ -145,6 +145,21 @@ describe("AppUpdateDialog", () => {
     expect(button("install-update")?.textContent?.trim()).toBe("Install now");
   });
 
+  it("lists the notes' bullets, and never takes them as HTML", async () => {
+    outcome = available();
+    if (outcome.result === "available")
+      outcome.update.notes = "- One.\n- <b>Two</b>, [three](https://example.com/).";
+    await mountDialog();
+    const notes = document.querySelector("[data-testid='app-update-notes']")!;
+    expect([...notes.querySelectorAll("li")].map((li) => li.textContent)).toEqual([
+      "One.",
+      "<b>Two</b>, three.",
+    ]);
+    expect(notes.querySelector("b")).toBeNull();
+    notes.querySelector("a")!.click();
+    await vi.waitFor(() => expect(opener.openUrl).toHaveBeenCalledWith("https://example.com/"));
+  });
+
   it("closes on Later without remembering anything", async () => {
     outcome = available();
     await mountDialog();

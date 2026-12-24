@@ -5,7 +5,6 @@ import { BEFORE, zoneAt, type ReadingDirection, type ZoneAction } from "../../ut
 import type { PageFit } from "../../utils/readerSettings";
 import { scrollAmount } from "../../utils/webtoonNav";
 import {
-  CLICK_DELAY_MS,
   edgesOf,
   FIT,
   KEY_ZOOM_FACTOR,
@@ -25,18 +24,18 @@ import ChapterPanel from "./ChapterPanel.vue";
 import PageFailure from "./PageFailure.vue";
 
 /**
- * The paged reader (step 6): one page at a time, fitted to the window, with the click zones (the
- * outer thirds turn the page, the middle toggles the toolbar; reading right to left, the left side goes forward). A
- * page still loading shows its number; a page that failed shows the error, with the source's HTTP status, and a click
- * on it fetches it again. Around the pages are the two transition panels: "Previous chapter: …" before the first page
- * and "Finished … Next chapter: …" after the last one (or that there is no next chapter).
+ * The paged reader (step 6): one page at a time, fitted to the window, with the click zones (the outer thirds turn the
+ * page, the middle shows or hides the controls; reading right to left, the left side goes forward). A page still
+ * loading shows its number; a page that failed shows the error, with the source's HTTP status, and a click on it
+ * fetches it again. Around the pages are the two transition panels: the previous chapter's before the first page and
+ * the next chapter's after the last one (or that there is no next chapter).
  *
- * The view is one page or a spread of two (the double-page mode, `pages`), side by side in the reading
- * direction (right to left, the first page on the right). Zoom and pan (step 10, utils/zoom.ts): a double-click in the
- * middle third zooms 2× there (its single click, the toolbar, waits {@link CLICK_DELAY_MS} for a second one; the side
- * thirds still turn at once); zoomed in, a drag pans, a click does nothing and a double-click anywhere goes back to
- * fit. The reader drives the rest through the exposed methods (Ctrl+wheel, the zoom keys, the wheel and the arrows
- * panning). A new view (a page turn, a mode switch) or a resize goes back to fit.
+ * The view is one page or a spread of two (the double-page mode, `pages`), side by side in the reading direction (right
+ * to left, the first page on the right). Zoom and pan (step 10, utils/zoom.ts): a double-click in the middle third
+ * zooms 2x there (its first click shows or hides the controls at once, the second puts them back); zoomed in, a drag
+ * pans, a click does nothing and a double-click anywhere goes back to fit. The reader drives the rest through the
+ * exposed methods (Ctrl+wheel, the zoom keys, the wheel and the arrows panning). A new view (a page turn, a mode
+ * switch) or a resize goes back to fit.
  *
  * The page fit (`fit`): the whole page (`screen`, the default), the window's width (each page of a spread half
  * of it), the window's height, or the page's own size. A page bigger than the window starts at its top, on the
@@ -194,15 +193,9 @@ defineExpose({
 // ---------------------------------------------------------------------------------------------------------------
 // Clicks, double-clicks and drags
 
-let menuTimer: ReturnType<typeof setTimeout> | null = null;
 let drag: { id: number; x: number; y: number; moved: boolean } | null = null;
 /** The click that ends a drag isn't a click. */
 let swallowClick = false;
-
-function cancelMenu() {
-  if (menuTimer) clearTimeout(menuTimer);
-  menuTimer = null;
-}
 
 function onClick(event: MouseEvent) {
   if (swallowClick) {
@@ -220,24 +213,16 @@ function onClick(event: MouseEvent) {
   }
   const action = zoneAt(point.x, rect.width, props.direction);
   if (action !== "menu") {
-    cancelMenu();
     emit("zone", action);
     return;
   }
-  if (second || menuTimer) {
-    // The middle third's double-click: zoom there instead of toggling the toolbar.
-    cancelMenu();
-    if (props.pages.length > 0) {
-      const z = toggleZoomAt(zoom.value, point, box(), contentRect());
-      if (isZoomed(z)) setZoom(z);
-      else resetZoom();
-    }
-    return;
+  // At once: a double-click's second one zooms there, and puts back what its first one did.
+  emit("zone", "menu");
+  if (second && props.pages.length > 0) {
+    const z = toggleZoomAt(zoom.value, point, box(), contentRect());
+    if (isZoomed(z)) setZoom(z);
+    else resetZoom();
   }
-  menuTimer = setTimeout(() => {
-    menuTimer = null;
-    emit("zone", "menu");
-  }, CLICK_DELAY_MS);
 }
 
 function onPointerDown(event: PointerEvent) {
@@ -269,7 +254,6 @@ function onPointerUp(event: PointerEvent) {
 watch(
   () => `${props.position}:${props.pages.join(",")}`,
   () => {
-    cancelMenu();
     fresh = true;
     zoom.value = FIT;
   },
@@ -312,7 +296,6 @@ onMounted(() => {
   }
 });
 onBeforeUnmount(() => {
-  cancelMenu();
   observer?.disconnect();
 });
 

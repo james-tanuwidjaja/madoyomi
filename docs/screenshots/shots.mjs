@@ -6,35 +6,56 @@
 // - setup(page): clicks and typing before the shot.
 // - element: shoot only this element; clip(page): shoot this rectangle.
 
+import { NOW } from "./mock-data.mjs";
 import { PLACEHOLDER_URL, videoFrameUrl } from "./shot-helpers.mjs";
 
 const anime = { "madoyomi.kind": "anime" };
 const manga = { "madoyomi.kind": "manga" };
-const reader = (mode) => ({ ...manga, "madoyomi.reader": JSON.stringify({ mode }) });
-
-/** A Settings section, from its heading down to the end of its rows (or to the row titled `until`). */
-const settingsSection = (id, until) => async (page) => {
-  return page.evaluate(
-    ({ id, until }) => {
-      const section = document.querySelector(`section[aria-labelledby="settings-${id}"]`);
-      section.scrollIntoView({ block: "start" });
-      window.scrollBy(0, -16);
-      const box = section.getBoundingClientRect();
-      let bottom = box.bottom;
-      if (until) {
-        const row = [...section.querySelectorAll("*")].find(
-          (el) => el.children.length === 0 && el.textContent.trim() === until,
-        );
-        // stop above the row's own box (and its divider), not just above its label
-        bottom =
-          (row.closest(".row") ?? row.closest("li, label, div")).getBoundingClientRect().top - 2;
-      } else bottom += 12;
-      const top = Math.max(0, box.top - 12);
-      return { x: Math.max(0, box.left - 16), y: top, width: box.width + 32, height: bottom - top };
-    },
-    { id, until },
-  );
+const reader = (mode, look = "over") => ({
+  ...manga,
+  "madoyomi.reader": JSON.stringify({ mode, look }),
+});
+/** The reader's controls show while the mouse moves. */
+const showControls = async (page) => {
+  await page.mouse.move(640, 300);
+  await page.mouse.move(660, 330);
 };
+
+/** Two colour themes of the user's own (app/src/utils/customTheme.ts). */
+const ownThemes = {
+  "madoyomi.customThemes": JSON.stringify(
+    [
+      ["Late summer", "#ff8a5c", "#241a14"],
+      ["Matcha", "#8fd14f", "#152016"],
+    ].map(([name, accent, background], i) => ({
+      id: `custom-${i + 1}`,
+      name,
+      advanced: false,
+      colors: { accent, background },
+      modes: null,
+    })),
+  ),
+};
+const editTheme = async (page) => {
+  // A clock that runs: with a fixed one Vue skips the menu's own click handler, and it stays open
+  await page.clock.setSystemTime(NOW);
+  await page.locator("[data-own-theme=custom-1] .own-menu button").click();
+  await page.locator("[data-action=edit-theme]").click();
+  await page.locator("[data-testid=theme-editor]").waitFor();
+};
+
+/** Settings from its section buttons down to the end of the open section, whose page fits TALL. */
+const settingsSection = (id) => (page) =>
+  page.evaluate((id) => {
+    const tabs = document.querySelector("[data-testid=settings-sections]").getBoundingClientRect();
+    const box = document
+      .querySelector(`section[aria-labelledby="settings-${id}"]`)
+      .getBoundingClientRect();
+    const left = box.left - 20;
+    const top = tabs.top - 20;
+    return { x: left, y: top, width: box.width + 40, height: box.bottom + 20 - top };
+  }, id);
+const TALL = { width: 1280, height: 1800 };
 
 const clickText = (page, text, role = "button") =>
   page.getByRole(role, { name: text, exact: true }).first().click();
@@ -55,6 +76,10 @@ export const shots = [
       "madoyomi.libraryFilters": JSON.stringify({
         anime: { unread: true, downloaded: false, started: true },
       }),
+    },
+    setup: async (page) => {
+      await page.click("[data-action=library-filters]");
+      await page.waitForSelector("[data-testid=library-filters]");
     },
   },
   {
@@ -167,6 +192,7 @@ export const shots = [
     path: "/library",
     storage: anime,
     setup: async (page) => {
+      await page.click("[data-action=library-more]");
       await page.click("[data-action=manage-categories]");
       await page.getByRole("dialog").waitFor();
     },
@@ -233,13 +259,33 @@ export const shots = [
 
   // Reading manga
   { name: "manga-details", path: "/manga/101", storage: manga },
-  { name: "reader-single", path: "/manga/101/read/10110", storage: reader("paged"), ready: "img" },
-  { name: "reader-double", path: "/manga/101/read/10110", storage: reader("double"), ready: "img" },
+  {
+    name: "reader-single",
+    path: "/manga/101/read/10110",
+    storage: reader("paged"),
+    ready: "img",
+    setup: showControls,
+  },
+  {
+    name: "reader-classic",
+    path: "/manga/101/read/10110",
+    storage: reader("paged", "classic"),
+    ready: "img",
+    setup: showControls,
+  },
+  {
+    name: "reader-double",
+    path: "/manga/101/read/10110",
+    storage: reader("double"),
+    ready: "img",
+    setup: showControls,
+  },
   {
     name: "reader-webtoon",
     path: "/manga/101/read/10110",
     storage: reader("webtoon"),
     ready: "img",
+    setup: showControls,
   },
   {
     name: "reader-chapter-end",
@@ -259,7 +305,7 @@ export const shots = [
     storage: reader("paged"),
     ready: "img",
     setup: async (page) => {
-      await clickText(page, "Settings");
+      await page.locator("[data-action=settings]").click();
       await page.getByRole("dialog").waitFor();
     },
   },
@@ -267,7 +313,8 @@ export const shots = [
   // Watching anime
   {
     name: "settings-player",
-    path: "/settings",
+    path: "/settings#settings-player",
+    viewport: TALL,
     storage: anime,
     ready: "section[aria-labelledby=settings-player]",
     clip: settingsSection("player"),
@@ -306,8 +353,33 @@ export const shots = [
     settle: 600,
   },
   {
+    name: "player-classic",
+    path: "/anime/1/watch",
+    storage: { ...anime, "madoyomi.playerLook": "classic" },
+    state: { playing: "APP" },
+    ready: "body",
+    setup: async (page, { backendUrl }) => {
+      await page.addStyleTag({ content: videoFrameCss(backendUrl) });
+      await page.mouse.move(640, 400);
+    },
+    settle: 600,
+  },
+  {
+    name: "settings-shortcuts",
+    path: "/settings#settings-shortcuts",
+    storage: anime,
+    ready: "section[aria-labelledby=settings-shortcuts]",
+    // one key being set, to show what that looks like
+    setup: async (page) => {
+      await page.locator("[data-shortcut=back5] .key").first().click();
+      await page.keyboard.press("j");
+      await page.getByTestId("shortcut-hint").waitFor();
+    },
+  },
+  {
     name: "settings-local-videos",
-    path: "/settings",
+    path: "/settings#settings-local-videos",
+    viewport: TALL,
     storage: anime,
     ready: "[data-testid=video-folder]",
     clip: settingsSection("local-videos"),
@@ -328,7 +400,8 @@ export const shots = [
   { name: "downloads", path: "/downloads", storage: anime },
   {
     name: "settings-downloads",
-    path: "/settings",
+    path: "/settings#settings-downloads",
+    viewport: TALL,
     storage: anime,
     ready: "section[aria-labelledby=settings-downloads]",
     clip: settingsSection("downloads"),
@@ -338,7 +411,8 @@ export const shots = [
   { name: "library-update", path: "/library", storage: anime, state: { updating: true } },
   {
     name: "settings-updates",
-    path: "/settings",
+    path: "/settings#settings-updates",
+    viewport: TALL,
     storage: anime,
     ready: "section[aria-labelledby=settings-updates]",
     clip: settingsSection("updates"),
@@ -349,14 +423,15 @@ export const shots = [
   // Backups
   {
     name: "settings-backup",
-    path: "/settings",
+    path: "/settings#settings-backup",
+    viewport: TALL,
     storage: anime,
     ready: "section[aria-labelledby=settings-backup]",
     clip: settingsSection("backup"),
   },
   {
     name: "backup-restore",
-    path: "/settings",
+    path: "/settings#settings-backup",
     storage: anime,
     ready: "section[aria-labelledby=settings-backup]",
     setup: async (page) => {
@@ -371,7 +446,7 @@ export const shots = [
 
   {
     name: "backup-extensions",
-    path: "/settings",
+    path: "/settings#settings-backup",
     storage: anime,
     state: { tachibk: true },
     viewport: { width: 1280, height: 1240 },
@@ -388,10 +463,32 @@ export const shots = [
   // App updates and data
   {
     name: "settings-general",
-    path: "/settings",
-    storage: anime,
+    path: "/settings#settings-general",
+    viewport: TALL,
+    storage: { ...anime, ...ownThemes },
     ready: "section[aria-labelledby=settings-general]",
     clip: settingsSection("general"),
+  },
+  {
+    name: "theme-editor",
+    path: "/settings#settings-general",
+    storage: { ...anime, ...ownThemes },
+    ready: "[data-own-theme=custom-1]",
+    setup: editTheme,
+  },
+  {
+    name: "theme-editor-advanced",
+    path: "/settings#settings-general",
+    viewport: { width: 1280, height: 1150 },
+    storage: { ...anime, ...ownThemes },
+    ready: "[data-own-theme=custom-1]",
+    element: "[data-testid=theme-editor]",
+    setup: async (page) => {
+      await editTheme(page);
+      await page.locator("[data-level=advanced]").click();
+      await page.locator("[data-part=sidebar] .hex").fill("#3b1f1a");
+      await page.locator("[data-testid=theme-split]").click();
+    },
   },
   {
     name: "app-update",
@@ -400,19 +497,36 @@ export const shots = [
     update: {
       result: "available",
       update: {
-        version: "0.3.0",
-        currentVersion: "0.2.0",
+        version: "1.1.0",
+        currentVersion: "1.0.0",
         notes:
           "- Library updates can skip a category.\n- The reader remembers the zoom of each chapter.\n- Downloads resume after the PC wakes from sleep.",
         date: "2026-11-27T12:00:00Z",
         canInstall: true,
       },
     },
-    setup: (page) => page.getByText("Madoyomi 0.3.0 is out").waitFor(),
+    setup: (page) => page.getByText("Madoyomi 1.1.0 is out").waitFor(),
+  },
+  {
+    name: "changelog",
+    path: "/library",
+    storage: anime,
+    setup: async (page) => {
+      await page.locator(".rail [data-action=show-changelog]").click();
+      await page.locator("[data-testid=changelog-dialog]").waitFor();
+    },
+  },
+  {
+    name: "new-design-notice",
+    path: "/library",
+    storage: { ...anime, "madoyomi.lastVersion": "0.6.0" },
+    element: "[data-testid=new-design]",
+    ready: "[data-testid=new-design]",
   },
   {
     name: "settings-backend",
-    path: "/settings",
+    path: "/settings#settings-backend",
+    viewport: TALL,
     storage: anime,
     ready: "section[aria-labelledby=settings-backend]",
     clip: settingsSection("backend"),
@@ -436,5 +550,5 @@ export const shots = [
 
 /** The "video" under the in-window player: mpv draws there in the app; here a still frame does. */
 function videoFrameCss(backendUrl) {
-  return `html.player-active, html.player-active body { background: #000 url("${videoFrameUrl(backendUrl)}") center / cover no-repeat !important; }`;
+  return `[data-testid=player-picture] { background: #000 url("${videoFrameUrl(backendUrl)}") center / cover no-repeat; }`;
 }

@@ -14,10 +14,10 @@ import type { Episode, PlaybackSession } from "../../api/types";
 
 /*
  * The episode and chapter lists (EntryItemList through its two wrappers). jsdom has no layout, so the scroll area's
- * clientHeight and each row's offsetHeight are stubbed (a 560 px viewport, 56 px rows), as in VirtualList.spec.ts.
+ * clientHeight and each row's offsetHeight are stubbed (a 560 px viewport, 66 px rows with their gap), as in VirtualList.spec.ts.
  */
 const VIEWPORT = 560;
-const ROW = 56;
+const ROW = 66;
 
 let pinia: Pinia;
 let wrapper: VueWrapper;
@@ -143,7 +143,7 @@ describe("EpisodeList / ChapterList", () => {
 
     const scanlator = wrapper.find('[data-testid="item-scanlator"]');
     expect(scanlator.findAll("option").map((o) => o.text())).toEqual([
-      "All",
+      "All scanlators",
       "Group A",
       "Group B Scans",
     ]);

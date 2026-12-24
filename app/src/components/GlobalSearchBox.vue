@@ -28,7 +28,7 @@ function submit() {
   <form class="global-search" role="search" @submit.prevent="submit">
     <input
       v-model="typed"
-      class="field"
+      class="field pill"
       type="search"
       spellcheck="false"
       :placeholder="`Search all ${kind} sources`"
@@ -41,7 +41,8 @@ function submit() {
 <style scoped>
 .global-search {
   display: flex;
-  max-width: 560px;
+  width: 100%;
+  max-width: 440px;
 }
 
 .global-search .field {

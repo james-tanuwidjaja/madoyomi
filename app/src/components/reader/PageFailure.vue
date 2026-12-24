@@ -52,6 +52,11 @@ const failure = computed(() => {
   font: inherit;
   text-align: center;
   cursor: pointer;
+
+  /* Buttons that read on the reader's own background, whatever the app's mode */
+  --color-text: var(--reader-fg, #fff);
+  --color-fill: color-mix(in srgb, var(--reader-fg, #fff) 10%, transparent);
+  --color-fill-hover: color-mix(in srgb, var(--reader-fg, #fff) 16%, transparent);
 }
 
 .title {
@@ -61,6 +66,6 @@ const failure = computed(() => {
 }
 
 .retry {
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 </style>

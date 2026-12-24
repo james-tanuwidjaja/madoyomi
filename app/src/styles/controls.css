@@ -1,0 +1,218 @@
+/*
+ * The controls of the player and of the manga reader, which share two looks: over the picture or page, always dark, or
+ * the classic one, in the app's colours, with a strip above it and a bar below. The root has .controls-layer with the
+ * look (.over or .classic), .full in fullscreen and .hide-controls while they are hidden; its header is .controls-bar .top,
+ * its footer .controls-bar .bottom, and what they lie on is its own grid row 2 between them.
+ */
+
+.controls-layer {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.controls-bar {
+  position: relative;
+  z-index: 1;
+  color: var(--color-text);
+  user-select: none;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+
+/* Over the picture the controls are dark in every theme (tokens.css); the accent stays the theme's */
+.over > .controls-bar {
+  --color-surface-raised: #232327;
+  --color-surface-hover: rgb(255 255 255 / 14%);
+  --color-surface-pressed: rgb(255 255 255 / 9%);
+  --color-fill: rgb(255 255 255 / 8%);
+  --color-fill-hover: rgb(255 255 255 / 13%);
+  --color-selected: rgb(255 255 255 / 12%);
+  --color-border: rgb(255 255 255 / 10%);
+  --color-border-strong: rgb(255 255 255 / 30%);
+  --color-control-border: rgb(255 255 255 / 45%);
+  --color-text: #fafafa;
+  --color-text-secondary: rgb(255 255 255 / 76%);
+  --color-text-tertiary: rgb(255 255 255 / 61%);
+  --color-focus: #ffffff;
+  --shadow-flyout: 0 12px 32px -8px rgb(0 0 0 / 50%), 0 2px 6px rgb(0 0 0 / 25%);
+
+  color-scheme: dark;
+}
+
+.hide-controls > .controls-bar {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.classic.hide-controls > .controls-bar {
+  opacity: 1;
+}
+
+.classic.hide-controls > .top {
+  transform: translateY(-100%);
+}
+
+.classic.hide-controls > .bottom {
+  transform: translateY(100%);
+}
+
+.controls-bar.top {
+  display: flex;
+  grid-row: 1;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.controls-bar .title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.controls-bar.bottom {
+  display: grid;
+  grid-row: 3;
+  gap: var(--space-2);
+}
+
+.over > .controls-bar.top {
+  padding: 14px 20px 40px;
+  background: linear-gradient(rgb(0 0 0 / 70%), transparent);
+  pointer-events: none;
+}
+
+.over > .controls-bar.top > * {
+  pointer-events: auto;
+}
+
+.over.hide-controls > .controls-bar.top > * {
+  pointer-events: none;
+}
+
+.over > .controls-bar .title {
+  text-shadow: 0 1px 3px rgb(0 0 0 / 80%);
+}
+
+.over > .controls-bar.bottom {
+  padding: 56px 20px 16px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 82%));
+}
+
+.classic > .controls-bar.top {
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.classic > .controls-bar .title {
+  font-size: var(--font-size-body);
+}
+
+.classic > .controls-bar.bottom {
+  gap: 6px;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+/* The rows of buttons, and the menus that open above them */
+
+.controls-bar .line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.controls-bar .row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.controls-bar .spacer {
+  flex: 1;
+}
+
+.controls-bar .anchor {
+  position: relative;
+  flex: none;
+}
+
+.controls-bar .btn {
+  color: var(--color-text);
+}
+
+.controls-bar .btn.btn-icon.play {
+  width: 46px;
+  height: 46px;
+  margin: 0 4px;
+}
+
+.over > .controls-bar .btn.play {
+  background: #ffffff;
+  color: #18181b;
+}
+
+.over > .controls-bar .btn.play:hover:not(:disabled) {
+  background: #e4e4e7;
+}
+
+.classic > .controls-bar .btn.play {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.classic > .controls-bar .btn.play:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+}
+
+.controls-bar .btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.controls-bar .btn.open {
+  background: var(--color-selected);
+}
+
+.controls-bar .btn.wide {
+  width: auto;
+  min-width: var(--control-height);
+  padding: 0 10px;
+}
+
+.controls-bar .time {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.controls-bar .controls-menu {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  z-index: 2;
+  max-height: min(440px, 60vh);
+}
+
+.controls-bar .menu-label {
+  margin: 0;
+  padding: 6px var(--space-3);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-caption);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .controls-bar {
+    transition: none;
+  }
+}

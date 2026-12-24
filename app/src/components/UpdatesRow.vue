@@ -51,7 +51,7 @@ const details = computed(() => `/${props.item.kind}/${props.item.entry.id}`);
       <RouterLink
         :to="updatesRoute(item)"
         class="btn"
-        :class="{ 'btn-accent': !item.item.done }"
+        :class="{ 'btn-tonal': !item.item.done }"
         data-action="updates-open"
         @click="emit('open')"
         >{{ item.kind === "anime" ? "Play" : "Read" }}</RouterLink
@@ -63,11 +63,13 @@ const details = computed(() => `/${props.item.kind}/${props.item.entry.id}`);
 <style scoped>
 .row {
   display: grid;
-  grid-template-columns: 3rem 1fr auto;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2);
+  gap: var(--space-4);
+  padding: 8px 14px 8px 8px;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+  transition: background-color var(--duration-fast) var(--easing-standard);
 }
 
 .row:hover {
@@ -82,12 +84,12 @@ const details = computed(() => `/${props.item.kind}/${props.item.entry.id}`);
   display: block;
   overflow: hidden;
   aspect-ratio: 2 / 3;
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface-sunken);
 }
 
 .cover img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -129,5 +131,14 @@ const details = computed(() => `/${props.item.kind}/${props.item.entry.id}`);
 .actions {
   display: flex;
   gap: var(--space-2);
+}
+
+.what {
+  color: var(--color-text-secondary);
+}
+
+.meta {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-caption);
 }
 </style>

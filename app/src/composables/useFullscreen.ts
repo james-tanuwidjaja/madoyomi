@@ -13,8 +13,15 @@ export function useFullscreen() {
   async function set(on: boolean) {
     try {
       if (isTauri()) {
-        await getCurrentWindow().setFullscreen(on);
+        // at once, so the button answers and a second press goes the other way; put back if Windows refuses
+        const before = active.value;
         active.value = on;
+        try {
+          await getCurrentWindow().setFullscreen(on);
+        } catch (e) {
+          active.value = before;
+          throw e;
+        }
       } else if (on) {
         await document.documentElement.requestFullscreen?.();
         active.value = document.fullscreenElement != null;

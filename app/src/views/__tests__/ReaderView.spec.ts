@@ -8,7 +8,7 @@ import { createQueryClient } from "../../api/realtime";
 import { api, ApiError } from "../../api/client";
 import type { Chapter, ChapterPages, ChapterPatch } from "../../api/types";
 import { useReaderStore } from "../../stores/reader";
-import { CLICK_DELAY_MS } from "../../utils/zoom";
+import { useShortcutsStore } from "../../stores/shortcuts";
 import { makeChapters, makeManga } from "../../test/fixtures";
 import { createTestRouter, mountView, setBackendReady } from "../../test/mountView";
 import { backendStatus, healthyStatus } from "../../test/backendStatus";
@@ -86,6 +86,8 @@ async function mountReader(chapterId = 5001, query = "") {
 
 const position = () => wrapper.find('[data-testid="reader"]').attributes("data-position");
 const paged = () => wrapper.find('[data-testid="paged-reader"]');
+/** Whether the controls show (hidden, they stay in the page, out of sight). */
+const controls = () => !wrapper.find('[data-testid="reader"]').classes("hide-controls");
 const pageQuery = () => router.currentRoute.value.query.page;
 /** What the app's router-view does after openChapter: the props follow the route. */
 async function follow() {
@@ -207,22 +209,16 @@ describe("ReaderView", () => {
     expect(position()).toBe("1");
     await clickAt(850);
     expect(position()).toBe("0");
-    // the middle toggles the toolbar, once it is sure no second click (a double-click zooms) follows
-    expect(wrapper.find('[data-testid="reader-bottom"]').exists()).toBe(false);
-    vi.useFakeTimers();
-    try {
-      await clickAt(450);
-      expect(wrapper.find('[data-testid="reader-bottom"]').exists()).toBe(false);
-      vi.advanceTimersByTime(CLICK_DELAY_MS);
-      await flushPromises();
-    } finally {
-      vi.useRealTimers();
-    }
-    expect(wrapper.find('[data-testid="reader-bottom"]').exists()).toBe(true);
+    // the middle shows and hides the controls, at once
+    expect(controls()).toBe(false);
+    await clickAt(450);
+    expect(controls()).toBe(true);
+    await clickAt(450);
+    expect(controls()).toBe(false);
     expect(position()).toBe("0");
   });
 
-  it("flips to left to right from the toolbar, as this manga's own direction", async () => {
+  it("flips to left to right from the controls, as this manga's own direction", async () => {
     await mountReader();
     await wrapper.find('[data-action="direction"]').trigger("click");
     await flushPromises();
@@ -448,20 +444,14 @@ describe("ReaderView in the webtoon mode", () => {
     await flushPromises();
   }
 
-  it("switches modes from the toolbar for the session, and keeps the page", async () => {
+  it("switches modes from the controls, and keeps the page", async () => {
     chapters[0] = { ...chapters[0]!, lastPageRead: 4 };
     await mountReader();
     const modes = () =>
       wrapper
         .findAll('[data-testid="reader-modes"] button')
         .map((b) => b.attributes("aria-pressed"));
-    expect(wrapper.findAll('[data-testid="reader-modes"] button').map((b) => b.text())).toEqual([
-      "Single",
-      "Double",
-      "Webtoon Strip",
-      "Manga Strip",
-    ]);
-    // the short names' full ones, as the tooltip and the accessible name
+    // icons, with the names as the tooltip and the accessible name
     const manga = wrapper.find('[data-action="mode-longstrip-manga"]');
     expect(manga.attributes("title")).toBe("Long Strip (Manga)");
     expect(manga.attributes("aria-label")).toBe("Long Strip (Manga)");
@@ -480,8 +470,8 @@ describe("ReaderView in the webtoon mode", () => {
     await scrollTo(6 * 1200 + 100);
     expect(position()).toBe("6");
     expect(pageQuery()).toBe("7");
-    // scrolling hid the toolbar; M brings it back
-    expect(wrapper.find('[data-testid="reader-bottom"]').exists()).toBe(false);
+    // scrolling hid the controls; M brings them back
+    expect(controls()).toBe(false);
     await key("m");
     await wrapper.find('[data-action="mode-paged"]').trigger("click");
     await flushPromises();
@@ -517,7 +507,7 @@ describe("ReaderView in the webtoon mode", () => {
     await key("ArrowLeft"); // nothing in the strip
     expect(stripEl().scrollTop).toBe(945);
 
-    // scrolling hid the toolbar
+    // scrolling hid the controls
     await key("m");
     const slider = wrapper.find('[data-testid="page-slider"]');
     await slider.setValue("8");
@@ -535,11 +525,10 @@ describe("ReaderView in the webtoon mode", () => {
     expect(router.currentRoute.value.path).toBe("/manga/34/read/5001");
   });
 
-  it("keeps the toolbar up while the slider seeks, and hides it on a user scroll", async () => {
+  it("keeps the controls up while the slider seeks, and hides them on a user scroll", async () => {
     useReaderStore().prefs.mode = "webtoon";
     await mountReader();
-    const bottom = () => wrapper.find('[data-testid="reader-bottom"]');
-    expect(bottom().exists()).toBe(true);
+    expect(controls()).toBe(true);
 
     const slider = wrapper.find('[data-testid="page-slider"]');
     for (const value of ["3", "5", "8"]) {
@@ -550,10 +539,10 @@ describe("ReaderView in the webtoon mode", () => {
     }
     expect(stripEl().scrollTop).toBe(7 * 1200);
     expect(position()).toBe("7");
-    expect(bottom().exists()).toBe(true);
+    expect(controls()).toBe(true);
 
     await scrollTo(7 * 1200 + 300);
-    expect(bottom().exists()).toBe(false);
+    expect(controls()).toBe(false);
   });
 
   it("opens the previous chapter at its last page from the top of the strip", async () => {
@@ -744,13 +733,13 @@ describe("ReaderView in the double-page mode", () => {
     useReaderStore().prefs.mode = "double";
     await mountReader();
     const shift = wrapper.find('[data-action="shift"]');
-    expect(shift.text()).toBe("Shift: off");
+    expect(shift.attributes("aria-pressed")).toBe("false");
 
     await shift.trigger("click");
     await flushPromises();
     expect(useReaderStore().shift).toBe(true);
     expect(shown()).toBe("0,1");
-    expect(wrapper.find('[data-action="shift"]').text()).toBe("Shift: on");
+    expect(wrapper.find('[data-action="shift"]').attributes("aria-pressed")).toBe("true");
     await key("ArrowLeft");
     expect(shown()).toBe("2,3");
   });
@@ -890,32 +879,23 @@ describe("ReaderView zoom and pan", () => {
     expect(router.currentRoute.value.path).toBe("/manga/34");
   });
 
-  it("zooms 2× with a double-click in the middle third without toggling the toolbar, and back with another", async () => {
+  it("zooms 2x with a double-click in the middle third, which leaves the controls as they were, and back", async () => {
     await mountReader();
-    await key("ArrowLeft"); // the toolbar hides
-    vi.useFakeTimers();
-    try {
-      await click(450, 1);
-      await click(450, 2);
-      vi.advanceTimersByTime(CLICK_DELAY_MS * 2);
-      await flushPromises();
-      expect(zoom()).toBe(2);
-      expect(wrapper.find('[data-testid="reader-bottom"]').exists()).toBe(false);
+    await key("ArrowLeft"); // the controls hide
+    await click(450, 1);
+    expect(controls()).toBe(true);
+    await click(450, 2);
+    expect(zoom()).toBe(2);
+    expect(controls()).toBe(false);
 
-      // zoomed in, a single click does nothing, even on a side
-      await click(50, 1);
-      vi.advanceTimersByTime(CLICK_DELAY_MS * 2);
-      await flushPromises();
-      expect(position()).toBe("1");
-      expect(zoom()).toBe(2);
+    // zoomed in, a single click does nothing, even on a side
+    await click(50, 1);
+    expect(position()).toBe("1");
+    expect(zoom()).toBe(2);
 
-      await click(50, 1);
-      await click(50, 2);
-      await flushPromises();
-      expect(zoom()).toBe(1);
-    } finally {
-      vi.useRealTimers();
-    }
+    await click(50, 1);
+    await click(50, 2);
+    expect(zoom()).toBe(1);
     // the side thirds still turn at once
     await clickAt(50);
     expect(position()).toBe("2");
@@ -1079,7 +1059,7 @@ describe("ReaderView, the webtoon strip's wheel past its ends", () => {
   });
 });
 
-describe("ReaderToolbar's focus", () => {
+describe("The controls' focus", () => {
   it("leaves the focus on the reader after a mouse click on a button, and the slider gives it back", async () => {
     await mountReader();
     for (const action of ["mode-double", "direction", "fullscreen"]) {
@@ -1171,7 +1151,7 @@ describe("ReaderView settings", () => {
     );
   });
 
-  it("opens the settings sheet from the toolbar; Esc closes it, and the reader's keys wait meanwhile", async () => {
+  it("opens the settings sheet from the controls; Esc closes it, and the reader's keys wait meanwhile", async () => {
     ops.fetchManga.mockResolvedValue(makeManga({ genre: ["Manhwa"] }));
     ops.fetchMangaReaderMeta.mockResolvedValue({
       mangaId: 34,
@@ -1489,8 +1469,8 @@ describe("ReaderView, hands-free", () => {
   }
   const strip = () => wrapper.find('[data-testid="webtoon-reader"]');
   const top = () => (strip().element as HTMLElement).scrollTop;
-  const toolbar = () => wrapper.find('[data-testid="reader-bottom"]').exists();
   const button = () => wrapper.find('[data-action="auto-scroll"]');
+  const label = () => button().attributes("aria-label");
   const chapter = () => router.currentRoute.value.params.chapterId;
 
   async function mountStrip(prefs = {}, ...args: Parameters<typeof mountReader>) {
@@ -1504,7 +1484,7 @@ describe("ReaderView, hands-free", () => {
     expect(top()).toBe(0);
 
     await key(" ");
-    expect(toolbar()).toBe(false);
+    expect(controls()).toBe(false);
     await run(2000);
     expect(top()).toBeGreaterThan(380);
     expect(top()).toBeLessThanOrEqual(400);
@@ -1520,15 +1500,16 @@ describe("ReaderView, hands-free", () => {
     expect(top()).toBe(paused);
   });
 
-  it("keeps the toolbar open to change the speed while it runs, and remembers the speed", async () => {
+  it("keeps the controls open to change the speed while it runs, and remembers the speed", async () => {
     await mountStrip();
-    expect(button().text()).toBe("Auto-scroll");
+    expect(label()).toBe("Start auto-scroll");
     await button().trigger("click");
-    expect(button().text()).toBe("Pause");
+    expect(label()).toBe("Pause auto-scroll");
     await run(1000);
-    expect(toolbar()).toBe(true);
+    expect(controls()).toBe(true);
     const slow = top();
 
+    await wrapper.find('[data-action="pace"]').trigger("click");
     await wrapper.find('[data-testid="auto-scroll-pace"]').setValue("400");
     expect(wrapper.find('[data-testid="auto-scroll-amount"]').text()).toBe("400 px/s");
     expect(JSON.parse(localStorage.getItem("madoyomi.reader")!)).toMatchObject({
@@ -1536,7 +1517,7 @@ describe("ReaderView, hands-free", () => {
     });
     await run(1000);
     expect(top() - slow).toBeGreaterThan(3.5 * slow);
-    expect(toolbar()).toBe(true);
+    expect(controls()).toBe(true);
   });
 
   it("saves the progress, loads and prefetches on the way, and runs on into the next chapter", async () => {
@@ -1579,10 +1560,10 @@ describe("ReaderView, hands-free", () => {
     await run(6000);
     expect(chapter()).toBe("5003");
     await key("m");
-    expect(button().text()).toBe("Auto-scroll");
+    expect(label()).toBe("Start auto-scroll");
   });
 
-  it("pauses on a click with the toolbar shown, on the settings sheet, the page slider and a hidden window", async () => {
+  it("pauses on a click with the controls shown, on the settings sheet, the page slider and a hidden window", async () => {
     await mountStrip();
     const running = () => locks.some((l) => !l.released);
     await key(" ");
@@ -1590,10 +1571,10 @@ describe("ReaderView, hands-free", () => {
     await strip().trigger("click");
     await flushPromises();
     expect(running()).toBe(false);
-    expect(toolbar()).toBe(true);
-    // paused, a click hides the toolbar as before
+    expect(controls()).toBe(true);
+    // paused, a click hides the controls as before
     await strip().trigger("click");
-    expect(toolbar()).toBe(false);
+    expect(controls()).toBe(false);
 
     await key("m");
     for (const pause of [
@@ -1603,7 +1584,7 @@ describe("ReaderView, hands-free", () => {
         await key("Escape");
       },
       async () => {
-        await key("m"); // the toolbar shows again with the window
+        await key("m"); // the controls show again with the window
         visibility = "hidden";
         document.dispatchEvent(new Event("visibilitychange"));
         visibility = "visible";
@@ -1616,7 +1597,7 @@ describe("ReaderView, hands-free", () => {
       await pause();
       await flushPromises();
       expect(running()).toBe(false);
-      expect(button().text()).toBe("Auto-scroll");
+      expect(label()).toBe("Start auto-scroll");
     }
   });
 
@@ -1634,7 +1615,7 @@ describe("ReaderView, hands-free", () => {
     useReaderStore().set({ pageSeconds: 5 });
     autoResolve = false;
     await mountReader(5001, "?page=9");
-    expect(button().text()).toBe("Page timer");
+    expect(label()).toBe("Start the page timer");
     await button().trigger("click");
     await run(8000);
     expect(position()).toBe("8"); // still loading
@@ -1645,7 +1626,7 @@ describe("ReaderView, hands-free", () => {
     expect(position()).toBe("8");
     await run(400);
     expect(position()).toBe("9");
-    expect(toolbar()).toBe(true);
+    expect(controls()).toBe(true);
 
     await run(5000);
     expect(position()).toBe("10");
@@ -1669,10 +1650,8 @@ describe("ReaderView, hands-free", () => {
     expect(position()).toBe("2");
 
     await clickAt(450);
-    await new Promise((r) => setTimeout(r, CLICK_DELAY_MS + 20));
-    await flushPromises();
-    expect(toolbar()).toBe(true);
-    expect(button().text()).toBe("Page timer");
+    expect(controls()).toBe(true);
+    expect(label()).toBe("Start the page timer");
     await run(6000);
     expect(position()).toBe("2");
   });
@@ -1698,9 +1677,155 @@ describe("ReaderView, hands-free", () => {
     await button().trigger("click");
     await wrapper.find('[data-action="mode-longstrip-manga"]').trigger("click");
     await flushPromises();
-    expect(button().text()).toBe("Pause");
+    expect(label()).toBe("Pause auto-scroll");
     await wrapper.find('[data-action="mode-paged"]').trigger("click");
     await flushPromises();
-    expect(button().text()).toBe("Page timer");
+    expect(label()).toBe("Start the page timer");
+  });
+});
+
+describe("The controls", () => {
+  const reader = () => wrapper.find('[data-testid="reader"]');
+  async function move(x: number, y: number, buttons = 0) {
+    const e = new MouseEvent("pointermove", { clientX: x, clientY: y, buttons, bubbles: true });
+    paged().element.dispatchEvent(e);
+    await flushPromises();
+  }
+  async function rest(ms = 3000) {
+    vi.advanceTimersByTime(ms);
+    await flushPromises();
+  }
+  async function mountStill() {
+    await mountReader();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    restore.push(() => vi.useRealTimers());
+    await key("m");
+    await key("m");
+    expect(controls()).toBe(true);
+  }
+
+  it("show while the mouse moves and hide once it rests, with the cursor", async () => {
+    await mountStill();
+    await move(400, 400);
+    await rest(2900);
+    expect(controls()).toBe(true);
+    await rest(200);
+    expect(controls()).toBe(false);
+    expect(reader().classes("resting")).toBe(true);
+
+    await move(410, 400);
+    expect(controls()).toBe(true);
+    expect(reader().classes("resting")).toBe(false);
+  });
+
+  it("stay while the mouse is on them or a menu is open", async () => {
+    await mountStill();
+    await move(400, 400);
+    await wrapper.find('[data-testid="reader-bottom"]').trigger("pointerenter");
+    await rest(20_000);
+    expect(controls()).toBe(true);
+    await wrapper.find('[data-action="pace"]').trigger("click");
+    await wrapper.find('[data-testid="reader-bottom"]').trigger("pointerleave");
+    await rest(20_000);
+    expect(controls()).toBe(true);
+    // a click on the page only closes the menu, also at a side
+    await clickAt(50);
+    expect(wrapper.find('[data-testid="auto-scroll-menu"]').exists()).toBe(false);
+    expect(position()).toBe("0");
+    expect(controls()).toBe(true);
+    await rest();
+    expect(controls()).toBe(false);
+  });
+
+  it("hide at once when a page turns, and the clicking hand's small moves don't bring them back", async () => {
+    await mountStill();
+    await move(50, 400);
+    await clickAt(50);
+    expect(position()).toBe("1");
+    expect(controls()).toBe(false);
+    await move(58, 404);
+    await move(50, 396);
+    expect(controls()).toBe(false);
+    await move(300, 400);
+    expect(controls()).toBe(true);
+  });
+
+  it("don't show for a drag", async () => {
+    await mountStill();
+    await move(400, 400);
+    await rest();
+    await move(600, 400, 1);
+    expect(controls()).toBe(false);
+  });
+
+  it("have their own place in the classic look, and hide there only in fullscreen", async () => {
+    useReaderStore().set({ look: "classic" });
+    await mountStill();
+    expect(reader().classes()).toEqual(expect.arrayContaining(["classic"]));
+    await clickAt(50);
+    await rest(20_000);
+    expect(controls()).toBe(true);
+    await wrapper.find('[data-action="settings"]').trigger("click");
+    await wrapper.find('[data-pref="look"]').setValue("over");
+    expect(reader().classes()).toContain("over");
+    await key("Escape");
+    await rest();
+    expect(controls()).toBe(false);
+  });
+
+  it("open another chapter from the list, in reading order with the one read marked", async () => {
+    await mountReader();
+    await wrapper.find('[data-action="chapters"]').trigger("click");
+    const items = wrapper.findAll('[data-testid="reader-chapters-menu"] [data-chapter]');
+    expect(items.map((c) => c.text())).toEqual(["Chapter 1", "Chapter 2", "Chapter 3"]);
+    expect(items.map((c) => c.attributes("aria-checked"))).toEqual(["true", "false", "false"]);
+    await items[2]!.trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/manga/34/read/5003");
+    expect(wrapper.find('[data-testid="reader-chapters-menu"]').exists()).toBe(false);
+  });
+
+  it("close a menu with Esc before anything else", async () => {
+    await mountReader();
+    await wrapper.find('[data-action="chapters"]').trigger("click");
+    await key("Escape");
+    expect(wrapper.find('[data-testid="reader-chapters-menu"]').exists()).toBe(false);
+    expect(router.currentRoute.value.path).toBe("/manga/34/read/5001");
+  });
+
+  it("follow the user's shortcuts, in the keys and in the tooltips", async () => {
+    useShortcutsStore().setKeys("reader", "next", ["N"]);
+    useShortcutsStore().setKeys("reader", "autoScroll", ["P"]);
+    await mountReader();
+    await key("n");
+    expect(position()).toBe("1");
+    await key("s");
+    await key(" ");
+    expect(position()).toBe("1");
+    const auto = () => wrapper.find('[data-action="auto-scroll"]');
+    expect(auto().attributes("title")).toBe("Start the page timer (P)");
+    await key("p");
+    expect(auto().attributes("aria-label")).toBe("Pause the page timer");
+  });
+
+  it("show the new pace of the slower and faster shortcuts", async () => {
+    const pace = () => wrapper.find('[data-action="pace"]').text();
+    useReaderStore().set({ pageSeconds: 10, autoScrollSpeed: 100 });
+    await mountReader();
+    await key("ArrowLeft");
+    await key("."); // faster: less time on a page
+    expect(pace()).toBe("9 s");
+    expect(controls()).toBe(true);
+    await key(",");
+    await key(",");
+    expect(pace()).toBe("11 s");
+
+    await wrapper.find('[data-action="mode-webtoon"]').trigger("click");
+    await flushPromises();
+    await key(".");
+    expect(pace()).toBe("120 px/s");
+    await key(",");
+    await key(",");
+    expect(pace()).toBe("80 px/s");
   });
 });

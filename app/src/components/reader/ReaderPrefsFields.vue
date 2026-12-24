@@ -10,12 +10,15 @@ import {
   PAGE_FITS,
   PRELOAD_COUNTS,
   READER_BACKGROUNDS,
+  READER_LOOK_LABELS,
+  READER_LOOKS,
   READER_MODES,
   READING_DIRECTIONS,
   STRIP_WIDTHS,
   stripWidthLabel,
   type PageFit,
   type ReaderBackground,
+  type ReaderLook,
   type ReaderMode,
 } from "../../utils/readerSettings";
 
@@ -33,6 +36,24 @@ const value = (e: Event) => (e.target as HTMLSelectElement | HTMLInputElement).v
 
 <template>
   <div class="prefs" data-testid="reader-prefs">
+    <div class="row">
+      <label class="text" :for="id('look')">
+        <span>Look of the reader</span>
+        <span class="summary">
+          Over the page: the controls lie on the page and hide while you read. Classic: a bar below
+          the page, always there except in fullscreen.
+        </span>
+      </label>
+      <select
+        :id="id('look')"
+        class="field"
+        data-pref="look"
+        :value="reader.prefs.look"
+        @change="reader.set({ look: value($event) as ReaderLook })"
+      >
+        <option v-for="l in READER_LOOKS" :key="l" :value="l">{{ READER_LOOK_LABELS[l] }}</option>
+      </select>
+    </div>
     <div class="row">
       <label class="text" :for="id('detect-webtoons')">
         <span>Detect webtoons automatically</span>
@@ -183,7 +204,7 @@ const value = (e: Event) => (e.target as HTMLSelectElement | HTMLInputElement).v
     <div class="row">
       <label class="text" :for="id('auto-scroll-speed')">
         <span>Auto-scroll speed</span>
-        <span class="summary">Long Strip: Space starts and pauses it.</span>
+        <span class="summary">Long Strip: how fast its pages scroll by themselves.</span>
       </label>
       <span class="range">
         <input
@@ -204,7 +225,7 @@ const value = (e: Event) => (e.target as HTMLSelectElement | HTMLInputElement).v
       <label class="text" :for="id('page-seconds')">
         <span>Page timer</span>
         <span class="summary">
-          Single and Double pages: Space starts and pauses turning the page by itself.
+          Single and Double pages: how long each page shows before the next one.
         </span>
       </label>
       <span class="range">
@@ -261,7 +282,7 @@ const value = (e: Event) => (e.target as HTMLSelectElement | HTMLInputElement).v
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: var(--space-3) var(--space-4);
+  padding: 14px 20px;
 }
 
 .row + .row {
@@ -309,12 +330,5 @@ const value = (e: Event) => (e.target as HTMLSelectElement | HTMLInputElement).v
   min-width: 8ch;
   font-variant-numeric: tabular-nums;
   text-align: right;
-}
-
-.check {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  accent-color: var(--color-accent);
 }
 </style>

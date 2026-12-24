@@ -1,7 +1,7 @@
 <template>
   <p>
-    Switch the sidebar to <Ui>Manga</Ui>, then open a manga from your <Ui>Library</Ui> (or from a
-    source in Browse).
+    Choose <Ui>Manga</Ui> at the top, then open a manga from your <Ui>Library</Ui> (or from a source
+    in Browse).
   </p>
   <Heading id="open-a-chapter">Open a chapter</Heading>
   <p>On the manga's page:</p>
@@ -17,35 +17,69 @@
   </ul>
   <Shot src="/screenshots/manga-details.png" alt="A manga's page with its chapter list" />
   <p>
-    The reader takes the whole window. Its toolbar shows at the top and bottom: click the middle of
-    the page, or press <kbd>M</kbd>, to show or hide it. <Ui>&larr; (the manga's title)</Ui> or
-    <kbd>Esc</kbd> takes you back.
+    The reader takes the whole window. Its controls lie over the page while you move the mouse, and
+    hide when you turn the page or leave the mouse still. A click in the middle of the page, or
+    <kbd>M</kbd>, shows or hides them too. The arrow at the top left or <kbd>Esc</kbd> takes you
+    back.
   </p>
-  <Shot src="/screenshots/reader-single.png" alt="The reader in Single mode, with its toolbar" />
+  <Shot src="/screenshots/reader-single.png" alt="The reader in Single mode, with its controls" />
+  <p>Point at a button to see its name and key. From left to right:</p>
+  <ul>
+    <li>the previous and the next chapter, on the sides you read towards;</li>
+    <li>
+      start or pause <RouterLink to="#auto-scroll">reading hands-free</RouterLink>, with its speed
+      or time beside it: click that to change it;
+    </li>
+    <li>the page you're on: drag the slider to jump to another;</li>
+    <li>
+      the four <RouterLink to="#reading-modes">reading modes</RouterLink> and, in Single and Double,
+      the reading direction;
+    </li>
+    <li>
+      <Ui>Chapters</Ui>, to open another one, <Ui>Reader settings</Ui> and <Ui>Fullscreen</Ui>.
+    </li>
+  </ul>
+  <Heading id="two-looks" :level="3">Two looks</Heading>
+  <p>
+    Choose one under <Ui>Look of the reader</Ui> in the reader's settings, or in
+    <Ui>Settings &rarr; Reader</Ui>. The player has a choice of its own.
+  </p>
+  <ul>
+    <li>
+      <Ui>Over the page</Ui> (the default): the page fills the window, and the controls lie over it
+      while you move the mouse.
+    </li>
+    <li>
+      <Ui>Classic</Ui>: the controls have a bar of their own below the page, which is always there.
+      In fullscreen it hides until you move the mouse.
+    </li>
+  </ul>
+  <Shot src="/screenshots/reader-classic.png" alt="The same page in the classic look" />
   <Heading id="reading-modes">Reading modes</Heading>
-  <p>Pick a mode in the toolbar:</p>
+  <p>Pick a mode with the four buttons beside each other, in this order:</p>
   <ul>
     <li><Ui>Single</Ui>: one page at a time.</li>
     <li>
-      <Ui>Double</Ui>: two pages side by side, like an open book. <Ui>Shift</Ui> moves the pairs by
-      one page, for books whose spreads start on the other side.
+      <Ui>Double</Ui>: two pages side by side, like an open book.
+      <Ui>Shift the pairs by one page</Ui>
+      is for books whose spreads start on the other side.
     </li>
     <li>
-      <Ui>Long Strip (Webtoon)</Ui>, <Ui>Webtoon Strip</Ui> in the toolbar: the pages as one long
-      strip that you scroll, one running into the next.
+      <Ui>Long Strip (Webtoon)</Ui>: the pages as one long strip that you scroll, one running into
+      the next.
     </li>
     <li>
-      <Ui>Long Strip (Manga)</Ui>, <Ui>Manga Strip</Ui> in the toolbar: the same strip with a space
-      between the pages. A two-page spread is as tall as the pages around it and wider than the
-      strip, up to the window's width, so its text stays readable.
+      <Ui>Long Strip (Manga)</Ui>: the same strip with a space between the pages. A two-page spread
+      is as tall as the pages around it and wider than the strip, up to the window's width, so its
+      text stays readable.
     </li>
   </ul>
   <Shot src="/screenshots/reader-double.png" alt="Double mode" />
   <Shot src="/screenshots/reader-webtoon.png" alt="Long Strip (Webtoon) mode" />
   <p>
-    <Ui>Right to left</Ui> / <Ui>Left to right</Ui> sets the reading direction of Single and Double.
-    The mode and direction you pick in the toolbar are saved for that manga: each manga opens the
-    way you read it last.
+    The arrow beside the modes switches the reading direction of Single and Double: right to left,
+    or left to right. The mode and direction you pick there are saved for that manga: each manga
+    opens the way you read it last.
   </p>
   <p>
     A manga you haven't picked a mode for opens in the mode for manga (Single at first), or, when
@@ -55,6 +89,10 @@
     <RouterLink to="/guide/reading-manga#reader-settings">reader's settings</RouterLink>.
   </p>
   <Heading id="turning-pages">Turning pages</Heading>
+  <p>
+    With the mouse, or with these keys to start with (you can
+    <RouterLink to="#keyboard-shortcuts">change them</RouterLink>):
+  </p>
   <table>
     <thead>
       <tr>
@@ -89,13 +127,13 @@
       </tr>
       <tr>
         <td>Next or previous chapter</td>
-        <td><kbd>]</kbd> / <kbd>[</kbd>, or the toolbar's buttons</td>
+        <td><kbd>]</kbd> / <kbd>[</kbd>, or the buttons</td>
         <td>the same</td>
       </tr>
       <tr>
         <td>Start or pause reading hands-free</td>
-        <td><kbd>Space</kbd> or <Ui>Page timer</Ui></td>
-        <td><kbd>Space</kbd> or <Ui>Auto-scroll</Ui></td>
+        <td><kbd>Space</kbd> or the round button</td>
+        <td>the same</td>
       </tr>
       <tr>
         <td>Fullscreen</td>
@@ -104,30 +142,39 @@
       </tr>
     </tbody>
   </table>
-  <p>The slider in the bottom toolbar jumps to any page.</p>
+  <Heading id="keyboard-shortcuts" :level="3">Keyboard shortcuts</Heading>
+  <p>
+    Every key in the table can be changed in <Ui>Settings &rarr; Shortcuts</Ui>, under
+    <Ui>Reader</Ui>, as can <kbd>M</kbd> for the controls, <kbd>,</kbd> and <kbd>.</kbd> for the
+    hands-free speed and the <RouterLink to="#zoom">zoom</RouterLink> keys.
+    <Ui>Change the shortcuts</Ui> in the reader's settings takes you there. It works
+    <RouterLink to="/guide/watching-anime#change-a-shortcut">as for the player</RouterLink>, and the
+    two lists don't get in each other's way. The keys for the page on the left and on the right
+    follow the reading direction by themselves. <kbd>Esc</kbd> always goes a step back: it closes a
+    menu, ends the zoom, leaves fullscreen, then the reader.
+  </p>
   <Heading id="auto-scroll">Read hands-free</Heading>
   <p>
-    Press <kbd>Space</kbd>, or the button at the right of the top toolbar, to start. Press it again
-    to pause.
+    Press <kbd>Space</kbd>, or the round button in the controls, to start. Press it again to pause.
   </p>
   <ul>
     <li>
-      In both Long Strip modes, <Ui>Auto-scroll</Ui> scrolls the strip at the speed you set, in
-      pixels per second.
+      In both Long Strip modes, auto-scroll moves the strip at the speed you set, in pixels per
+      second.
     </li>
     <li>
-      In Single and Double, <Ui>Page timer</Ui> turns the page after the seconds you set. A page
-      bigger than the window scrolls a screen at a time first.
+      In Single and Double, the page timer turns the page after the seconds you set. A page bigger
+      than the window scrolls a screen at a time first.
     </li>
   </ul>
   <p>
-    The slider beside the button changes the speed, also while it runs (<kbd>M</kbd> shows the
-    toolbar without pausing). Madoyomi remembers it. The mouse wheel and the keys still work: it
-    goes on from where you moved to. It waits for a page that is still loading or that failed, and
-    the screen stays on while it runs.
+    <kbd>.</kbd> makes it faster and <kbd>,</kbd> slower, also while it runs; or move the mouse and
+    click the speed beside the button for a slider. Madoyomi remembers it. The mouse wheel and the
+    keys still work: it goes on from where you moved to. It waits for a page that is still loading
+    or that failed, and the screen stays on while it runs.
   </p>
   <p>
-    A click in the page pauses it and shows the toolbar (in Single and Double, a click in the
+    A click in the page pauses it and shows the controls (in Single and Double, a click in the
     middle: the sides still turn the page). Opening the settings, dragging the page slider and
     minimizing the window pause it too.
   </p>
@@ -166,7 +213,7 @@
     alt="The end of a chapter, with the next chapter"
   />
   <Heading id="reader-settings">Reader settings</Heading>
-  <p><Ui>Settings</Ui> in the toolbar opens the reader's settings:</p>
+  <p><Ui>Reader settings</Ui> in the controls opens the reader's settings:</p>
   <ul>
     <li>
       <Ui>This manga</Ui>: its own mode and direction, and <Ui>Reset</Ui> to go back to the
@@ -174,13 +221,14 @@
       a webtoon: pick another mode there if that's wrong.
     </li>
     <li>
-      <Ui>All manga</Ui>: <Ui>Detect webtoons automatically</Ui>, the
-      <Ui>Reading mode for manga</Ui> and the <Ui>Reading mode for webtoons</Ui>, the default
-      direction, <Ui>Page fit</Ui> (fit screen, width or height, or original size),
-      <Ui>Strip width</Ui> for the Long Strip modes, the <Ui>Background</Ui> around the pages, how
-      many <Ui>Pages to preload</Ui>, and the <Ui>Auto-scroll speed</Ui>, the
-      <Ui>Page timer</Ui> and <Ui>Go on into the next chapter</Ui> for reading hands-free. The same
-      settings are in <Ui>Settings &rarr; Reader</Ui>.
+      <Ui>All manga</Ui>: the <RouterLink to="#two-looks">Look of the reader</RouterLink>,
+      <Ui>Detect webtoons automatically</Ui>, the <Ui>Reading mode for manga</Ui> and the
+      <Ui>Reading mode for webtoons</Ui>, the default direction, <Ui>Page fit</Ui> (fit screen,
+      width or height, or original size), <Ui>Strip width</Ui> for the Long Strip modes, the
+      <Ui>Background</Ui> around the pages, how many <Ui>Pages to preload</Ui>, and the
+      <Ui>Auto-scroll speed</Ui>, the <Ui>Page timer</Ui> and
+      <Ui>Go on into the next chapter</Ui> for reading hands-free. The same settings are in
+      <Ui>Settings &rarr; Reader</Ui>.
     </li>
   </ul>
   <Shot src="/screenshots/reader-settings.png" alt="The reader's settings" />

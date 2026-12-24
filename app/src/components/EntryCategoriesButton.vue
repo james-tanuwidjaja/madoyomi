@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import type { MediaKind } from "../api/types";
 import { useCategories } from "../composables/useCategories";
 import { useLibrary } from "../composables/useEntries";
+import AppIcon from "./AppIcon.vue";
 import CategoryPicker from "./CategoryPicker.vue";
 
 /*
@@ -29,23 +30,14 @@ const open = ref(false);
 <template>
   <button
     type="button"
-    class="btn"
+    class="btn btn-icon"
     data-action="categories"
     :disabled="!entry"
-    :title="names.length ? names.join(', ') : 'In Default (no category)'"
+    :title="names.length ? label : 'Categories: in Default (no category)'"
     @click="open = true"
   >
-    <span class="label">{{ label }}</span>
+    <AppIcon name="folder" />
+    <span class="sr-only">{{ label }}</span>
   </button>
   <CategoryPicker v-if="entry" v-model:open="open" :kind="kind" :entries="[entry]" />
 </template>
-
-<style scoped>
-.label {
-  display: inline-block;
-  max-width: 24ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-</style>

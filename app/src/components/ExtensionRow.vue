@@ -147,7 +147,7 @@ const issues = computed(() => props.extension.compatIssues ?? []);
       <template v-if="!extension.isInstalled">
         <button
           type="button"
-          class="btn btn-small btn-accent"
+          class="btn btn-small btn-tonal"
           data-action="install"
           :disabled="pending"
           @click="emit('action', 'install')"
@@ -159,7 +159,7 @@ const issues = computed(() => props.extension.compatIssues ?? []);
         <button
           v-if="untrusted"
           type="button"
-          class="btn btn-small btn-accent"
+          class="btn btn-small btn-tonal"
           data-action="trust"
           :disabled="pending"
           @click="emit('trust')"
@@ -170,7 +170,7 @@ const issues = computed(() => props.extension.compatIssues ?? []);
           v-if="extension.hasUpdate"
           type="button"
           class="btn btn-small"
-          :class="{ 'btn-accent': !untrusted }"
+          :class="{ 'btn-tonal': !untrusted }"
           data-action="update"
           :disabled="pending"
           @click="emit('action', 'update')"
@@ -195,11 +195,11 @@ const issues = computed(() => props.extension.compatIssues ?? []);
 .ext-row {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  gap: 14px;
+  min-height: 64px;
+  padding: 10px 14px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
 }
 
 p {
@@ -251,7 +251,7 @@ p {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   font-size: var(--font-size-caption);
 }
 
@@ -259,7 +259,7 @@ p {
   position: relative;
   overflow: hidden;
   width: 120px;
-  height: 3px;
+  height: 4px;
   border-radius: 2px;
   background: var(--color-border-strong);
 }

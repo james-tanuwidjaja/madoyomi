@@ -5,7 +5,7 @@ import { overview, pages } from "../pages";
 
 const route = useRoute();
 
-/** The sidebar's order, after the overview (/guide). */
+/** The groups' order, after the overview (/guide). */
 const order = [overview, ...pages];
 const at = computed(() => order.findIndex((p) => p.path === route.path));
 const prev = computed(() => (at.value > 0 ? order[at.value - 1] : null));

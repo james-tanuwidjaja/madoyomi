@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useMediaKindStore } from "../../stores/mediaKind";
 import { createPinia, setActivePinia, type Pinia } from "pinia";
 import { flushPromises, type VueWrapper } from "@vue/test-utils";
 import type { QueryClient } from "@tanstack/vue-query";
@@ -21,10 +22,11 @@ import type {
 import { DEFAULT_LIBRARY_UPDATE_SETTINGS } from "../../composables/useLibraryUpdates";
 import { DEFAULT_PLAYER_SETTINGS } from "../../composables/usePlayerSettings";
 import { useBackendStore } from "../../stores/backend";
+import { useChangelogStore } from "../../stores/changelog";
 import { AUTO_PLAY_NEXT_KEY } from "../../stores/playerPrefs";
 import { COLOR_THEMES, COLOR_THEME_KEY, THEME_KEY } from "../../stores/theme";
 import { makeLibraryCheck, makeSource } from "../../test/fixtures";
-import { mountView, setBackendReady } from "../../test/mountView";
+import { createTestRouter, mountView, setBackendReady } from "../../test/mountView";
 
 const shell = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => false, invoke: shell.invoke }));
@@ -122,8 +124,8 @@ let pinia: Pinia;
 let queryClient: QueryClient;
 let wrapper: VueWrapper;
 
-async function mountSettings() {
-  wrapper = mountView(SettingsView, { pinia, queryClient });
+async function mountSettings(router = createTestRouter()) {
+  wrapper = mountView(SettingsView, { pinia, queryClient, router });
   await flushPromises();
 }
 
@@ -1038,7 +1040,10 @@ describe("SettingsView: app updates", () => {
     expect(wrapper.find("#settings-general").exists()).toBe(true);
     expect(wrapper.text()).toContain("Check for app updates");
     expect(appSwitch().attributes("data-state")).toBe("unchecked");
-    expect(wrapper.find("[data-testid='app-version']").text()).toBe("0.1.0");
+    const version = wrapper.find("button[data-testid='app-version']");
+    expect(version.text()).toBe("0.1.0");
+    await version.trigger("click");
+    expect(useChangelogStore().open).toBe(true);
 
     await appSwitch().trigger("click");
     await flushPromises();
@@ -1070,5 +1075,46 @@ describe("SettingsView: app updates", () => {
     useBackendStore().mode = "external";
     await mountSettings();
     expect(appSwitch().exists()).toBe(false);
+  });
+});
+
+describe("the sections", () => {
+  const shown = () =>
+    wrapper
+      .findAll("section[aria-labelledby]")
+      .filter((s) => (s.element as HTMLElement).style.display !== "none")
+      .map((s) => s.attributes("aria-labelledby"));
+
+  it("shows General first, then the one that is picked", async () => {
+    await mountSettings();
+    expect(shown()).toEqual(["settings-general"]);
+
+    await wrapper.find('[data-section="backup"]').trigger("click");
+    await flushPromises();
+    expect(shown()).toEqual(["settings-backup"]);
+    expect(wrapper.find('[data-section="backup"]').attributes("aria-current")).toBe("true");
+  });
+
+  it("opens at the section a link names, and at General for one it doesn't know", async () => {
+    const router = createTestRouter();
+    await router.push("/settings#settings-downloads");
+    await mountSettings(router);
+    expect(shown()).toEqual(["settings-downloads"]);
+
+    await router.push("/settings#settings-nothing");
+    await flushPromises();
+    expect(shown()).toEqual(["settings-general"]);
+  });
+
+  it("lists the shortcuts of the kind in use first", async () => {
+    await mountSettings();
+    const lists = () =>
+      wrapper.findAll('section[aria-labelledby="settings-shortcuts"] h3').map((h) => h.text());
+    useMediaKindStore().kind = "anime";
+    await flushPromises();
+    expect(lists()).toEqual(["Player", "Reader"]);
+    useMediaKindStore().kind = "manga";
+    await flushPromises();
+    expect(lists()).toEqual(["Reader", "Player"]);
   });
 });

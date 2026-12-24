@@ -11,7 +11,7 @@ import { useMediaKindStore } from "../stores/mediaKind";
 
 /*
  * Route-level smoke test: the whole app in browser mode (no backend), on a memory history. Every
- * route renders inside the shell, with its sidebar item marked.
+ * route renders inside the shell, with its rail item marked.
  */
 
 let pinia: Pinia;
@@ -36,7 +36,7 @@ async function go(path: string) {
 const heading = () => wrapper.find("main h1").text();
 const activeNav = () => wrapper.find(".nav-item.active").attributes("data-nav");
 const kindOption = (label: string) =>
-  wrapper.findAll(".kind-option").find((b) => b.text() === label)!;
+  wrapper.findAll(".kind-switch .segment").find((b) => b.text() === label)!;
 
 beforeEach(() => {
   localStorage.clear();
@@ -55,7 +55,7 @@ describe("routes", () => {
 
     expect(router.currentRoute.value.path).toBe("/library");
     expect(heading()).toBe("Library");
-    expect(wrapper.find(".pane").exists()).toBe(true);
+    expect(wrapper.find(".rail").exists()).toBe(true);
     expect(wrapper.find(".browser-banner").exists()).toBe(true);
   });
 
@@ -83,13 +83,13 @@ describe("routes", () => {
   it("shows the reader without the shell", async () => {
     await mountAt("/manga/34/read/5001?page=3");
 
-    expect(wrapper.find(".pane").exists()).toBe(false);
+    expect(wrapper.find(".rail").exists()).toBe(false);
     expect(wrapper.find('[data-testid="reader"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="reader-loading"]').text()).toBe("Waiting for the backend…");
     expect(useMediaKindStore().kind).toBe("manga");
 
     await go("/library");
-    expect(wrapper.find(".pane").exists()).toBe(true);
+    expect(wrapper.find(".rail").exists()).toBe(true);
   });
 
   it("shows a not-found page for an unknown path", async () => {
@@ -98,7 +98,7 @@ describe("routes", () => {
     expect(heading()).toBe("Not found");
   });
 
-  it("navigates from the sidebar", async () => {
+  it("navigates from the rail", async () => {
     await mountAt("/library");
 
     await wrapper.find('[data-nav="extensions"]').trigger("click");

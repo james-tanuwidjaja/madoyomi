@@ -18,6 +18,7 @@ import {
 import { formatLang } from "../utils/format";
 import { builtInText, canBrowse, sourceAccess } from "../utils/sources";
 import PageLayout from "../components/PageLayout.vue";
+import AppIcon from "../components/AppIcon.vue";
 import ErrorNotice from "../components/ErrorNotice.vue";
 import FilterSheet from "../components/FilterSheet.vue";
 import MediaCard from "../components/MediaCard.vue";
@@ -195,7 +196,20 @@ const subtitle = computed(() => {
           Folders
         </RouterLink>
       </template>
-      <RouterLink to="/browse" class="btn">All sources</RouterLink>
+    </template>
+
+    <template v-if="usable && source" #search>
+      <form class="search" role="search" @submit.prevent="submitSearch">
+        <input
+          v-model="typed"
+          class="field pill"
+          type="search"
+          spellcheck="false"
+          :placeholder="`Search ${source.name}`"
+          aria-label="Search this source"
+          data-testid="source-search"
+        />
+      </form>
     </template>
 
     <FilterSheet
@@ -239,24 +253,13 @@ const subtitle = computed(() => {
 
     <div v-else class="body">
       <div class="toolbar">
-        <TabsRoot v-model="tab" activation-mode="manual">
+        <TabsRoot v-model="tab" activation-mode="manual" class="tabs">
           <TabsList class="tab-list" aria-label="Browse">
             <TabsTrigger v-for="t in tabs" :key="t" :value="t" class="tab" :data-tab="t">
               {{ TAB_LABELS[t] }}
             </TabsTrigger>
           </TabsList>
         </TabsRoot>
-        <form class="search" role="search" @submit.prevent="submitSearch">
-          <input
-            v-model="typed"
-            class="field"
-            type="search"
-            spellcheck="false"
-            :placeholder="`Search ${source.name}`"
-            aria-label="Search this source"
-            data-testid="source-search"
-          />
-        </form>
         <button
           v-if="filterList.length"
           type="button"
@@ -264,8 +267,9 @@ const subtitle = computed(() => {
           data-action="filters"
           @click="sheetOpen = true"
         >
+          <AppIcon name="filter" :size="18" />
           Filters
-          <span v-if="changes.length" class="badge" data-testid="filter-count">{{
+          <span v-if="changes.length" class="filter-count" data-testid="filter-count">{{
             changes.length
           }}</span>
         </button>
@@ -363,7 +367,7 @@ const subtitle = computed(() => {
 .body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
   min-height: 0;
 }
 
@@ -374,47 +378,10 @@ const subtitle = computed(() => {
   gap: var(--space-2) var(--space-3);
 }
 
-.tab-list {
-  display: flex;
-  gap: var(--space-1);
-}
-
-.tab {
-  position: relative;
-  min-height: var(--control-height);
-  padding: 0 var(--space-3);
-  border: 0;
-  background: none;
-  color: var(--color-text-secondary);
-  font: inherit;
-  cursor: pointer;
-}
-
-.tab:hover {
-  color: var(--color-text);
-}
-
-.tab[data-state="active"] {
-  color: var(--color-text);
-  font-weight: var(--font-weight-semibold);
-}
-
-.tab[data-state="active"]::after {
-  position: absolute;
-  right: var(--space-3);
-  bottom: -2px;
-  left: var(--space-3);
-  height: 3px;
-  border-radius: 2px;
-  background: var(--color-accent);
-  content: "";
-}
-
 .search {
   display: flex;
-  flex: 1;
-  min-width: 200px;
-  max-width: 420px;
+  width: 100%;
+  max-width: 440px;
 }
 
 .search .field {
@@ -439,5 +406,19 @@ const subtitle = computed(() => {
 
 .muted {
   color: var(--color-text-tertiary);
+}
+
+.tabs {
+  flex: 1;
+}
+
+.filter-count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--font-size-caption);
+  line-height: 20px;
 }
 </style>

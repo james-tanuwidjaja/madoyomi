@@ -8,7 +8,7 @@
   <Heading id="search-all-sources">Search all sources</Heading>
   <p>
     To look for a title everywhere at once, type it in the <Ui>Search all anime sources</Ui> box at
-    the top of <Ui>Browse</Ui> (it says manga when the sidebar is on manga) and press
+    the top of <Ui>Browse</Ui> (it says manga when the switch is on manga) and press
     <kbd>Enter</kbd>.
   </p>
   <ul>
@@ -18,13 +18,13 @@
       <Ui>Try again</Ui> for that source alone. Up to five sources are asked at a time.
     </li>
     <li>
-      Anime and manga stay apart: only the sources of the kind chosen in the sidebar are searched.
+      Anime and manga stay apart: only the sources of the kind chosen at the top are searched.
       Switch the kind and the same search runs on the other kind's sources.
     </li>
     <li>
-      <Ui>Pinned only</Ui> searches just your pinned sources (pin them in Browse with
-      <Ui>&#9734;</Ui>). <Ui>Hide sources with no results</Ui> keeps only the rows with titles. Both
-      are remembered, separately for anime and manga.
+      <Ui>Pinned only</Ui> searches just your pinned sources (pin them in Browse with the star).
+      <Ui>Hide sources with no results</Ui> keeps only the rows with titles. Both are remembered,
+      separately for anime and manga.
     </li>
     <li>
       Click a source's name to open that source with the same search, to see more results or use its
@@ -43,59 +43,60 @@
   </p>
   <Heading id="make-categories" :level="3">Make categories</Heading>
   <Steps>
-    <Step>In <Ui>Library</Ui>, click <Ui>Categories</Ui>.</Step>
+    <Step>In <Ui>Library</Ui>, open the <Ui>&hellip;</Ui> menu and click <Ui>Categories</Ui>.</Step>
     <Step
       >Type a name under <Ui>New category</Ui> and click <Ui>Add</Ui>. Changes are saved at
       once.</Step
     >
     <Step
-      >Rename, reorder (<Ui>&uarr;</Ui> <Ui>&darr;</Ui>) or <Ui>Delete</Ui> a category in the same
-      dialog. Its switches choose whether <Ui>Update library</Ui> checks the category, and whether
-      new episodes or chapters in it are downloaded on their own (see
+      >Move a category up or down, rename it (the pencil) or delete it (the bin) in the same panel.
+      Its checkboxes choose whether <Ui>Update library</Ui> checks the category, and whether new
+      episodes or chapters in it are downloaded on their own (see
       <RouterLink to="/guide/downloads">Downloads</RouterLink>).</Step
     >
   </Steps>
-  <Shot src="/screenshots/library-categories.png" alt="The categories dialog" />
+  <Shot src="/screenshots/library-categories.png" alt="The categories panel" />
   <p>Entries in no category are in <Ui>Default</Ui>.</p>
   <Heading id="put-titles-into-categories" :level="3">Put titles into categories</Heading>
   <ul>
     <li>
-      On a title's page, click the <Ui>Categories</Ui> button (it shows
-      <Ui>Categories: Watching, Favorites</Ui> for example), tick the categories and click
-      <Ui>Save</Ui>.
+      On a title's page, click the folder button under its name (point at it to see the categories
+      the title is in), tick the categories and click <Ui>Save</Ui>.
     </li>
     <li>
-      To sort many at once: in <Ui>Library</Ui>, click <Ui>Select</Ui>, click the titles, then
-      <Ui>Set categories</Ui>. <Ui>Remove from library</Ui> in the same bar removes the selected
-      titles.
+      To sort many at once: in <Ui>Library</Ui>, open the <Ui>&hellip;</Ui> menu, click
+      <Ui>Select</Ui>, click the titles, then <Ui>Set categories</Ui>.
+      <Ui>Remove from library</Ui> in the same bar removes the selected titles.
     </li>
   </ul>
   <Shot src="/screenshots/category-picker.png" alt="Set categories for one title" />
   <Heading id="your-library">Your library</Heading>
   <p>
     <Ui>Library</Ui> shows your titles with a tab per category and how many episodes or chapters are
-    left (the number on each cover). Choose the order with <Ui>Sort</Ui> (date added, date fetched,
-    title, unwatched or unread, last watched or read) and the direction button next to it.
+    left (the number on each cover). Choose the order in the list at the right (date added, date
+    fetched, title, unwatched or unread, last watched or read), and turn it around with the arrow
+    button next to it.
   </p>
   <Heading id="search-and-filters" :level="3">Search and filters</Heading>
-  <p>Above the covers:</p>
+
   <ul>
     <li>
-      Type in <Ui>Search your anime</Ui> (or manga) to find titles by name. Every word you type has
-      to be in the title, in any order; capitals and accents don't matter. The search covers the
-      open category tab, and clears when you switch between anime and manga.
+      Type in <Ui>Search your anime</Ui> (or manga) at the top to find titles by name. Every word
+      you type has to be in the title, in any order; capitals and accents don't matter. The search
+      covers the open category tab, and clears when you switch between anime and manga.
     </li>
     <li>
-      Tick <Ui>Show only</Ui> filters to narrow the library down: <Ui>Unwatched</Ui> (or
-      <Ui>Unread</Ui>) for titles with something left, <Ui>Downloaded</Ui> for titles with a
-      downloaded episode or chapter, and <Ui>Started</Ui> for titles you've watched or read. Ticked
-      filters combine, and Madoyomi remembers them, separately for anime and manga.
+      Tick filters under the filter button, at the right of the tabs, to narrow the library down:
+      <Ui>Unwatched</Ui> (or <Ui>Unread</Ui>) for titles with something left,
+      <Ui>Downloaded</Ui> for titles with a downloaded episode or chapter, and <Ui>Started</Ui> for
+      titles you've watched or read. Ticked filters combine, and Madoyomi remembers them, separately
+      for anime and manga. A dot on the button says that some are on.
     </li>
     <li><Ui>Clear</Ui> empties the search and unticks the filters.</li>
   </ul>
   <Shot
     src="/screenshots/library-filters.png"
-    alt="The anime library showing only the unwatched titles you've started"
+    alt="The filters of the anime library, showing only the unwatched titles you've started"
   />
   <p>
     <Ui>Date fetched</Ui> puts the titles with the newest episode or chapter first, by the release
@@ -112,7 +113,10 @@
   <Heading id="one-title" :level="3">One title</Heading>
   <Steps>
     <Step
-      ><p>Open the title's page from your <Ui>Library</Ui> and click <Ui>Migrate</Ui>.</p>
+      ><p>
+        Open the title's page from your <Ui>Library</Ui> and click the button with the two arrows
+        (<Ui>Migrate</Ui>).
+      </p>
     </Step>
     <Step
       ><p>
@@ -200,8 +204,8 @@
   <Heading id="source-settings">Source settings</Heading>
   <p>
     Some sources have settings of their own, such as the video quality, a language or a mirror site.
-    Open them from <Ui>&#9881;</Ui> in Browse, <Ui>Settings</Ui> on the source's page, or
-    <Ui>Settings &rarr; Anime source settings</Ui> (or Manga). Changes are saved as you make them.
+    Open them from the settings button of the source in Browse, <Ui>Settings</Ui> on the source's
+    page, or <Ui>Settings &rarr; Sources</Ui>. Changes are saved as you make them.
   </p>
   <Shot src="/screenshots/source-settings.png" alt="A source's own settings" />
   <div class="next-steps">

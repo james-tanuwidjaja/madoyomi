@@ -14,11 +14,10 @@ const load = (file: string) => {
   return view as () => Promise<{ default: never }>;
 };
 
-/** Route meta: `layout` "home" has no sidebar; `kind` "guide" pages get their title from pages.ts. */
 const route = (page: Page): RouteRecordRaw => ({
   path: page.path,
   component: load(page.file),
-  meta: { title: page.title, kind: page.file.endsWith(".vue") ? "guide" : "markdown" },
+  meta: { title: page.title },
 });
 
 const routes: RouteRecordRaw[] = [
@@ -29,7 +28,7 @@ const routes: RouteRecordRaw[] = [
     path: "/:pathMatch(.*)*",
     name: "not-found",
     component: load(notFound.file),
-    meta: { title: notFound.title, kind: "guide" },
+    meta: { title: notFound.title },
   },
 ];
 
@@ -38,7 +37,7 @@ export const router = createRouter({
   routes,
   scrollBehavior(to, _from, saved) {
     if (saved) return saved;
-    if (to.hash) return { el: decodeURIComponent(to.hash), top: 72 };
+    if (to.hash) return { el: decodeURIComponent(to.hash), top: 92 };
     return { top: 0 };
   },
 });

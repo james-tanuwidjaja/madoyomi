@@ -69,6 +69,22 @@ export function resumePoint(
   return share >= RESUME_MIN && share < threshold ? p.positionMs / 1000 : null;
 }
 
+/**
+ * The episode an anime's "Start watching" / "Continue" plays: the furthest one that was begun, or the first unwatched
+ * one after the furthest watched, else the first unwatched. The backend doesn't say when an episode was played, so
+ * the source's order decides. `started` is true once any episode was watched or begun.
+ */
+export function resumeEpisode<
+  E extends Pick<Episode, "sourceOrder" | "isWatched" | "lastSecondSeen">,
+>(episodes: readonly E[]): { episode: E; started: boolean } | null {
+  const ordered = [...episodes].sort((a, b) => a.sourceOrder - b.sourceOrder);
+  const last = ordered.filter((e) => e.isWatched || millis(e.lastSecondSeen) > 0).pop();
+  if (last && !last.isWatched) return { episode: last, started: true };
+  const after = last && ordered.find((e) => e.sourceOrder > last.sourceOrder && !e.isWatched);
+  const next = after ?? ordered.find((e) => !e.isWatched);
+  return next ? { episode: next, started: last !== undefined } : null;
+}
+
 /** Seconds as a clock: "4:05", "12:34", "1:02:03" (rounded down). */
 export function formatClock(seconds: number): string {
   const total = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));

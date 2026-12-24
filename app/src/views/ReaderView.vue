@@ -6,7 +6,9 @@ import { fetchChapterPages, prefetchChapterPages } from "../api/operations";
 import type { ChapterPages } from "../api/types";
 import { useBackendStore } from "../stores/backend";
 import { useReaderStore } from "../stores/reader";
+import { useShortcutsStore } from "../stores/shortcuts";
 import { queryKeys } from "../composables/queryKeys";
+import { useAutoHide } from "../composables/useAutoHide";
 import { useAutoScroll } from "../composables/useAutoScroll";
 import { useChapters, useManga } from "../composables/useEntries";
 import { useFullscreen } from "../composables/useFullscreen";
@@ -20,7 +22,6 @@ import {
   clampPosition,
   createWheelGate,
   isPage,
-  keyAction,
   nearEnd,
   NEXT_CHAPTER_PREFETCH_COUNT,
   parsePageQuery,
@@ -28,16 +29,10 @@ import {
   startPosition,
   step,
   wheelPixels,
-  type KeyAction,
   type NavResult,
   type ZoneAction,
 } from "../utils/pagedNav";
-import {
-  createEdgeWheel,
-  PAGE_GAP,
-  webtoonKeyAction,
-  type WebtoonKeyAction,
-} from "../utils/webtoonNav";
+import { createEdgeWheel, PAGE_GAP } from "../utils/webtoonNav";
 import {
   doubleStep,
   isWide,
@@ -47,13 +42,23 @@ import {
   spreadPages,
   spreadPagesToLoad,
 } from "../utils/doublePage";
-import { panKeyDirection, zoomKeyAction } from "../utils/zoom";
+import {
+  AUTO_SCROLL_KEY_STEP,
+  AUTO_SCROLL_SPEED,
+  PAGE_TIMER,
+  PAGE_TIMER_KEY_STEP,
+  stepInRange,
+} from "../utils/autoScroll";
+import { CONTROLS_HIDE_MS } from "../utils/player";
+import { panOf, sideStep, worksInStrip, type ReaderShortcutId } from "../utils/readerShortcuts";
+import { comboOf, keptByControl, withKeys } from "../utils/shortcuts";
 import { BACKGROUND_COLORS, isStrip } from "../utils/readerSettings";
 import ErrorNotice from "../components/ErrorNotice.vue";
+import PlayerIcon from "../components/PlayerIcon.vue";
 import PagedReader from "../components/reader/PagedReader.vue";
+import ReaderControls from "../components/reader/ReaderControls.vue";
 import ReaderSettings from "../components/reader/ReaderSettings.vue";
 import ReaderStats from "../components/reader/ReaderStats.vue";
-import ReaderToolbar from "../components/reader/ReaderToolbar.vue";
 import WebtoonReader from "../components/reader/WebtoonReader.vue";
 
 /*
@@ -74,15 +79,16 @@ import WebtoonReader from "../components/reader/WebtoonReader.vue";
  * The double-page mode (utils/doublePage.ts): the chapter in spreads of two pages (a wide page, and by
  * default the first, alone; "shift by one" pairs the first two); the position stays a page index and the spread that
  * holds it is shown, steps go spread by spread, progress counts the spread's last page. Zoom and pan in both paged
- * modes (PagedReader; Ctrl+wheel, Ctrl+=/−/0, and while zoomed the wheel and the arrows pan, Esc goes back to fit).
+ * modes (PagedReader; Ctrl+wheel, the zoom shortcuts, and while zoomed the wheel and the arrows pan, Esc goes back to
+ * fit).
  * The seamless next chapter: near a chapter's end (and on its "Previous chapter" panel) the next (previous) chapter's
  * page list is fetched ahead, so one more step past the panel opens it at once, in place; the wheel at the strip's
  * bottom (top) does so in the webtoon mode.
  *
  * The settings. The mode and the direction are the manga's own (its meta), else by its genres and its
  * source's name (the mode), else the global defaults on this device (useMangaReaderSettings); the reader waits for
- * them before it shows a page. The toolbar's mode and direction switches save this manga's own;
- * Shift is for the session. The settings sheet (the toolbar's Settings) sets both. The page fit, the
+ * them before it shows a page. The controls' mode and direction buttons save this manga's own;
+ * Shift is for the session. The settings sheet (their Settings button) sets both. The page fit, the
  * strip's width, the background and the preload count are global: a fit that makes a page bigger than the window
  * scrolls it with the wheel and the keys before the page turns.
  *
@@ -91,11 +97,20 @@ import WebtoonReader from "../components/reader/WebtoonReader.vue";
  * there while the page decoded). Until the reader moves off the page a chapter opened on, progress saves that page,
  * not the double-page spread's last one, so reopening a chapter doesn't move its place forward.
  *
- * Hands-free reading (useAutoScroll): Space, or the toolbar, starts and pauses auto-scroll in the strips and a timer
- * that turns the page in Single and Double. It runs on through the chapters (or stops at a chapter's end, a setting),
- * and waits for a page that isn't loaded. A click in the middle, the settings sheet, the page slider, hiding the
- * window and switching between a strip and the paged modes pause it; the wheel, the keys and the side clicks move the
- * reader and it goes on from there. Its own moves leave the toolbar as it is, so the speed can be changed meanwhile.
+ * The controls (ReaderControls, styles/controls.css) have the player's two looks, by a setting of the reader's own:
+ * over the page, or classic, with a strip above the page and a bar below it. They show while the mouse moves and hide
+ * once it rests for 3 s (useAutoHide), at once when the reader moves on (a page turn, a scroll) and with a click in the
+ * middle of the page; the classic ones only in fullscreen. The cursor hides with a resting mouse.
+ *
+ * Hands-free reading (useAutoScroll): its shortcut (Space), or its button, starts and pauses auto-scroll in the strips
+ * and a timer that turns the page in Single and Double. It runs on through the chapters (or stops at a chapter's end, a
+ * setting), and waits for a page that isn't loaded. A click in the middle, the settings sheet, the page slider, hiding
+ * the window and switching between a strip and the paged modes pause it; the wheel, the keys and the side clicks move
+ * the reader and it goes on from there. Its own moves leave the controls as they are, so the speed can be changed
+ * meanwhile.
+ *
+ * The keys are the reader's shortcuts (utils/readerShortcuts.ts, changed in Settings) and Esc: it closes a menu, goes
+ * back to fit, leaves fullscreen, then the reader.
  */
 const props = defineProps<{ id: number; chapterId: number }>();
 
@@ -103,6 +118,7 @@ const route = useRoute();
 const router = useRouter();
 const backend = useBackendStore();
 const reader = useReaderStore();
+const shortcuts = useShortcutsStore();
 const fullscreen = useFullscreen();
 
 const manga = useManga(() => props.id);
@@ -197,6 +213,10 @@ const mangaTitle = computed(() => manga.data.value?.title ?? "Manga");
 
 const listChapter = computed(
   () => chapters.data.value?.find((c) => c.id === props.chapterId) ?? chapter.value,
+);
+/** The chapters in reading order, for the controls' list. */
+const inOrder = computed(() =>
+  [...(chapters.data.value ?? [])].sort((a, b) => a.sourceOrder - b.sourceOrder),
 );
 const previousChapter = computed(() =>
   listChapter.value ? adjacentChapter(chapters.data.value ?? [], listChapter.value, -1) : null,
@@ -334,7 +354,50 @@ useReaderDownloads({
   settled: () => progress.settled(),
 });
 
-const toolbar = ref(true);
+// ---------------------------------------------------------------------------------------------------------------
+// The controls: shown or hidden
+
+const look = computed(() => reader.prefs.look);
+const menu = ref<InstanceType<typeof ReaderControls>["$props"]["menu"]>(null);
+const { idle, wake, hide, onMove, onEnter, onLeave } = useAutoHide(CONTROLS_HIDE_MS);
+const cursor = useAutoHide(CONTROLS_HIDE_MS);
+/** The classic look's strip and bar have their own place, except in fullscreen. */
+const canHide = computed(() => look.value === "over" || fullscreen.active.value);
+const controlsHidden = computed(
+  () => canHide.value && idle.value && !menu.value && !sheet.value && position.value !== null,
+);
+
+function onPointerMove(e: PointerEvent) {
+  cursor.onMove(e);
+  // A drag moves the page (or the page slider), it doesn't look for the controls
+  if (e.buttons === 0) onMove(e);
+}
+
+function onEnterControls() {
+  onEnter();
+  cursor.onEnter();
+}
+
+function onLeaveControls() {
+  onLeave();
+  cursor.onLeave();
+}
+
+function toggleControls() {
+  if (controlsHidden.value) wake();
+  else {
+    menu.value = null;
+    hide();
+  }
+}
+
+/** A click beside an open menu only closes it. */
+function closeMenu(): boolean {
+  if (!menu.value) return false;
+  menu.value = null;
+  wake();
+  return true;
+}
 
 // Time to the first page shown (the dev stats).
 const stats = ref(false);
@@ -372,14 +435,13 @@ watch(position, (p) => {
 // ---------------------------------------------------------------------------------------------------------------
 // Navigation
 
+function goToChapter(chapterId: number, query: { page?: string } = {}) {
+  return router.replace({ name: "reader", params: { id: props.id, chapterId }, query });
+}
+
 async function openChapter(to: "next" | "previous") {
   const target = to === "next" ? nextChapter.value : previousChapter.value;
-  if (!target) return;
-  await router.replace({
-    name: "reader",
-    params: { id: props.id, chapterId: target.id },
-    query: to === "previous" ? { page: "last" } : {},
-  });
+  if (target) await goToChapter(target.id, to === "previous" ? { page: "last" } : {});
 }
 
 function apply(result: NavResult) {
@@ -387,10 +449,10 @@ function apply(result: NavResult) {
   else if (result.kind === "chapter") void openChapter(result.to);
 }
 
-/** One page or spread on or back. A turn by the page timer (`auto`) leaves the toolbar as it is. */
+/** One page or spread on or back. A turn by the page timer (`auto`) leaves the controls as they are. */
 function turn(delta: 1 | -1, auto = false) {
   if (position.value === null) return;
-  if (!auto) toolbar.value = false;
+  if (!auto) hide();
   apply(
     spreadList.value
       ? doubleStep(spreadList.value, position.value, pageCount.value, delta, neighbours.value)
@@ -409,22 +471,23 @@ function back() {
   else void router.replace({ name: "manga", params: { id: props.id } });
 }
 
-/** A click on the page (the middle of it in the paged modes): the toolbar, and it pauses auto-scroll. */
+/** A click on the page (the middle of it in the paged modes): the controls, and it pauses auto-scroll. */
 function onMenuClick() {
+  if (closeMenu()) return;
   if (auto.running.value) {
     auto.pause();
-    toolbar.value = true;
-  } else toolbar.value = !toolbar.value;
+    wake();
+  } else toggleControls();
 }
 
 function onZone(action: ZoneAction) {
   if (action === "menu") onMenuClick();
-  else turn(action === "next" ? 1 : -1);
+  else if (!closeMenu()) turn(action === "next" ? 1 : -1);
 }
 
 /** In the strip: a line or a screen down or up, and past its end the next (or previous) chapter. */
 function scrollStrip(kind: "line" | "screen", dir: 1 | -1) {
-  if (strip.value?.scrollStep(kind, dir)) toolbar.value = false;
+  if (strip.value?.scrollStep(kind, dir)) hide();
   else if (strip.value) void openChapter(dir > 0 ? "next" : "previous");
 }
 
@@ -447,15 +510,15 @@ const auto = useAutoScroll({
   },
   goesOn: () => reader.prefs.autoNextChapter && nextChapter.value !== null,
   nextChapter: () => void openChapter("next"),
-  // Back at the window, the toolbar says that it is paused.
-  onHidden: () => (toolbar.value = true),
+  // Back at the window, the controls say that it is paused.
+  onHidden: wake,
 });
 
-/** Space (which hides the toolbar when it starts), or the toolbar's button. From a chapter's end, into the next. */
-async function toggleAutoScroll(hideToolbar: boolean) {
+/** The shortcut (which hides the controls when it starts), or the button. From a chapter's end, into the next. */
+async function toggleAutoScroll(hideControls: boolean) {
   if (auto.running.value) return auto.pause();
   if (position.value === null || !modeReady.value) return;
-  if (hideToolbar) toolbar.value = false;
+  if (hideControls) hide();
   // First the chapter, else it would stop at this one's end when it isn't to go on by itself.
   if (inStrip.value ? strip.value?.edges().bottom : atEndPanel()) await openChapter("next");
   auto.start();
@@ -465,24 +528,39 @@ async function toggleAutoScroll(hideToolbar: boolean) {
 watch(position, () => auto.restart());
 watch(inStrip, () => auto.pause());
 
-/** The toolbar's slider: jumping to a page pauses auto-scroll. */
+/** The page slider: jumping to a page pauses auto-scroll. */
 function onSlider(index: number) {
   auto.pause();
   seek(index);
 }
 
+/** The slower and faster shortcuts; the controls show the new pace. */
+function stepPace(faster: boolean) {
+  const { autoScrollSpeed: speed, pageSeconds: seconds } = reader.prefs;
+  const dir = faster ? 1 : -1;
+  if (inStrip.value) {
+    const v = stepInRange(speed, dir * AUTO_SCROLL_KEY_STEP, AUTO_SCROLL_SPEED);
+    reader.set({ autoScrollSpeed: v });
+  } else {
+    const v = stepInRange(seconds, -dir * PAGE_TIMER_KEY_STEP, PAGE_TIMER);
+    reader.set({ pageSeconds: v });
+  }
+  wake();
+}
+
 function openSheet() {
   auto.pause();
+  menu.value = null;
   sheet.value = true;
 }
 
 function closeSheet() {
   sheet.value = false;
+  wake();
   surface.value?.focus();
 }
 
 function onKey(event: KeyboardEvent) {
-  const target = event.target as HTMLElement | null;
   if (sheet.value) {
     // The settings sheet is open: Esc closes it, the other keys are its own.
     if (event.key === "Escape") {
@@ -491,34 +569,59 @@ function onKey(event: KeyboardEvent) {
     }
     return;
   }
-  const tag = target?.tagName;
-  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || target?.isContentEditable) {
+  if (event.defaultPrevented || keptByControl(event)) return;
+  if (
+    event.target instanceof HTMLElement &&
+    event.target.matches("button, a") &&
+    (event.key === " " || event.key === "Enter")
+  ) {
     return;
   }
-  if (tag === "BUTTON" && (event.key === " " || event.key === "Enter")) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    return onEscape();
+  }
   if (import.meta.env.DEV && event.key === "`") {
     stats.value = !stats.value;
     return;
   }
-  if (!inStrip.value && (zoomKey(event) || scrollKey(event))) return;
-  const action: KeyAction | WebtoonKeyAction | null = inStrip.value
-    ? webtoonKeyAction(event)
-    : keyAction(event, direction.value);
-  if (!action) return;
+  const id = shortcuts.find("reader", event)?.id as ReaderShortcutId | undefined;
+  if (!id) {
+    // A held key that doesn't repeat is still the reader's: Space would scroll the page
+    const combo = event.repeat ? comboOf(event) : null;
+    if (combo && shortcuts.owner("reader", combo)) event.preventDefault();
+    return;
+  }
+  if (inStrip.value && !worksInStrip(id)) return;
   event.preventDefault();
-  switch (action) {
+  run(id);
+}
+
+function onEscape() {
+  if (closeMenu()) return;
+  if (pager.value?.zoomed) pager.value.resetZoom();
+  else if (fullscreen.active.value) void fullscreen.exit();
+  else back();
+}
+
+function run(id: ReaderShortcutId) {
+  switch (id) {
     case "next":
-      return turn(1);
     case "previous":
-      return turn(-1);
-    case "lineDown":
-      return scrollStrip("line", 1);
-    case "lineUp":
-      return scrollStrip("line", -1);
-    case "screenDown":
-      return scrollStrip("screen", 1);
-    case "screenUp":
-      return scrollStrip("screen", -1);
+      return move("screen", id === "next" ? 1 : -1);
+    case "down":
+    case "up":
+      if (!pan(id)) move("line", id === "down" ? 1 : -1);
+      return;
+    case "left":
+    case "right":
+      if (!pan(id)) turn(sideStep(id, direction.value));
+      return;
+    case "autoScroll":
+      return void toggleAutoScroll(true);
+    case "slower":
+    case "faster":
+      return stepPace(id === "faster");
     case "first":
       return seek(0);
     case "last":
@@ -527,71 +630,45 @@ function onKey(event: KeyboardEvent) {
       return void openChapter("next");
     case "previousChapter":
       return void openChapter("previous");
-    case "autoScroll":
-      if (!event.repeat) void toggleAutoScroll(true);
-      return;
-    case "menu":
-      toolbar.value = !toolbar.value;
-      return;
+    case "controls":
+      return toggleControls();
     case "fullscreen":
       return void fullscreen.toggle();
-    case "escape":
-      if (fullscreen.active.value) void fullscreen.exit();
-      else back();
+    case "zoomIn":
+      return pager.value?.zoomStep(1);
+    case "zoomOut":
+      return pager.value?.zoomStep(-1);
+    case "zoomReset":
+      return pager.value?.resetZoom();
   }
 }
 
-/** The zoom keys in the paged modes, and while zoomed the arrows (pan) and Esc (back to fit). True when handled. */
-function zoomKey(event: KeyboardEvent): boolean {
-  const p = pager.value;
-  if (!p) return false;
-  const z = zoomKeyAction(event);
-  if (z) {
-    event.preventDefault();
-    if (z === "zoomReset") p.resetZoom();
-    else p.zoomStep(z === "zoomIn" ? 1 : -1);
-    return true;
-  }
-  if (!p.zoomed) return false;
-  const dir = panKeyDirection(event);
-  if (dir) {
-    event.preventDefault();
-    p.panStep(dir);
-    return true;
-  }
-  if (event.key === "Escape") {
-    event.preventDefault();
-    p.resetZoom();
-    return true;
-  }
-  return false;
+/** While zoomed in, the arrows look around the page. False when it isn't zoomed. */
+function pan(id: ReaderShortcutId): boolean {
+  const dir = panOf(id);
+  if (!dir || !pager.value?.zoomed) return false;
+  pager.value.panStep(dir);
+  return true;
 }
 
 /**
- * In the paged modes, a page bigger than the window (a fit other than "fit screen"): Down/Up scroll a line, S,
- * Page Down/Up a screen, through the page; at its edge they turn the page as usual. True when handled.
+ * A line or a screen down (1) or up (-1): through the strip, or through a page bigger than the window (a fit other than
+ * "fit screen"), at whose edge the page turns.
  */
-function scrollKey(event: KeyboardEvent): boolean {
-  const p = pager.value;
-  if (!p?.scrollable || event.ctrlKey || event.altKey || event.metaKey) return false;
-  let move: ["line" | "screen", 1 | -1] | null = null;
-  const s = event.key === "s" || event.key === "S";
-  if (event.key === "ArrowDown" && !event.shiftKey) move = ["line", 1];
-  else if (event.key === "ArrowUp" && !event.shiftKey) move = ["line", -1];
-  else if (event.key === "PageDown" || (s && !event.shiftKey)) move = ["screen", 1];
-  else if (event.key === "PageUp" || (s && event.shiftKey)) move = ["screen", -1];
-  if (!move || !p.scrollPage(move[0], move[1])) return false;
-  auto.restart();
-  event.preventDefault();
-  toolbar.value = false;
-  return true;
+function move(kind: "line" | "screen", dir: 1 | -1) {
+  if (inStrip.value) return scrollStrip(kind, dir);
+  if (pager.value?.scrollable && pager.value.scrollPage(kind, dir)) {
+    auto.restart();
+    return hide();
+  }
+  turn(dir);
 }
 
 const wheel = createWheelGate();
 const edgeWheel = createEdgeWheel();
 const pageEdgeWheel = createEdgeWheel();
 function onWheel(event: WheelEvent) {
-  if ((event.target as Element | null)?.closest?.("[data-reader-sheet]")) return;
+  if ((event.target as Element | null)?.closest?.("[data-reader-sheet], .controls-menu")) return;
   const dy = wheelPixels(event.deltaY, event.deltaMode, window.innerHeight);
   if (inStrip.value) {
     // The strip scrolls natively; at its bottom (top) a new gesture goes on into the next (previous) chapter.
@@ -632,18 +709,27 @@ function onWheel(event: WheelEvent) {
     if (event.shiftKey) p.pan(dx + dy, 0);
     else p.pan(dx, dy);
     auto.restart();
-    toolbar.value = false;
+    hide();
     return;
   }
   const dir = wheel.push(dy, performance.now());
   if (dir) turn(dir);
 }
 
+/** A mouse click on a button doesn't take the focus from the reader (keyboard focus still reaches it). */
+function keepFocus(event: MouseEvent) {
+  if ((event.target as Element | null)?.closest("button")) event.preventDefault();
+}
+
+const backTitle = computed(() => withKeys(`Back to ${mangaTitle.value}`, ["Esc"]));
+
 const surface = ref<HTMLElement | null>(null);
 onMounted(() => {
   window.addEventListener("keydown", onKey);
   surface.value?.addEventListener("wheel", onWheel, { passive: false });
   surface.value?.focus();
+  wake();
+  cursor.wake();
 });
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKey);
@@ -696,102 +782,149 @@ watch(
 <template>
   <div
     ref="surface"
-    class="reader"
+    class="reader controls-layer"
+    :class="[
+      look,
+      {
+        full: fullscreen.active.value,
+        'hide-controls': controlsHidden,
+        resting: cursor.idle.value && !sheet,
+      },
+    ]"
     tabindex="-1"
     data-testid="reader"
     :data-position="position ?? ''"
     :data-mode="modeReady ? mode : ''"
     :data-background="reader.prefs.background"
     :style="theme"
+    @pointermove="onPointerMove"
   >
-    <h1 class="visually-hidden">{{ chapterName }} · {{ mangaTitle }}</h1>
+    <header
+      class="controls-bar top"
+      data-testid="reader-top"
+      @pointerenter="onEnterControls"
+      @pointerleave="onLeaveControls"
+      @focusin="wake"
+      @mousedown="keepFocus"
+    >
+      <button
+        type="button"
+        class="btn btn-icon btn-plain"
+        :title="backTitle"
+        :aria-label="`Back to ${mangaTitle}`"
+        data-action="reader-back"
+        @click="back"
+      >
+        <PlayerIcon name="back" />
+      </button>
+      <h1 class="title">
+        {{ mangaTitle }}
+        <span class="chapter" data-testid="reader-chapter">{{ chapterName }}</span>
+      </h1>
+    </header>
 
-    <div v-if="pagesQuery.isError.value && !data" class="state">
-      <ErrorNotice
-        :title="`Couldn't open ${chapterName}`"
-        :error="pagesQuery.error.value"
-        @retry="pagesQuery.refetch()"
+    <div class="stage">
+      <div v-if="pagesQuery.isError.value && !data" class="state">
+        <ErrorNotice
+          :title="`Couldn't open ${chapterName}`"
+          :error="pagesQuery.error.value"
+          @retry="pagesQuery.refetch()"
+        />
+        <button type="button" class="btn" @click="back">Back to {{ mangaTitle }}</button>
+      </div>
+      <p
+        v-else-if="position === null || !modeReady"
+        class="state muted"
+        data-testid="reader-loading"
+      >
+        {{ backend.ready ? `Loading ${chapterName}\u2026` : "Waiting for the backend\u2026" }}
+      </p>
+      <WebtoonReader
+        v-else-if="inStrip"
+        :key="`strip-${chapterId}`"
+        ref="strip"
+        :position="position"
+        :page-count="pageCount"
+        :page-state="loader.state"
+        :page-size="loader.size"
+        :gap="mode === 'longstrip-manga' ? PAGE_GAP : 0"
+        :wide-spreads="mode === 'longstrip-manga'"
+        :max-width="reader.prefs.stripWidth"
+        :preload="reader.prefs.preload"
+        :chapter-name="chapterName"
+        :manga-title="mangaTitle"
+        :previous-name="previousChapter?.name ?? null"
+        :next-name="nextChapter?.name ?? null"
+        @position="position = $event"
+        @window="webtoonWindow = { chapterId, pages: $event }"
+        @menu="onMenuClick"
+        @scrolled="hide"
+        @retry="loader.retry"
+        @next-chapter="openChapter('next')"
+        @previous-chapter="openChapter('previous')"
+        @back="back"
       />
-      <button type="button" class="btn" @click="back">Back to {{ mangaTitle }}</button>
+      <PagedReader
+        v-else
+        :key="`paged-${chapterId}`"
+        ref="pager"
+        :position="position"
+        :pages="viewPages"
+        :page-count="pageCount"
+        :direction="direction"
+        :fit="reader.prefs.fit"
+        :page-state="loader.state"
+        :chapter-name="chapterName"
+        :manga-title="mangaTitle"
+        :previous-name="previousChapter?.name ?? null"
+        :next-name="nextChapter?.name ?? null"
+        @zone="onZone"
+        @retry="loader.retry"
+        @next-chapter="openChapter('next')"
+        @previous-chapter="openChapter('previous')"
+        @back="back"
+      />
     </div>
-    <p v-else-if="position === null || !modeReady" class="state muted" data-testid="reader-loading">
-      {{ backend.ready ? `Loading ${chapterName}…` : "Waiting for the backend…" }}
-    </p>
-    <WebtoonReader
-      v-else-if="inStrip"
-      :key="`strip-${chapterId}`"
-      ref="strip"
-      :position="position"
-      :page-count="pageCount"
-      :page-state="loader.state"
-      :page-size="loader.size"
-      :gap="mode === 'longstrip-manga' ? PAGE_GAP : 0"
-      :wide-spreads="mode === 'longstrip-manga'"
-      :max-width="reader.prefs.stripWidth"
-      :preload="reader.prefs.preload"
-      :chapter-name="chapterName"
-      :manga-title="mangaTitle"
-      :previous-name="previousChapter?.name ?? null"
-      :next-name="nextChapter?.name ?? null"
-      @position="position = $event"
-      @window="webtoonWindow = { chapterId, pages: $event }"
-      @menu="onMenuClick"
-      @scrolled="toolbar = false"
-      @retry="loader.retry"
-      @next-chapter="openChapter('next')"
-      @previous-chapter="openChapter('previous')"
-      @back="back"
-    />
-    <PagedReader
-      v-else
-      :key="`paged-${chapterId}`"
-      ref="pager"
-      :position="position"
-      :pages="viewPages"
-      :page-count="pageCount"
-      :direction="direction"
-      :fit="reader.prefs.fit"
-      :page-state="loader.state"
-      :chapter-name="chapterName"
-      :manga-title="mangaTitle"
-      :previous-name="previousChapter?.name ?? null"
-      :next-name="nextChapter?.name ?? null"
-      @zone="onZone"
-      @retry="loader.retry"
-      @next-chapter="openChapter('next')"
-      @previous-chapter="openChapter('previous')"
-      @back="back"
-    />
 
-    <ReaderToolbar
-      v-if="toolbar || position === null"
-      :manga-title="mangaTitle"
-      :chapter-name="chapterName"
-      :position="position ?? 0"
-      :page-count="pageCount"
-      :direction="direction"
-      :mode="mode"
-      :shift="reader.shift"
-      :spread="currentSpread"
-      :has-previous="neighbours.hasPrevious"
-      :has-next="neighbours.hasNext"
-      :fullscreen="fullscreen.active.value"
-      :running="auto.running.value"
-      :speed="reader.prefs.autoScrollSpeed"
-      :page-seconds="reader.prefs.pageSeconds"
-      @back="back"
-      @seek="onSlider"
-      @previous-chapter="openChapter('previous')"
-      @next-chapter="openChapter('next')"
-      @toggle-direction="settings.setDirection(direction === 'rtl' ? 'ltr' : 'rtl')"
-      @set-mode="settings.setMode($event)"
-      @toggle-shift="reader.toggleShift()"
-      @toggle-fullscreen="fullscreen.toggle()"
-      @open-settings="openSheet"
-      @toggle-auto-scroll="toggleAutoScroll(false)"
-      @set-speed="reader.set({ autoScrollSpeed: $event })"
-      @set-page-seconds="reader.set({ pageSeconds: $event })"
-    />
+    <footer
+      class="controls-bar bottom"
+      data-testid="reader-bottom"
+      @pointerenter="onEnterControls"
+      @pointerleave="onLeaveControls"
+      @focusin="wake"
+      @mousedown="keepFocus"
+    >
+      <ReaderControls
+        v-model:menu="menu"
+        :look="look"
+        :position="position ?? 0"
+        :page-count="pageCount"
+        :direction="direction"
+        :mode="mode"
+        :shift="reader.shift"
+        :spread="currentSpread"
+        :chapters="inOrder"
+        :chapter-id="chapterId"
+        :has-previous="neighbours.hasPrevious"
+        :has-next="neighbours.hasNext"
+        :fullscreen="fullscreen.active.value"
+        :running="auto.running.value"
+        :speed="reader.prefs.autoScrollSpeed"
+        :page-seconds="reader.prefs.pageSeconds"
+        @seek="onSlider"
+        @previous-chapter="openChapter('previous')"
+        @next-chapter="openChapter('next')"
+        @open-chapter="goToChapter($event)"
+        @toggle-direction="settings.setDirection(direction === 'rtl' ? 'ltr' : 'rtl')"
+        @set-mode="settings.setMode($event)"
+        @toggle-shift="reader.toggleShift()"
+        @toggle-fullscreen="fullscreen.toggle()"
+        @open-settings="openSheet"
+        @toggle-auto-scroll="toggleAutoScroll(false)"
+        @set-speed="reader.set({ autoScrollSpeed: $event })"
+        @set-page-seconds="reader.set({ pageSeconds: $event })"
+      />
+    </footer>
 
     <ReaderSettings
       v-if="sheet"
@@ -826,15 +959,67 @@ watch(
 </template>
 
 <style scoped>
+/* The controls themselves: styles/controls.css, shared with the player */
 .reader {
-  position: fixed;
-  inset: 0;
+  background: var(--reader-bg, #111);
+  outline: none;
+}
+
+.reader.resting,
+.reader.resting :deep(*) {
+  cursor: none;
+}
+
+.stage {
+  position: relative;
   display: flex;
+  grid-row: 2;
   align-items: center;
   justify-content: center;
-  background: var(--reader-bg, #111);
+  min-width: 0;
   color: var(--reader-fg, #fff);
-  outline: none;
+}
+
+.over > .stage,
+.full > .stage {
+  position: absolute;
+  /* the whole window, not its row */
+  grid-row: auto;
+  inset: 0;
+}
+
+/* A page is often white, so the shade behind the controls is darker than the player's */
+.reader.over > .top {
+  background: linear-gradient(rgb(0 0 0 / 84%), rgb(0 0 0 / 74%) 55%, transparent);
+}
+
+/* Clicks between the controls are the page's */
+.reader.over > .top > .title {
+  pointer-events: none;
+}
+
+.reader.over > .bottom {
+  background: linear-gradient(transparent, rgb(0 0 0 / 76%) 40%, rgb(0 0 0 / 88%));
+  pointer-events: none;
+}
+
+.reader.over > .bottom > :deep(*) {
+  pointer-events: auto;
+}
+
+.reader.over.hide-controls > .bottom > :deep(*) {
+  pointer-events: none;
+}
+
+/* One row, so the bar takes little of the page's height */
+.reader.classic > .bottom {
+  padding-block: 7px;
+}
+
+.chapter {
+  margin-left: var(--space-2);
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-regular);
 }
 
 .state {
@@ -843,24 +1028,21 @@ watch(
   gap: var(--space-3);
   max-width: 560px;
   padding: var(--space-5);
+
+  /* Buttons that read on the reader's own background, whatever the app's mode */
+  --color-text: var(--reader-fg, #fff);
+  --color-fill: color-mix(in srgb, var(--reader-fg, #fff) 10%, transparent);
+  --color-fill-hover: color-mix(in srgb, var(--reader-fg, #fff) 16%, transparent);
 }
 
 .muted {
   color: var(--reader-muted, rgb(255 255 255 / 60%));
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .save-error {
   position: absolute;
-  top: 56px;
+  top: 72px;
+  z-index: 1;
   right: var(--space-4);
   margin: 0;
   padding: var(--space-1) var(--space-3);

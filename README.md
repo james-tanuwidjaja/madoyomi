@@ -36,12 +36,12 @@ A step-by-step [user guide](https://james-tanuwidjaja.github.io/madoyomi/) with 
 - **Search all sources:** one search across all your anime sources, or all your manga sources, with results coming in source by source.
 - **Migrate:** move a title, or every title of a source, to another source, keeping its progress, categories and history.
 - **Updates and history:** check your library for new episodes and chapters, now, on a schedule or when the app opens; see what you watched or read last and resume it.
-- **The reader:** single page, double page or a long strip (for webtoons, or for manga with a space between pages), with zoom, saved progress, auto-scroll and a page timer for hands-free reading, the next chapter following on, a mode per manga, and default modes for manga and webtoons.
-- **Playback in mpv:** inside the Madoyomi window with its own controls (seek bar with chapters, skip, tracks, speed, subtitle delay, fullscreen), or in a separate mpv window with mpv's own (Settings → Player, "Play episodes"); a video picker with your last choice per source, subtitles and audio tracks, resume, the volume kept, and the next episode starting by itself.
+- **The reader:** single page, double page or a long strip (for webtoons, or for manga with a space between pages), with zoom, saved progress, auto-scroll and a page timer for hands-free reading, the next chapter following on, a mode per manga, and default modes for manga and webtoons; its controls come in two looks, over the page or in a bar below it, with keyboard shortcuts you can change.
+- **Playback in mpv:** inside the Madoyomi window with its own controls (seek bar with chapters, skip, tracks, speed, subtitle delay, episodes, fullscreen) in two looks, over the picture or in a bar below it, and keyboard shortcuts you can change, or in a separate mpv window with mpv's own (Settings → Player, "Play episodes"); a video picker with your last choice per source, subtitles and audio tracks, resume, the volume kept, and the next episode starting by itself.
 - **Downloads:** chapters as CBZ files and episodes as video files with their subtitles, to read and watch offline; optionally the next few downloaded ahead while you read or watch, and deleted once finished.
 - **Your own videos:** choose the folders of the video files on your PC and they are in Browse and your library too, with resume, history, watched marks and subtitles. The files are only read, never changed.
 - **Backups:** your library, progress, history, repos, extensions and settings in one file, now or on a schedule. Restores the library of a Mihon, Komikku or Aniyomi backup too (an Aniyomi backup's anime included), and finds the extensions it needs in your repos or the backup's.
-- **Themes:** dark, light or following Windows, with a choice of colour themes and a pure black one for OLED screens.
+- **Themes:** dark, light or following Windows, with a choice of colour themes and a pure black one for OLED screens. Or make your own, with a live preview, and share it as a code.
 - **App updater:** opt-in update checks, with the release notes and signed updates.
 
 ## Roadmap
@@ -50,7 +50,7 @@ What's coming next is in the [roadmap](ROADMAP.md), also on the [user guide site
 
 ## Help and community
 
-- **[User guide](https://james-tanuwidjaja.github.io/madoyomi/):** step by step with screenshots, from installing to backups, with troubleshooting and an FAQ.
+- **[User guide](https://james-tanuwidjaja.github.io/madoyomi/):** step by step with screenshots, from installing to backups, with troubleshooting and an FAQ. The app's Help opens it at the page about what you're looking at.
 - **[Wiki](https://github.com/james-tanuwidjaja/madoyomi/wiki):** installing, getting started, FAQ and troubleshooting.
 - **[Discussions](https://github.com/james-tanuwidjaja/madoyomi/discussions):** questions (Q&A), ideas, polls and show and tell.
 - **[Issues](https://github.com/james-tanuwidjaja/madoyomi/issues/new/choose):** bug reports and feature requests. Security problems go through [SECURITY.md](SECURITY.md) instead.

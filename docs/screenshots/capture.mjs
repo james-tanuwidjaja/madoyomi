@@ -7,6 +7,9 @@
 // It starts the mock backend and app/'s Vite dev server itself (app/ needs `pnpm install`). The browser is Microsoft
 // Edge (on every Windows 11 PC), or the browser at DOCS_BROWSER (a path). Dark theme, 1280x800, UTC, the clock fixed
 // at the mock data's NOW, so a re-run gives the same pictures.
+//
+// To look at the app another way without touching the guide's pictures: DOCS_SHOTS_DIR (the folder to write to), with
+// DOCS_THEME (dark, light), DOCS_COLOR (a colour theme's id) and DOCS_SIZE (the window, 960x600).
 
 import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
@@ -18,11 +21,20 @@ import { tauriShim } from "./tauri-shim.mjs";
 import { shots } from "./shots.mjs";
 
 const appDir = fileURLToPath(new URL("../../app/", import.meta.url));
-const outDir = fileURLToPath(new URL("../public/screenshots/", import.meta.url));
+const outDir = process.env.DOCS_SHOTS_DIR
+  ? `${process.env.DOCS_SHOTS_DIR}/`
+  : fileURLToPath(new URL("../public/screenshots/", import.meta.url));
+const look = {
+  "madoyomi.theme": process.env.DOCS_THEME ?? "dark",
+  "madoyomi.colorTheme": process.env.DOCS_COLOR ?? "default",
+  // not the first start after an update, which opens What's new
+  "madoyomi.lastVersion": appUpdate.settings.currentVersion,
+};
 const APP_PORT = Number(process.env.DOCS_APP_PORT ?? 1430);
-// Fixed, because the sidebar's footer shows the backend's address
+// Fixed, because Settings shows the backend's address
 const MOCK_PORT = Number(process.env.DOCS_MOCK_PORT ?? 4567);
-const VIEWPORT = { width: 1280, height: 800 };
+const [width, height] = (process.env.DOCS_SIZE ?? "1280x800").split("x").map(Number);
+const VIEWPORT = { width, height };
 
 /** app/'s Vite dev server on APP_PORT; resolves once it answers. */
 async function startApp() {
@@ -89,7 +101,7 @@ function shellConfig(backend, shot) {
       slow: false,
       baseUrl: backend.url,
       pid: 4242,
-      serverVersion: "0.2.0",
+      serverVersion: appUpdate.settings.currentVersion,
       error: null,
       exitCode: null,
       retryInMs: null,
@@ -102,7 +114,10 @@ function shellConfig(backend, shot) {
     },
     appUpdate: {
       settings: appUpdate.settings,
-      outcome: shot.update ?? { result: "upToDate", currentVersion: "0.2.0" },
+      outcome: shot.update ?? {
+        result: "upToDate",
+        currentVersion: appUpdate.settings.currentVersion,
+      },
     },
   };
 }
@@ -148,7 +163,7 @@ async function main() {
           localStorage.clear();
           for (const [k, v] of Object.entries(storage)) localStorage.setItem(k, v);
         },
-        { "madoyomi.theme": "dark", ...shot.storage },
+        { ...look, ...shot.storage },
       );
       const page = await context.newPage();
       await page.clock.setFixedTime(NOW);

@@ -21,7 +21,7 @@ import MediaCard from "../components/MediaCard.vue";
 import PageLayout from "../components/PageLayout.vue";
 
 /*
- * Global search (`/browse/search?q=...`): page 1 of the query on every usable source of the kind the sidebar's
+ * Global search (`/browse/search?q=...`): page 1 of the query on every usable source of the kind the top bar's
  * switch is on (trusted and loaded, plus the built-in Local source), one row per source in Browse's order (pinned
  * first), each filled in when its source answers: its results as cards, "Nothing found", or its own error with
  * Retry. At most 5 sources are asked at once (useGlobalSearch). The switch searches the other kind's sources for
@@ -103,7 +103,7 @@ function openSource(s: Source) {
 
 <template>
   <PageLayout title="Search" :subtitle="query ? `All ${kind} sources` : undefined" back="/browse">
-    <GlobalSearchBox :kind="kind" :query="query" />
+    <template #search><GlobalSearchBox :kind="kind" :query="query" /></template>
 
     <div class="options">
       <label class="switch-label">
@@ -246,37 +246,6 @@ function openSource(s: Source) {
   cursor: pointer;
 }
 
-.switch {
-  position: relative;
-  width: 40px;
-  height: 20px;
-  padding: 0;
-  border: 1px solid var(--color-text-secondary);
-  border-radius: 10px;
-  background: transparent;
-  cursor: pointer;
-}
-
-.switch[data-state="checked"] {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-}
-
-.switch-thumb {
-  display: block;
-  width: 12px;
-  height: 12px;
-  margin-left: 3px;
-  border-radius: 50%;
-  background: var(--color-text-secondary);
-  transition: transform var(--duration-fast) var(--easing-standard);
-}
-
-.switch[data-state="checked"] .switch-thumb {
-  background: var(--color-on-accent);
-  transform: translateX(20px);
-}
-
 .row {
   display: grid;
   gap: var(--space-2);
@@ -296,9 +265,9 @@ function openSource(s: Source) {
 
 .icon {
   flex: none;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-sm);
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-xs);
 }
 
 .icon-fallback {
@@ -320,7 +289,7 @@ function openSource(s: Source) {
 }
 
 .row-name:hover {
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   text-decoration: underline;
 }
 
@@ -339,11 +308,11 @@ function openSource(s: Source) {
 
 .strip {
   display: grid;
-  grid-auto-columns: 140px;
+  grid-auto-columns: 148px;
   grid-auto-flow: column;
-  gap: var(--space-2);
+  gap: var(--space-4);
   margin: 0;
-  padding: 0 0 var(--space-2);
+  padding: 0 0 var(--space-3);
   overflow-x: auto;
   list-style: none;
 }

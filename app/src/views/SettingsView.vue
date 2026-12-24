@@ -47,9 +47,11 @@ import {
 import { revealFolder } from "../utils/folders";
 import { useBackendStore } from "../stores/backend";
 import { useMediaKindStore } from "../stores/mediaKind";
+import type { ShortcutScope } from "../stores/shortcuts";
 import { NEXT_EPISODE_COUNTDOWN_SECONDS, usePlayerPrefsStore } from "../stores/playerPrefs";
 import { THEME_CHOICES, useThemeStore, type ThemeChoice } from "../stores/theme";
 import { formatLang } from "../utils/format";
+import { LOOK_LABELS, PLAYER_LOOKS } from "../utils/player";
 import { canBrowse, sourceAccess } from "../utils/sources";
 import ColorThemePicker from "../components/ColorThemePicker.vue";
 import ReaderPrefsFields from "../components/reader/ReaderPrefsFields.vue";
@@ -69,6 +71,9 @@ import DownloadsFolderRow from "../components/DownloadsFolderRow.vue";
 import LocalVideosSettings from "../components/LocalVideosSettings.vue";
 import ExportLogs from "../components/ExportLogs.vue";
 import PageLayout from "../components/PageLayout.vue";
+import ShellFooter from "../components/ShellFooter.vue";
+import ShortcutSettings from "../components/ShortcutSettings.vue";
+import VersionButton from "../components/VersionButton.vue";
 
 /*
  * Settings: the theme, the colour theme and language, where the backend keeps its data and logs, and the current
@@ -120,7 +125,7 @@ const WINDOW_CHOICES: { value: PlayerWindow; label: string }[] = [
 
 /**
  * General → App updates: "Check for app updates" (on start; off by default, the user's decision),
- * Check now and the version. Apart from Updates below, which is the library's new-items check.
+ * Check now and the version, which opens the changelog. Apart from Updates below, which is the library's new-items check.
  */
 const appUpdates = useAppUpdateStore();
 
@@ -191,19 +196,24 @@ const downloads = computed(() =>
     : null,
 );
 
-/**
- * A link to a section (`/settings#settings-local-videos`) shows it. The sections above it grow when their settings
- * arrive, so it is scrolled to again after each.
- */
+/** The page's sections, one shown at a time: the URL's hash (`/settings#settings-downloads`) says which. */
+const SECTIONS = [
+  { id: "general", label: "General" },
+  { id: "updates", label: "Updates" },
+  { id: "downloads", label: "Downloads" },
+  { id: "local-videos", label: "Local videos" },
+  { id: "backup", label: "Backup" },
+  { id: "player", label: "Player" },
+  { id: "reader", label: "Reader" },
+  { id: "shortcuts", label: "Shortcuts" },
+  { id: "backend", label: "Backend" },
+  { id: "sources", label: "Sources" },
+] as const;
 const route = useRoute();
-watch(
-  () => [route.hash, !!player.value, !!updates.value, !!downloads.value],
-  () => {
-    if (route.hash)
-      document.getElementById(route.hash.slice(1))?.scrollIntoView({ block: "start" });
-  },
-  { immediate: true, flush: "post" },
-);
+const section = computed(() => {
+  const id = route.hash.replace("#settings-", "");
+  return SECTIONS.some((s) => s.id === id) ? id : "general";
+});
 
 const PARALLEL = Array.from({ length: 10 }, (_, i) => i + 1);
 const PER_SOURCE = [1, 2, 3] as const;
@@ -502,6 +512,17 @@ const managed = computed(() => backend.mode === "tauri");
 
 const kind = computed(() => mediaKind.kind);
 const sources = useSources(kind);
+
+/** The current kind's shortcuts first: the reader's own link leads here. */
+const shortcutScopes = computed<ShortcutScope[]>(() =>
+  kind.value === "manga" ? ["reader", "player"] : ["player", "reader"],
+);
+const SHORTCUT_NOTES: Record<ShortcutScope, string> = {
+  player:
+    "The shortcuts work while an episode plays in the Madoyomi window; a separate mpv window keeps mpv's own keys. Esc and the media keys always do the same. Kept on this device.",
+  reader:
+    "The shortcuts work in the manga reader, in every reading mode. Esc always goes a step back: it closes a menu, ends the zoom, leaves fullscreen, then the reader. Kept on this device.",
+};
 const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 const configurable = computed(() =>
   (sources.data.value ?? [])
@@ -516,8 +537,21 @@ const unknown = computed(
 
 <template>
   <PageLayout title="Settings" narrow>
-    <section class="group" aria-labelledby="settings-general">
-      <h2 id="settings-general">General</h2>
+    <nav class="pill-tabs" aria-label="Settings sections" data-testid="settings-sections">
+      <RouterLink
+        v-for="s in SECTIONS"
+        :key="s.id"
+        :to="{ hash: `#settings-${s.id}` }"
+        replace
+        class="pill-tab"
+        :aria-current="section === s.id ? 'true' : undefined"
+        :data-section="s.id"
+        >{{ s.label }}</RouterLink
+      >
+    </nav>
+
+    <section v-show="section === 'general'" class="group" aria-labelledby="settings-general">
+      <h2 id="settings-general" class="sr-only">General</h2>
       <div class="card">
         <div class="row">
           <div class="text">
@@ -548,7 +582,7 @@ const unknown = computed(
             <span id="settings-color-theme">Colour theme</span>
             <span class="summary">
               Each has a dark and a light version. Midnight's dark version is pure black, for OLED
-              screens.
+              screens. You can also make your own.
             </span>
           </div>
           <ColorThemePicker labelledby="settings-color-theme" />
@@ -591,9 +625,13 @@ const unknown = computed(
               </span>
             </div>
             <div class="path-actions">
-              <span class="value" data-testid="app-version">{{
-                appUpdates.settings?.currentVersion ?? ""
-              }}</span>
+              <VersionButton
+                v-if="appUpdates.settings"
+                class="value"
+                :version="appUpdates.settings.currentVersion"
+                data-testid="app-version"
+                >{{ appUpdates.settings.currentVersion }}</VersionButton
+              >
               <button
                 type="button"
                 class="btn"
@@ -609,8 +647,8 @@ const unknown = computed(
       </div>
     </section>
 
-    <section class="group" aria-labelledby="settings-updates">
-      <h2 id="settings-updates">Updates</h2>
+    <section v-show="section === 'updates'" class="group" aria-labelledby="settings-updates">
+      <h2 id="settings-updates" class="sr-only">Updates</h2>
       <div class="card" data-testid="update-settings">
         <template v-if="updates">
           <div class="row">
@@ -732,8 +770,8 @@ const unknown = computed(
       />
     </section>
 
-    <section class="group" aria-labelledby="settings-downloads">
-      <h2 id="settings-downloads">Downloads</h2>
+    <section v-show="section === 'downloads'" class="group" aria-labelledby="settings-downloads">
+      <h2 id="settings-downloads" class="sr-only">Downloads</h2>
       <div class="card" data-testid="download-settings">
         <template v-if="downloads">
           <div class="row">
@@ -916,13 +954,17 @@ const unknown = computed(
       />
     </section>
 
-    <section class="group" aria-labelledby="settings-local-videos">
-      <h2 id="settings-local-videos">Local videos</h2>
+    <section
+      v-show="section === 'local-videos'"
+      class="group"
+      aria-labelledby="settings-local-videos"
+    >
+      <h2 id="settings-local-videos" class="sr-only">Local videos</h2>
       <LocalVideosSettings />
     </section>
 
-    <section class="group" aria-labelledby="settings-backup">
-      <h2 id="settings-backup">Backup</h2>
+    <section v-show="section === 'backup'" class="group" aria-labelledby="settings-backup">
+      <h2 id="settings-backup" class="sr-only">Backup</h2>
       <div class="card" data-testid="backup-settings">
         <div class="row">
           <div class="text">
@@ -1100,8 +1142,8 @@ const unknown = computed(
       <BackupRestoreDialog v-model:open="restoreOpen" :name="restoreName" />
     </section>
 
-    <section class="group" aria-labelledby="settings-player">
-      <h2 id="settings-player">Player</h2>
+    <section v-show="section === 'player'" class="group" aria-labelledby="settings-player">
+      <h2 id="settings-player" class="sr-only">Player</h2>
       <div class="card" data-testid="player-settings">
         <div class="row">
           <div class="text">
@@ -1120,6 +1162,27 @@ const unknown = computed(
           >
             <SwitchThumb class="switch-thumb" />
           </SwitchRoot>
+        </div>
+        <div class="row">
+          <div class="text">
+            <span id="settings-player-look">Look of the player</span>
+            <span class="summary">
+              For episodes in the Madoyomi window. Over the picture: the controls lie on the video
+              and hide while you watch. Classic: a bar below the picture, always there except in
+              fullscreen. You can also change it while an episode plays. Kept on this device.
+            </span>
+          </div>
+          <div
+            class="window-choice"
+            role="radiogroup"
+            aria-labelledby="settings-player-look"
+            data-testid="player-look"
+          >
+            <label v-for="l in PLAYER_LOOKS" :key="l" class="radio">
+              <input v-model="playerPrefs.look" type="radio" name="player-look" :value="l" />
+              {{ LOOK_LABELS[l] }}
+            </label>
+          </div>
         </div>
         <template v-if="player">
           <div class="row">
@@ -1318,8 +1381,8 @@ const unknown = computed(
       />
     </section>
 
-    <section class="group" aria-labelledby="settings-reader">
-      <h2 id="settings-reader">Reader</h2>
+    <section v-show="section === 'reader'" class="group" aria-labelledby="settings-reader">
+      <h2 id="settings-reader" class="sr-only">Reader</h2>
       <div class="card" data-testid="reader-prefs-card">
         <ReaderPrefsFields id-prefix="settings-reader" />
       </div>
@@ -1400,8 +1463,15 @@ const unknown = computed(
       />
     </section>
 
-    <section class="group" aria-labelledby="settings-backend">
-      <h2 id="settings-backend">Backend</h2>
+    <section v-show="section === 'shortcuts'" class="group" aria-labelledby="settings-shortcuts">
+      <h2 id="settings-shortcuts" class="sr-only">Shortcuts</h2>
+      <ShortcutSettings v-for="s in shortcutScopes" :key="s" :scope="s">
+        {{ SHORTCUT_NOTES[s] }}
+      </ShortcutSettings>
+    </section>
+
+    <section v-show="section === 'backend'" class="group" aria-labelledby="settings-backend">
+      <h2 id="settings-backend" class="sr-only">Backend</h2>
       <div class="card" data-testid="backend-info">
         <div class="row">
           <div class="text">
@@ -1455,7 +1525,7 @@ const unknown = computed(
       </div>
     </section>
 
-    <section class="group" aria-labelledby="settings-sources">
+    <section v-show="section === 'sources'" class="group" aria-labelledby="settings-sources">
       <h2 id="settings-sources">{{ kind === "anime" ? "Anime" : "Manga" }} source settings</h2>
       <ErrorNotice
         v-if="sources.isError.value"
@@ -1489,6 +1559,7 @@ const unknown = computed(
         <RouterLink to="/extensions">Extensions</RouterLink> shows why.
       </p>
     </section>
+    <ShellFooter />
   </PageLayout>
 </template>
 
@@ -1509,24 +1580,17 @@ const unknown = computed(
 
 .group {
   display: grid;
-  gap: var(--space-2);
-  max-width: 880px;
+  gap: var(--space-3);
 }
 
 h2 {
   margin: 0;
-  font-size: var(--font-size-body);
+  font-size: var(--font-size-body-large);
   font-weight: var(--font-weight-semibold);
 }
 
 .card {
   display: grid;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  list-style: none;
 }
 
 .card > * + * {
@@ -1537,15 +1601,15 @@ h2 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
+  gap: 20px;
   margin: 0;
-  padding: var(--space-3) var(--space-4);
+  padding: 18px 24px;
 }
 
 .color-themes {
   flex-direction: column;
   align-items: stretch;
-  gap: var(--space-3);
+  gap: 14px;
 }
 
 .text {
@@ -1560,8 +1624,8 @@ h2 {
 }
 
 .summary {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-caption);
+  color: var(--color-text-tertiary);
+  font-size: 13px;
 }
 
 .value {
@@ -1571,10 +1635,9 @@ h2 {
 }
 
 .path {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-sunken);
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-xs);
+  background: var(--color-fill);
   font-family: var(--font-family-mono);
   font-size: var(--font-size-caption);
   overflow-wrap: anywhere;
@@ -1667,67 +1730,22 @@ h2 {
   font-size: var(--font-size-caption);
 }
 
-/* Segmented control (Reka ToggleGroup), as the sidebar's anime/manga switch. */
-.segmented {
-  display: grid;
+/* The first line of a setting is its name */
+.text > span:first-child {
+  font-weight: var(--font-weight-semibold);
+}
+
+.row .btn,
+.row select {
   flex: none;
-  grid-template-columns: repeat(3, minmax(72px, 1fr));
-  padding: 2px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-sunken);
+  white-space: nowrap;
 }
 
-.segment {
-  min-height: calc(var(--control-height) - 6px);
-  padding: 0 var(--space-3);
-  border: 0;
-  border-radius: calc(var(--radius-sm) - 1px);
-  background: transparent;
-  color: var(--color-text-secondary);
-  font: inherit;
-  cursor: pointer;
+.mpv-field .summary {
+  text-align: right;
 }
 
-.segment:hover {
-  background: var(--color-surface-hover);
-}
-
-.segment[data-state="on"] {
-  background: var(--color-surface-raised);
-  color: var(--color-text);
-  box-shadow: 0 0 0 1px var(--color-border);
-}
-
-.switch {
-  position: relative;
-  flex: none;
-  width: 40px;
-  height: 20px;
-  padding: 0;
-  border: 1px solid var(--color-text-secondary);
-  border-radius: 10px;
-  background: transparent;
-  cursor: pointer;
-}
-
-.switch[data-state="checked"] {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-}
-
-.switch-thumb {
-  display: block;
-  width: 12px;
-  height: 12px;
-  margin-left: 3px;
-  border-radius: 50%;
-  background: var(--color-text-secondary);
-  transition: transform var(--duration-fast) var(--easing-standard);
-}
-
-.switch[data-state="checked"] .switch-thumb {
-  background: var(--color-on-accent);
-  transform: translateX(20px);
+.backup-list > li + li {
+  border-top: 1px solid var(--color-border);
 }
 </style>

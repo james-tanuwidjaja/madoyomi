@@ -188,7 +188,11 @@ describe("AnimeDetailsView", () => {
     expect(wrapper.find('[data-testid="entry-source"]').attributes("href")).toBe(
       `/browse/${aspenanime.id}`,
     );
-    expect(wrapper.findAll(".genres .badge").map((g) => g.text())).toEqual(["Action", "Adventure"]);
+    expect(wrapper.findAll(".facts .badge").map((g) => g.text())).toEqual([
+      "Ongoing",
+      "Action",
+      "Adventure",
+    ]);
     expect(wrapper.find('[data-testid="entry-cover"]').attributes("src")).toBe(
       "http://127.0.0.1:50266/api/v1/anime/12/thumbnail?token=t",
     );
@@ -279,7 +283,7 @@ describe("AnimeDetailsView", () => {
     await flushPromises();
 
     expect(ops.setInLibrary).toHaveBeenCalledWith("anime", 12, true);
-    expect(button("library").text()).toBe("Remove from library");
+    expect(button("library").attributes("aria-label")).toBe("Remove from library");
     expect(wrapper.find('[data-testid="in-library"]').exists()).toBe(true);
     const cards = queryClient.getQueryData<InfiniteData<SourcePage>>(browseKey)!.pages[0].items;
     expect(cards.map((c) => [c.id, c.inLibrary])).toEqual([
@@ -393,11 +397,33 @@ describe("AnimeDetailsView", () => {
     expect(row.find('[data-testid="item-progress-text"]').text()).toBe("12:28 left");
     await row.find('[data-action="play"]').trigger("click");
     await flushPromises();
-    document.body.querySelector<HTMLButtonElement>('[data-action="resume"]')!.click();
+    document.body
+      .querySelector<HTMLButtonElement>('[data-testid="video-picker"] [data-action="resume"]')!
+      .click();
     await flushPromises();
     expect(ops.playEpisode).toHaveBeenCalledWith(
       expect.objectContaining({ episodeId: 1002, startSeconds: 752.043 }),
     );
+  });
+
+  it("starts at the first episode, and continues with the one that was begun", async () => {
+    await mountDetails();
+    const resume = () => wrapper.find('[data-action="resume"]');
+    expect(resume().text()).toBe("Start watching");
+    expect(resume().attributes("title")).toBe("Episode 1");
+
+    episodes = makeEpisodes(3).map((e) =>
+      e.id === 1002 ? { ...e, lastSecondSeen: "752043", totalSeconds: "1500125" } : e,
+    );
+    await queryClient.invalidateQueries();
+    await flushPromises();
+    expect(resume().text()).toBe("Continue: Episode 2");
+
+    ops.fetchEpisodeVideos.mockResolvedValue([hoster()]);
+    await resume().trigger("click");
+    await flushPromises();
+    expect(ops.fetchEpisodeVideos).toHaveBeenCalledWith(1002);
+    expect(document.body.querySelector('[data-testid="video-picker"]')).not.toBeNull();
   });
 
   it("opens the picker of ?play= (History's Resume) once, with its resume point, and drops it from the URL", async () => {

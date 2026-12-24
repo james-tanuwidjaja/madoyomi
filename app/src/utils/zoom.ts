@@ -1,5 +1,3 @@
-import type { KeyLike } from "./pagedNav";
-
 /*
  * Zoom and pan in the paged and double-page modes (step 10), pure so it is unit-tested without the
  * view. The view is a box the size of the reader; the content (the page or the two pages, fitted to the box) is a
@@ -16,8 +14,6 @@ export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 4;
 /** A double-click's zoom (in the middle third at fit). */
 export const CLICK_ZOOM = 2;
-/** How long the middle third's click waits for a second one (a double-click zooms) before it toggles the toolbar. */
-export const CLICK_DELAY_MS = 250;
 /** The zoom keys' factor (Ctrl+= and Ctrl+−). */
 export const KEY_ZOOM_FACTOR = 1.25;
 
@@ -135,45 +131,6 @@ export function toggleZoomAt(
   content: Rect,
 ): Zoom {
   return isZoomed(z) ? FIT : zoomAt(z, CLICK_ZOOM, point, view, content);
-}
-
-export type ZoomKeyAction = "zoomIn" | "zoomOut" | "zoomReset";
-
-/** Ctrl+= (or Ctrl++) zooms in, Ctrl+− out, Ctrl+0 back to fit. */
-export function zoomKeyAction(e: KeyLike): ZoomKeyAction | null {
-  if (!e.ctrlKey || e.altKey || e.metaKey) return null;
-  switch (e.key) {
-    case "=":
-    case "+":
-      return "zoomIn";
-    case "-":
-    case "_":
-      return "zoomOut";
-    case "0":
-      return "zoomReset";
-    default:
-      return null;
-  }
-}
-
-/**
- * The arrows while zoomed: which way to look (the content moves the other way), as -1, 0 or 1 per axis. Null for
- * any other key, or with a modifier.
- */
-export function panKeyDirection(e: KeyLike): { x: number; y: number } | null {
-  if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return null;
-  switch (e.key) {
-    case "ArrowUp":
-      return { x: 0, y: -1 };
-    case "ArrowDown":
-      return { x: 0, y: 1 };
-    case "ArrowLeft":
-      return { x: -1, y: 0 };
-    case "ArrowRight":
-      return { x: 1, y: 0 };
-    default:
-      return null;
-  }
 }
 
 /** How far an arrow pans: 15 % of the box (at least 60 px), like the strip's line step. */

@@ -14,6 +14,8 @@
 //!   backend is stopped the way the app's exit does (stdin closed: the server's shutdown quits mpv and leaves the
 //!   running downloads to be queued again at its next start; killed after its grace), and only then the installer
 //!   is started. On Windows the plugin exits the app once the installer runs; the installer starts the new version.
+//! - Going back to the old design ([`go_back_to_old_design`]), only in 1.0.0: the same install, from 0.6.0's own
+//!   release instead of the newest one. The version is fixed here, and the signature check is the same.
 
 use crate::sidecar::Backend;
 use serde::{Deserialize, Serialize};
@@ -31,6 +33,12 @@ pub const PROGRESS_EVENT: &str = "app-update-progress";
 /// Where an MSI install (or anyone) gets the new version by hand.
 pub const RELEASES_URL: &str = "https://github.com/james-tanuwidjaja/madoyomi/releases/latest";
 const SETTINGS_FILE: &str = "app-update.json";
+/// The version that brought the new design, the only one that can go back.
+const NEW_DESIGN_VERSION: &str = "1.0.0";
+/// The last version with the old design. Its release has to stay up with its files.
+const OLD_DESIGN_VERSION: &str = "0.6.0";
+const OLD_DESIGN_FEED: &str =
+    "https://github.com/james-tanuwidjaja/madoyomi/releases/download/v0.6.0/latest.json";
 
 /// How this copy was installed, from the bundle type Tauri's bundler writes into the exe.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -379,6 +387,8 @@ pub async fn check_app_update(
 struct RealInstall<'a> {
     app: &'a AppHandle,
     update: Update,
+    /// A version to skip once the installer starts: 1.0.0, so 0.6.0 doesn't offer it again at its next start.
+    skip: Option<String>,
 }
 
 impl InstallSteps for RealInstall<'_> {
@@ -433,6 +443,14 @@ impl InstallSteps for RealInstall<'_> {
             "app updates: starting the installer of {} (the app exits)",
             self.update.version
         ));
+        if let Some(version) = &self.skip {
+            let path = settings_path(&backend);
+            let mut stored = StoredSettings::load(&path);
+            stored.skipped_version = Some(version.clone());
+            if let Err(e) = stored.save(&path) {
+                backend.log_shell(&format!("app updates: couldn't skip {version}: {e}"));
+            }
+        }
         self.update.install(bytes).map_err(|e| e.to_string())
     }
 }
@@ -486,15 +504,77 @@ pub async fn install_app_update(
     if updates.installing.swap(true, Ordering::SeqCst) {
         return Err(InstallError::new("The update is already being installed."));
     }
-    let mut steps = RealInstall { app: &app, update };
-    let result = run_install(&mut steps).await;
+    let result = install(&app, update, None).await;
     updates.installing.store(false, Ordering::SeqCst);
-    result.map_err(|failure| {
+    result
+}
+
+async fn install(
+    app: &AppHandle,
+    update: Update,
+    skip: Option<String>,
+) -> Result<(), InstallError> {
+    let mut steps = RealInstall { app, update, skip };
+    run_install(&mut steps).await.map_err(|failure| {
         let error = InstallError::from(failure);
         app.state::<Backend>()
             .log_shell(&format!("app updates: {}", error.message));
         error
     })
+}
+
+/// Whether `version`, installed as `install`, can go back to the old design by itself.
+pub fn can_go_back(version: &str, install: InstallKind) -> bool {
+    version == NEW_DESIGN_VERSION && install == InstallKind::Nsis
+}
+
+/// Installs 0.6.0 over 1.0.0 (only on the NSIS install). The data stays: 0.6.0 reads all of it. Returns only when it
+/// failed.
+#[tauri::command]
+pub async fn go_back_to_old_design(
+    app: AppHandle,
+    backend: tauri::State<'_, Backend>,
+    updates: tauri::State<'_, AppUpdates>,
+) -> Result<(), InstallError> {
+    let current = current_version(&app);
+    if !can_go_back(&current, InstallKind::current()) {
+        return Err(InstallError::new(format!(
+            "This copy of Madoyomi can't go back to {OLD_DESIGN_VERSION} by itself."
+        )));
+    }
+    if updates.installing.swap(true, Ordering::SeqCst) {
+        return Err(InstallError::new("An update is already being installed."));
+    }
+    backend.log_shell(&format!(
+        "app updates: going back from {current} to {OLD_DESIGN_VERSION}"
+    ));
+    let result = match old_design(&app).await {
+        Ok(update) => install(&app, update, Some(current)).await,
+        Err(message) => {
+            backend.log_shell(&format!("app updates: {message}"));
+            Err(InstallError::new(message))
+        }
+    };
+    updates.installing.store(false, Ordering::SeqCst);
+    result
+}
+
+/// 0.6.0 from its own release's `latest.json`; any other version there is refused.
+async fn old_design(app: &AppHandle) -> Result<Update, String> {
+    let failed = |e: UpdaterError| format!("Couldn't get {OLD_DESIGN_VERSION}: {e}");
+    let feed = OLD_DESIGN_FEED
+        .parse()
+        .map_err(|e| format!("{OLD_DESIGN_FEED}: {e}"))?;
+    app.updater_builder()
+        .endpoints(vec![feed])
+        .map_err(failed)?
+        .version_comparator(|_, release| release.version.to_string() == OLD_DESIGN_VERSION)
+        .build()
+        .map_err(failed)?
+        .check()
+        .await
+        .map_err(failed)?
+        .ok_or_else(|| format!("{OLD_DESIGN_VERSION} isn't at {OLD_DESIGN_FEED}"))
 }
 
 /// After a failed installer start (the backend is stopped): the app starts again.
@@ -533,6 +613,16 @@ mod tests {
         assert!(InstallKind::Nsis.checks_on_start());
         assert!(InstallKind::Msi.checks_on_start());
         assert!(!InstallKind::None.checks_on_start());
+    }
+
+    #[test]
+    fn only_an_nsis_install_of_1_0_0_goes_back() {
+        assert!(can_go_back("1.0.0", InstallKind::Nsis));
+        assert!(!can_go_back("1.0.1", InstallKind::Nsis));
+        assert!(!can_go_back("0.6.0", InstallKind::Nsis));
+        assert!(!can_go_back("1.0.0", InstallKind::Msi));
+        assert!(!can_go_back("1.0.0", InstallKind::None));
+        assert!(OLD_DESIGN_FEED.contains(&format!("/v{OLD_DESIGN_VERSION}/")));
     }
 
     #[test]

@@ -381,7 +381,7 @@ export function startMockServer({ port = 0, host = "127.0.0.1" } = {}) {
         res,
         200,
         "application/json",
-        JSON.stringify({ status: "ok", version: "0.2.0", pid: 4242 }),
+        JSON.stringify({ status: "ok", version: "1.0.0", pid: 4242 }),
       );
     }
     if (url.pathname === "/__mock/state" && req.method === "POST") {

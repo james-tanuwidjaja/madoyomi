@@ -1,11 +1,13 @@
 import { AUTO_SCROLL_SPEED, PAGE_TIMER, parseInRange } from "./autoScroll";
 import type { ReadingDirection } from "./pagedNav";
+import { LOOK_LABELS, PLAYER_LOOKS, type PlayerLook } from "./player";
 
 /*
  * The reader's settings, pure so they are unit-tested without a store or the API:
- * - global ones, kept on this device (`stores/reader.ts`, one JSON value in `localStorage`): the modes for manga and
- *   for webtoons, whether webtoons are detected, the default direction, the page fit of the paged modes, the strip's
- *   width, the background, the preload count, and auto-scroll's speed, page timer and what it does at a chapter's end;
+ * - global ones, kept on this device (`stores/reader.ts`, one JSON value in `localStorage`): the look of the controls,
+ *   the modes for manga and for webtoons, whether webtoons are detected, the default direction, the page fit of the
+ *   paged modes, the strip's width, the background, the preload count, and auto-scroll's speed, page timer and what it
+ *   does at a chapter's end;
  * - per-manga ones, kept in the manga's meta (upstream's `setMangaMeta`, strings only; they go into backups): the mode
  *   and the direction, as in Mihon.
  *
@@ -54,11 +56,16 @@ export const BACKGROUND_COLORS: Record<ReaderBackground, { color: string; light:
   white: { color: "#ffffff", light: true },
 };
 
+/** How the reader's controls are laid out, as the player's: over the page, or in a bar below it. Its own choice. */
+export const READER_LOOKS = PLAYER_LOOKS;
+export type ReaderLook = PlayerLook;
+
 /** Pages loaded ahead of the reader. */
 export const PRELOAD_COUNTS: readonly number[] = [2, 4, 6, 8, 12];
 
 /** The settings kept on this device. */
 export interface ReaderPrefs {
+  look: ReaderLook;
   /** The mode for manga: every title with no mode of its own that isn't detected as a webtoon. */
   mode: ReaderMode;
   /** Whether titles are detected as webtoons, by genre and source. */
@@ -80,6 +87,7 @@ export interface ReaderPrefs {
 }
 
 export const DEFAULT_READER_PREFS: Readonly<ReaderPrefs> = Object.freeze({
+  look: "over",
   mode: "paged",
   detectWebtoons: true,
   webtoonMode: "webtoon",
@@ -114,6 +122,7 @@ export function parseReaderPrefs(raw: unknown): ReaderPrefs {
   const d = DEFAULT_READER_PREFS;
   const mode = isReaderMode(r.mode) ? r.mode : d.mode;
   return {
+    look: oneOf(READER_LOOKS, r.look) ? r.look : d.look,
     mode: mode === "webtoon" && r.pageGap === true ? "longstrip-manga" : mode,
     detectWebtoons: typeof r.detectWebtoons === "boolean" ? r.detectWebtoons : d.detectWebtoons,
     webtoonMode: isReaderMode(r.webtoonMode) ? r.webtoonMode : d.webtoonMode,
@@ -230,13 +239,6 @@ export const MODE_LABELS: Record<ReaderMode, string> = {
   "longstrip-manga": "Long Strip (Manga)",
 };
 
-/** The modes on the toolbar's narrow buttons, whose tooltip and accessible name are the full ones. */
-export const MODE_SHORT_LABELS: Record<ReaderMode, string> = {
-  ...MODE_LABELS,
-  webtoon: "Webtoon Strip",
-  "longstrip-manga": "Manga Strip",
-};
-
 /** What tells the two strips apart. */
 const MODE_HINTS: Partial<Record<ReaderMode, string>> = {
   webtoon: "pages run together",
@@ -252,6 +254,11 @@ export function modeOptionLabel(mode: ReaderMode): string {
 export const DIRECTION_LABELS: Record<ReadingDirection, string> = {
   rtl: "Right to left",
   ltr: "Left to right",
+};
+
+export const READER_LOOK_LABELS: Record<ReaderLook, string> = {
+  ...LOOK_LABELS,
+  over: "Over the page",
 };
 
 export const FIT_LABELS: Record<PageFit, string> = {

@@ -11,6 +11,7 @@ import {
 } from "reka-ui";
 import type { Filter } from "../api/types";
 import { activeFilterCount, defaultFilterState, type FilterState } from "../utils/filters";
+import AppIcon from "./AppIcon.vue";
 import FilterRenderer from "./FilterRenderer.vue";
 
 /**
@@ -53,15 +54,18 @@ function apply() {
       <DialogContent class="sheet" data-testid="filter-sheet">
         <header class="sheet-header">
           <DialogTitle class="dialog-title">Filters</DialogTitle>
-          <DialogDescription class="dialog-description">
-            {{
-              changed === 0
-                ? "The source's defaults."
-                : `${changed} ${changed === 1 ? "filter" : "filters"} changed from the source's defaults.`
-            }}
-            Filters apply to a search.
-          </DialogDescription>
+          <DialogClose class="btn btn-icon" aria-label="Close" title="Close">
+            <AppIcon name="close" :size="18" />
+          </DialogClose>
         </header>
+        <DialogDescription class="dialog-description">
+          {{
+            changed === 0
+              ? "The source's defaults."
+              : `${changed} ${changed === 1 ? "filter" : "filters"} changed from the source's defaults.`
+          }}
+          Filters apply to a search.
+        </DialogDescription>
 
         <div class="sheet-body">
           <FilterRenderer v-model="draft" :filters="filters" />
@@ -77,7 +81,6 @@ function apply() {
           >
             Reset
           </button>
-          <span class="spacer" />
           <DialogClose class="btn" data-action="cancel">Cancel</DialogClose>
           <button type="button" class="btn btn-accent" data-action="apply" @click="apply">
             Apply
@@ -87,44 +90,3 @@ function apply() {
     </DialogPortal>
   </DialogRoot>
 </template>
-
-<style scoped>
-/* A side sheet: the window's full height at the right edge, over the dialog overlay. */
-.sheet {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 51;
-  display: flex;
-  flex-direction: column;
-  width: min(400px, 100vw);
-  border-left: 1px solid var(--color-border-strong);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-dialog);
-}
-
-.sheet-header {
-  display: grid;
-  gap: var(--space-1);
-  padding: var(--space-5) var(--space-5) var(--space-3);
-}
-
-.sheet-body {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 0 var(--space-5) var(--space-4);
-}
-
-.sheet-actions {
-  display: flex;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-5);
-  border-top: 1px solid var(--color-border);
-}
-
-.spacer {
-  flex: 1;
-}
-</style>

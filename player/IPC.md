@@ -39,7 +39,8 @@ started (an update from 0.1.x), else `APP` (a new install).
 **The video window.** The Tauri shell makes one child window of its main window at startup
 (`app/src-tauri/src/video_host.rs`): below the webview, disabled (it never takes the keyboard or the mouse), with no
 background brush (a window that paints a background, even black, hides mpv's picture under the transparent page;
-found in the embedding spike), kept at the window's client size. It passes its handle to the backend as
+found in the embedding spike), kept at the window's client size, less the strips above and below the picture that the
+player view's classic look keeps for its controls (`set_video_insets`). It passes its handle to the backend as
 `MADOYOMI_VIDEO_WID` (decimal) when it starts the JVM, so a backend it restarts gets the same one. The player view
 shows it and makes the webview's background transparent while it is open (`set_video_host`).
 
@@ -174,6 +175,10 @@ of changes, 100 ms). Also read: the `client-message` event (a `script-message` f
   `set_property sub-delay <±600>`, `set_property chapter <n>`, `add chapter <1|-1>`. Every value is checked first
   (`BAD_REQUEST`, nothing sent). Only these typed changes reach mpv, never a command of the caller's choosing: mpv's
   `run`, `subprocess` and `load-script` would start programs.
+  The answer is the session from before mpv reported the change, so the app doesn't use it: its controls show what was
+  asked at once, send one change at a time (what is asked meanwhile waits, the last value of each kind), and follow the
+  `playbackEvents` (`app/src/composables/usePlayerControls.ts`). All its jumps, chapters too, are `seekTo`: mpv does an
+  absolute seek to the frame (`hr-seek`'s default), a relative one only to the nearest keyframe.
 - `show-text` when mpv's "watch in Madoyomi" key can't be done (no video window).
 - `quit` to stop a session (`stopPlayback`, a new `playEpisode`, the backend's shutdown). mpv then exits with code 0.
   Only if it is still running 3 s later (or the pipe never connected) is the process killed (TerminateProcess, code 1).

@@ -38,8 +38,8 @@ const props = withDefaults(
   }>(),
   {
     minItemWidth: 150,
-    gap: 12,
-    estimateItemHeight: (w: number) => Math.round(w * 1.5) + 48,
+    gap: 20,
+    estimateItemHeight: (w: number) => Math.round(w * 1.5) + 30,
     threshold: 60,
     overscan: 3,
     endOffset: 600,
@@ -182,6 +182,7 @@ watch(
 
 .grid {
   display: grid;
+  align-content: start;
 }
 
 .sizer {

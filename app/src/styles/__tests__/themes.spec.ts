@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COLOR_THEMES } from "../../stores/theme";
+import { NEUTRALS } from "../../utils/customTheme";
 
 /* The colour themes' values, read from the CSS itself (jsdom has no light-dark()): every theme sets the same variables,
    and its text, accent buttons and focus ring have enough contrast in the dark and the light mode. */
@@ -25,6 +26,8 @@ const VARIABLES = [
   "--color-accent",
   "--color-accent-hover",
   "--color-on-accent",
+  "--color-accent-text",
+  "--color-accent-soft",
 ];
 const SURFACES = VARIABLES.slice(0, 4);
 
@@ -128,8 +131,35 @@ describe("the colour themes", () => {
     for (const v of VARIABLES) expect(side(themeBlock("default")[v]!, mode), v).toBe(base[mode][v]);
   });
 
+  it.each(COLOR_THEMES)("starts a theme of the user's own from $name's dark colours", (t) => {
+    expect(t.accent).toBe(side(themeBlock(t.id)["--color-accent"]!, "dark"));
+    expect(t.background).toBe(side(themeBlock(t.id)["--color-bg"]!, "dark"));
+  });
+
+  it.each(MODES)("works out the user's own themes against tokens.css's text (%s)", (mode) => {
+    const n = NEUTRALS[mode];
+    const ink = (alpha: number) => `rgb(${n.ink.join(" ")} / ${Math.round(alpha * 100)}%)`;
+    const expected: Vars = {
+      "--color-text": n.text,
+      "--color-text-secondary": ink(n.secondary),
+      "--color-text-tertiary": ink(n.tertiary),
+      "--color-border": ink(n.border),
+      "--color-border-strong": ink(n.borderStrong),
+      "--color-surface-hover": ink(n.hover),
+      "--color-fill": ink(n.fill),
+      "--color-selected": ink(n.selected),
+      ...(n.segment && { "--color-segment": ink(n.segment) }),
+      "--color-danger": n.status[0],
+      "--color-warning": n.status[1],
+      "--color-success": n.status[2],
+      "--color-danger-surface": n.callouts[0],
+      "--color-warning-surface": n.callouts[1],
+    };
+    expect(base[mode]).toMatchObject(expected);
+  });
+
   it("is pure black in Midnight's dark version, and the default in its light one", () => {
-    // the pages lie on the surface, the sidebar on the background
+    // the pages lie on the surface, the rail on the background
     expect(resolved("midnight", "dark")["--color-bg"]).toBe("#000000");
     expect(resolved("midnight", "dark")["--color-surface"]).toBe("#000000");
     expect(resolved("midnight", "dark")["--color-accent"]).toBe(base.dark["--color-accent"]);
@@ -151,13 +181,13 @@ describe.each(COLOR_THEMES)("$name's contrast", ({ id }) => {
       }
     });
 
-    it("reads on accent buttons, and accent links read on the page", () => {
+    it("reads on accent buttons, and accent text reads on the page and on its tint", () => {
       for (const accent of ["--color-accent", "--color-accent-hover"])
         expect(contrast(vars["--color-on-accent"]!, paint(vars[accent]!))).toBeGreaterThanOrEqual(
           4.5,
         );
-      for (const surface of SURFACES)
-        expect(contrast(vars["--color-accent"]!, paint(vars[surface]!))).toBeGreaterThanOrEqual(
+      for (const under of [...SURFACES, "--color-accent-soft"])
+        expect(contrast(vars["--color-accent-text"]!, paint(vars[under]!))).toBeGreaterThanOrEqual(
           4.5,
         );
     });

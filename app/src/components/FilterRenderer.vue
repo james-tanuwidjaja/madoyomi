@@ -8,6 +8,7 @@ import {
   type LeafValue,
 } from "../utils/filters";
 import FilterField from "./FilterField.vue";
+import AppIcon from "./AppIcon.vue";
 
 /**
  * A source's filter list, driven by what the backend reports: Header, Separator, Text, CheckBox,
@@ -40,7 +41,7 @@ const changedIn = (group: GroupFilter, i: number) => activeFilterCount([group], 
         <CollapsibleTrigger class="group-trigger">
           <span>{{ f.name }}</span>
           <span v-if="changedIn(f, i)" class="badge">{{ changedIn(f, i) }}</span>
-          <span aria-hidden="true" class="chevron">⌄</span>
+          <AppIcon name="chevron" :size="16" class="chevron" />
         </CollapsibleTrigger>
         <CollapsibleContent class="group-content">
           <div v-for="(child, j) in f.filters" :key="j" :data-position="`${i}.${j}`">
@@ -72,7 +73,6 @@ const changedIn = (group: GroupFilter, i: number) => activeFilterCount([group], 
 .group {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
 }
 
 .group-trigger {
@@ -80,8 +80,8 @@ const changedIn = (group: GroupFilter, i: number) => activeFilterCount([group], 
   align-items: center;
   gap: var(--space-2);
   width: 100%;
-  min-height: 36px;
-  padding: 0 var(--space-3);
+  min-height: 46px;
+  padding: 0 var(--space-4);
   border: 0;
   background: none;
   color: var(--color-text);
@@ -104,7 +104,7 @@ const changedIn = (group: GroupFilter, i: number) => activeFilterCount([group], 
 .group-content {
   display: grid;
   gap: var(--space-1);
-  padding: 0 var(--space-3) var(--space-3);
+  padding: 0 var(--space-4) var(--space-4);
 }
 
 /* Reka keeps the closed content's element (hidden="", children unmounted); `display: grid` would show its padding */

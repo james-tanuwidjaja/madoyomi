@@ -12,11 +12,12 @@ import {
   type ModeOrigin,
   type ReaderMode,
 } from "../../utils/readerSettings";
+import { RouterLink } from "vue-router";
 import ErrorNotice from "../ErrorNotice.vue";
 import ReaderPrefsFields from "./ReaderPrefsFields.vue";
 
 /**
- * The reader's settings sheet (step 11), from the toolbar's Settings button: "This manga" (its own
+ * The reader's settings sheet (step 11), from the controls' Settings button: "This manga" (its own
  * mode and direction, kept in its meta, each with "Use default", and a reset) and "All manga" (the global settings on
  * this device, as in Settings -> Reader). It says where the mode shown comes from: the manga's own, a webtoon detected
  * by its genres or its source's name, or the mode for manga. Esc or Close closes it; the reader's keys and wheel leave it alone meanwhile.
@@ -117,7 +118,7 @@ onMounted(() => closeButton.value?.focus());
           <div class="text">
             <span>Reset this manga</span>
             <span class="summary"
-              >Back to the defaults. The toolbar's switches set this manga's own.</span
+              >Back to the defaults. The reader's buttons set this manga's own.</span
             >
           </div>
           <button
@@ -144,6 +145,9 @@ onMounted(() => closeButton.value?.focus());
       <div class="card">
         <ReaderPrefsFields id-prefix="reader-sheet" />
       </div>
+      <RouterLink class="btn shortcuts" to="/settings#settings-shortcuts" data-action="shortcuts">
+        Change the shortcuts
+      </RouterLink>
     </section>
   </aside>
 </template>
@@ -151,20 +155,17 @@ onMounted(() => closeButton.value?.focus());
 <style scoped>
 .sheet {
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
+  top: var(--space-3);
+  right: var(--space-3);
+  bottom: var(--space-3);
   z-index: 2;
   display: grid;
   align-content: start;
   gap: var(--space-4);
-  width: min(460px, 100%);
-  padding: var(--space-4);
+  width: min(460px, calc(100% - 2 * var(--space-3)));
+  padding: 20px;
   overflow-y: auto;
-  border-left: 1px solid var(--color-border);
-  background: var(--color-surface-sunken, var(--color-surface));
   color: var(--color-text);
-  box-shadow: -8px 0 24px rgb(0 0 0 / 35%);
 }
 
 .head {
@@ -198,9 +199,7 @@ h2 {
 }
 
 .card {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  border-radius: 20px;
 }
 
 .row {
@@ -238,5 +237,9 @@ h2 {
 
 .field {
   flex: none;
+}
+
+.shortcuts {
+  justify-self: start;
 }
 </style>

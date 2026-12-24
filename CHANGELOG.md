@@ -6,6 +6,23 @@ While pull requests come in, each change a user would notice gets a line under *
 
 ## Unreleased
 
+## 1.0.0
+
+This version has a new design: the whole app looks different from 0.6.0, and some things have moved. See how it looks before you update: https://james-tanuwidjaja.github.io/madoyomi/guide/new-design
+
+All new versions will build on this design. If you prefer the old one after updating, you can go back to 0.6.0 from the app, but 0.6.0 won't get new features or fixes.
+
+- A new look for the whole app. The sidebar is a slim bar of icons, and the Anime / Manga switch, the search box and the page's main button are in a bar at the top.
+- Some things moved. In the Library, the filters are behind a button beside the sort, and Select, Categories and Update (category) are in the … menu next to it. Settings shows one section at a time.
+- A title's page has its episodes or chapters on the right. In library replaces the add button once a title is added; point at it to remove the title. An anime's page has a Start watching or Continue button, as a manga's does.
+- Make your own colour themes (Settings → General → New theme), from two colours or part by part, and share them as a code.
+- The player in the Madoyomi window answers every click and key at once, jumps are exact, and a list of the episodes opens another one without leaving it.
+- The manga reader has a new look with icons, controls that show when you move the mouse, and a list of the chapters. The comma and full stop keys make auto-scroll or the page timer slower and faster.
+- Two looks each for the player and the reader: the controls over the picture or page, or Classic, with a bar below it (Settings → Player and Settings → Reader).
+- Change the player's and the reader's keyboard shortcuts in the new Settings → Shortcuts.
+- Help, at the bottom left, opens the user guide at the page about what you're looking at.
+- Click Madoyomi's version, below Settings in the sidebar, to see what changed in each version. After an update, this opens by itself once.
+
 ## 0.6.0
 
 - Colour themes (Settings → General): Midnight, Plum, Lagoon, Camellia, Indigo and Graphite, besides the default. Each has a dark and a light version, so following Windows' dark or light mode keeps working. Midnight's dark version is pure black, for OLED screens.

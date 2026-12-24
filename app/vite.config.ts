@@ -1,8 +1,10 @@
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 import process from "node:process";
+import { fileURLToPath, URL } from "node:url";
 
 const host = process.env.TAURI_DEV_HOST;
+const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -27,6 +29,8 @@ export default defineConfig({
     port: 1420,
     strictPort: true,
     host: host || false,
+    // CHANGELOG.md, which the app shows (stores/changelog.ts), is outside this folder
+    fs: { allow: [here("..")] },
     hmr: host
       ? {
           protocol: "ws",

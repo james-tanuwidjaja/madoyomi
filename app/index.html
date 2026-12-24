@@ -13,6 +13,11 @@
         var color = localStorage.getItem("madoyomi.colorTheme");
         if (["midnight", "plum", "lagoon", "camellia", "indigo", "graphite"].indexOf(color) >= 0)
           document.documentElement.dataset.colorTheme = color;
+        else if (/^custom-/.test(color || "")) {
+          // One of the user's own themes: its variables, which the store works out and keeps
+          var vars = JSON.parse(localStorage.getItem("madoyomi.customThemeStyle") || "{}");
+          for (var name in vars) document.documentElement.style.setProperty(name, vars[name]);
+        }
       } catch (e) {}
     </script>
   </head>

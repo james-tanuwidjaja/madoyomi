@@ -7,7 +7,7 @@
 // "## [X.Y.Z]", "## X.Y.Z - 2026-11-21" or "## X.Y.Z (2026-11-21)") up to the next "## " heading. It fails (exit 1)
 // when the section is missing or empty, so a release can't go out without notes.
 //   --notes <file>  writes the section as it is: build-release.ps1 -NotesFile puts it into latest.json, and the
-//                   app's update dialog shows it (plain text);
+//                   app's update dialog shows it (as a list);
 //   --body <file>   writes the GitHub release's text: the section, then What's Changed and Full Changelog (with
 //                   --changes), how to install (the SmartScreen note) and the bundled programs with their sources
 //                   (from tools/binaries.json);

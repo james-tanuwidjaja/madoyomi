@@ -34,6 +34,7 @@ import {
   type PreferenceValue,
 } from "../utils/preferences";
 import ErrorNotice from "./ErrorNotice.vue";
+import AppIcon from "./AppIcon.vue";
 
 /**
  * One preference of a source's settings screen, as a row: its title and summary, and the control for its kind over
@@ -150,13 +151,15 @@ const multiLabel = computed(() => {
 
         <CheckboxRoot
           v-else-if="preference.__typename === 'CheckBoxPreference'"
-          class="check"
+          class="check-box"
           :model-value="value as boolean"
           :disabled="disabled"
           :aria-labelledby="id"
           @update:model-value="(v) => update(v === true)"
         >
-          <CheckboxIndicator class="check-mark">✓</CheckboxIndicator>
+          <CheckboxIndicator class="check-mark"
+            ><AppIcon name="check" :size="16"
+          /></CheckboxIndicator>
         </CheckboxRoot>
 
         <SelectRoot
@@ -167,7 +170,7 @@ const multiLabel = computed(() => {
         >
           <SelectTrigger class="field select-trigger" :aria-labelledby="id">
             <SelectValue>{{ listIndex >= 0 ? preference.entries[listIndex] : "None" }}</SelectValue>
-            <span aria-hidden="true" class="chevron">⌄</span>
+            <AppIcon name="chevron" :size="16" class="chevron" />
           </SelectTrigger>
           <SelectPortal>
             <SelectContent class="flyout select-content" position="popper" :side-offset="4">
@@ -179,7 +182,9 @@ const multiLabel = computed(() => {
                   class="select-item"
                 >
                   <SelectItemText>{{ label }}</SelectItemText>
-                  <SelectItemIndicator class="select-mark">✓</SelectItemIndicator>
+                  <SelectItemIndicator class="select-mark"
+                    ><AppIcon name="check" :size="16"
+                  /></SelectItemIndicator>
                 </SelectItem>
               </SelectViewport>
             </SelectContent>
@@ -258,11 +263,13 @@ const multiLabel = computed(() => {
             <li v-for="(v, i) in preference.entryValues" :key="v">
               <label class="check-row">
                 <CheckboxRoot
-                  class="check"
+                  class="check-box"
                   :model-value="draftValues.includes(v)"
                   @update:model-value="(on) => toggleDraft(v, on === true)"
                 >
-                  <CheckboxIndicator class="check-mark">✓</CheckboxIndicator>
+                  <CheckboxIndicator class="check-mark"
+                    ><AppIcon name="check" :size="16"
+                  /></CheckboxIndicator>
                 </CheckboxRoot>
                 <span>{{ preference.entries[i] ?? v }}</span>
               </label>
@@ -285,7 +292,7 @@ const multiLabel = computed(() => {
 .pref {
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-4) 20px;
 }
 
 .pref-row {
@@ -344,66 +351,8 @@ const multiLabel = computed(() => {
   color: var(--color-warning);
 }
 
-.switch {
-  position: relative;
-  width: 40px;
-  height: 20px;
-  padding: 0;
-  border: 1px solid var(--color-text-secondary);
-  border-radius: 10px;
-  background: transparent;
-  cursor: pointer;
-}
-
-.switch[data-state="checked"] {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-}
-
-.switch-thumb {
-  display: block;
-  width: 12px;
-  height: 12px;
-  margin-left: 3px;
-  border-radius: 50%;
-  background: var(--color-text-secondary);
-  transition: transform var(--duration-fast) var(--easing-standard);
-}
-
-.switch[data-state="checked"] .switch-thumb {
-  background: var(--color-on-accent);
-  transform: translateX(20px);
-}
-
-.check {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: 1px solid var(--color-text-secondary);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-on-accent);
-  cursor: pointer;
-}
-
-.check[data-state="checked"] {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-}
-
 .check-mark {
-  font-size: 13px;
-  line-height: 1;
-}
-
-.switch:disabled,
-.check:disabled {
-  opacity: 0.4;
-  cursor: default;
+  display: grid;
 }
 
 .select-trigger {
@@ -461,7 +410,7 @@ const multiLabel = computed(() => {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 28px;
+  min-height: 34px;
   cursor: pointer;
 }
 </style>
