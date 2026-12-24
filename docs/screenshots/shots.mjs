@@ -6,11 +6,35 @@
 // - setup(page): clicks and typing before the shot.
 // - element: shoot only this element; clip(page): shoot this rectangle.
 
+import { NOW } from "./mock-data.mjs";
 import { PLACEHOLDER_URL, videoFrameUrl } from "./shot-helpers.mjs";
 
 const anime = { "madoyomi.kind": "anime" };
 const manga = { "madoyomi.kind": "manga" };
 const reader = (mode) => ({ ...manga, "madoyomi.reader": JSON.stringify({ mode }) });
+
+/** Two colour themes of the user's own (app/src/utils/customTheme.ts). */
+const ownThemes = {
+  "madoyomi.customThemes": JSON.stringify(
+    [
+      ["Late summer", "#ff8a5c", "#241a14"],
+      ["Matcha", "#8fd14f", "#152016"],
+    ].map(([name, accent, background], i) => ({
+      id: `custom-${i + 1}`,
+      name,
+      advanced: false,
+      colors: { accent, background },
+      modes: null,
+    })),
+  ),
+};
+const editTheme = async (page) => {
+  // A clock that runs: with a fixed one Vue skips the menu's own click handler, and it stays open
+  await page.clock.setSystemTime(NOW);
+  await page.locator("[data-own-theme=custom-1] .own-menu button").click();
+  await page.locator("[data-action=edit-theme]").click();
+  await page.locator("[data-testid=theme-editor]").waitFor();
+};
 
 /** Settings from its section buttons down to the end of the open section, whose page fits TALL. */
 const settingsSection = (id) => (page) =>
@@ -389,9 +413,30 @@ export const shots = [
     name: "settings-general",
     path: "/settings#settings-general",
     viewport: TALL,
-    storage: anime,
+    storage: { ...anime, ...ownThemes },
     ready: "section[aria-labelledby=settings-general]",
     clip: settingsSection("general"),
+  },
+  {
+    name: "theme-editor",
+    path: "/settings#settings-general",
+    storage: { ...anime, ...ownThemes },
+    ready: "[data-own-theme=custom-1]",
+    setup: editTheme,
+  },
+  {
+    name: "theme-editor-advanced",
+    path: "/settings#settings-general",
+    viewport: { width: 1280, height: 1150 },
+    storage: { ...anime, ...ownThemes },
+    ready: "[data-own-theme=custom-1]",
+    element: "[data-testid=theme-editor]",
+    setup: async (page) => {
+      await editTheme(page);
+      await page.locator("[data-level=advanced]").click();
+      await page.locator("[data-part=sidebar] .hex").fill("#3b1f1a");
+      await page.locator("[data-testid=theme-split]").click();
+    },
   },
   {
     name: "app-update",

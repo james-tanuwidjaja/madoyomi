@@ -23,7 +23,7 @@
   </Steps>
   <Shot
     src="/screenshots/settings-general.png"
-    alt="Settings &rarr; General, with the theme, the colour themes and Check for app updates"
+    alt="Settings &rarr; General, with the theme, the colour themes, your own themes and Check for app updates"
   />
   <Shot src="/screenshots/app-update.png" alt="The dialog for a new version" />
   <p>Updates are signed: Madoyomi installs one only if its signature checks out.</p>
@@ -53,12 +53,69 @@
     </li>
     <li>
       <Ui>Colour theme</Ui>: the colours of the buttons, links and backgrounds. Each one has a dark
-      and a light version. <Ui>Midnight</Ui>'s dark version is pure black, for OLED screens.
+      and a light version. <Ui>Midnight</Ui>'s dark version is pure black, for OLED screens. Your
+      own themes are below the built-in ones.
     </li>
   </ul>
   <p>
     The reader's background is a setting of its own, in the reader's settings (see
     <RouterLink to="/guide/reading-manga#reader-settings">Reading manga</RouterLink>).
+  </p>
+  <Heading id="make-your-own-theme">Make your own theme</Heading>
+  <Steps>
+    <Step
+      >Open <Ui>Settings &rarr; General</Ui> and choose <Ui>New theme</Ui>, under
+      <Ui>Your themes</Ui>. It starts from the colours in use.</Step
+    >
+    <Step
+      >Give it a name, then pick an <Ui>Accent</Ui> (buttons and links) and a <Ui>Background</Ui>:
+      click the square, choose one of the colours under it, or type a hex code.</Step
+    >
+    <Step
+      >The whole app shows your colours while you pick. Click <Ui>Dark</Ui> or <Ui>Light</Ui> under
+      <Ui>Preview</Ui> to see the app in that mode.</Step
+    >
+    <Step
+      ><Ui>Save theme</Ui> keeps it and uses it. <Ui>Cancel</Ui> goes back to the colours you
+      had.</Step
+    >
+  </Steps>
+  <Shot
+    src="/screenshots/theme-editor.png"
+    alt="The theme editor at the right, with the app behind it in the theme's colours"
+  />
+  <p>
+    You pick two colours and Madoyomi makes the rest, for dark and light. If text or buttons would
+    be hard to read, it uses a lighter or darker shade of your colour and tells you so.
+  </p>
+  <Heading id="advanced-theme-colours" :level="3">More colours</Heading>
+  <p>
+    <Ui>Advanced</Ui> also has the <Ui>Sidebar</Ui>, <Ui>Menus and dialogs</Ui> and <Ui>Text</Ui>.
+    The ones you leave alone follow the page. Turn on
+    <Ui>Different colours for dark and light</Ui> to pick each mode's colours on their own: click
+    <Ui>Dark</Ui> or <Ui>Light</Ui> under <Ui>Preview</Ui> to switch between them.
+  </p>
+  <Shot src="/screenshots/theme-editor-advanced.png" alt="The theme editor's Advanced colours" />
+  <Heading id="change-or-share-a-theme" :level="3">Change, share or delete a theme</Heading>
+  <p>The <Ui>&hellip;</Ui> button on one of your themes has:</p>
+  <ul>
+    <li><Ui>Edit</Ui> and <Ui>Rename</Ui>: open it in the editor again.</li>
+    <li>
+      <Ui>Share</Ui>: shows the theme as a short code. <Ui>Copy code</Ui> copies it, to send to
+      someone or to use on another PC.
+    </li>
+    <li>
+      <Ui>Delete</Ui>: click it twice. If you were using the theme, Madoyomi goes back to
+      <Ui>Default</Ui>.
+    </li>
+  </ul>
+  <p>
+    To add a theme from a code, choose <Ui>Import</Ui> next to <Ui>Your themes</Ui>, paste the code
+    and choose <Ui>Preview it</Ui>. Nothing is kept until you save it.
+  </p>
+  <p>
+    Your themes stay on this PC and aren't part of a
+    <RouterLink to="/guide/backups">backup</RouterLink>, so copy the code of any you want to keep.
   </p>
   <Heading id="where-your-data-lives">Where your data lives</Heading>
   <p>

@@ -566,7 +566,7 @@ const unknown = computed(
             <span id="settings-color-theme">Colour theme</span>
             <span class="summary">
               Each has a dark and a light version. Midnight's dark version is pure black, for OLED
-              screens.
+              screens. You can also make your own.
             </span>
           </div>
           <ColorThemePicker labelledby="settings-color-theme" />

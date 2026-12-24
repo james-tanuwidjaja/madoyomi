@@ -20,6 +20,12 @@ function onClick(event: MouseEvent) {
   if ((event.target as Element | null)?.closest("button, a")) open.value = false;
 }
 
+/** The button gets the focus back, unless an item opened something that has it now (a dialog's text field). */
+function onCloseFocus(event: Event) {
+  const active = document.activeElement;
+  if (active && active !== document.body) event.preventDefault();
+}
+
 function onKeydown(event: KeyboardEvent) {
   const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
   if (!step) return;
@@ -54,6 +60,7 @@ function onKeydown(event: KeyboardEvent) {
         :aria-label="label"
         @click="onClick"
         @keydown="onKeydown"
+        @close-auto-focus="onCloseFocus"
       >
         <slot />
       </PopoverContent>
