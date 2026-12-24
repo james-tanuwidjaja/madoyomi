@@ -15,7 +15,7 @@
   <Heading id="add-one">Add one</Heading>
   <Steps>
     <Step>
-      In the sidebar, open <Ui>Extensions</Ui>. With no repo yet, it says so and links to the repos
+      Open <Ui>Extensions</Ui>, on the left. With no repo yet, it says so and links to the repos
       page. You can also click <Ui>Repos</Ui> at the top right.
       <Shot src="/screenshots/extensions-empty.png" alt="Extensions with no repo yet" />
     </Step>

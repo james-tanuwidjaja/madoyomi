@@ -7,6 +7,7 @@
   line-height: var(--line-height);
   color: var(--color-text);
   background-color: var(--color-bg);
+  scrollbar-color: var(--color-border-strong) transparent;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -21,7 +22,7 @@ body {
 }
 
 a {
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 
 code {
@@ -29,91 +30,558 @@ code {
   font-size: 0.92em;
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 1px;
+::selection {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 
-/* Buttons (Fluent "standard" and "accent"). Components add class="btn" or class="btn btn-accent". */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/*
+ * Buttons are pills. class="btn" is the soft one; with it, .btn-accent (a page's main action), .btn-tonal (a secondary
+ * one that should still stand out), .btn-outline, .btn-plain (no fill until hovered), .btn-icon (round, for one icon)
+ * and .btn-small (in list rows). .danger colours the text of one that removes something.
+ */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   min-height: var(--control-height);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-raised);
+  padding: 0 var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--color-fill);
   color: var(--color-text);
   font: inherit;
+  font-weight: var(--font-weight-semibold);
   cursor: pointer;
   text-decoration: none;
-  transition: background-color var(--duration-fast) var(--easing-standard);
+  transition:
+    background-color var(--duration-fast) var(--easing-standard),
+    border-color var(--duration-fast) var(--easing-standard);
+}
+
+.btn svg {
+  flex: none;
 }
 
 .btn:hover {
-  background: var(--color-surface-hover);
+  background: var(--color-fill-hover);
 }
 
 .btn:active {
-  background: var(--color-surface-pressed);
+  background: var(--color-fill);
 }
 
 .btn-accent {
-  border-color: transparent;
   background: var(--color-accent);
   color: var(--color-on-accent);
 }
 
-.btn-accent:hover {
+.btn-accent:hover,
+.btn-accent:active {
   background: var(--color-accent-hover);
+}
+
+.btn-tonal {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.btn-tonal:hover,
+.btn-tonal:active {
+  background: color-mix(in srgb, var(--color-accent-soft) 88%, var(--color-text));
+}
+
+.btn-outline {
+  border-color: var(--color-border-strong);
+  background: transparent;
+}
+
+.btn-plain {
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+.btn-outline:hover,
+.btn-plain:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.btn-outline:active,
+.btn-plain:active {
+  background: var(--color-surface-pressed);
+}
+
+.btn-icon {
+  flex: none;
+  width: var(--control-height);
+  padding: 0;
+}
+
+.btn.danger {
+  color: var(--color-danger);
 }
 
 .btn:disabled {
   cursor: default;
-  opacity: 0.5;
+  opacity: 0.45;
+}
+
+.btn:disabled:hover {
+  background: var(--color-fill);
 }
 
 .btn-accent:disabled:hover {
   background: var(--color-accent);
 }
 
-/* Small buttons inside list rows. */
-.btn-small {
-  min-height: 26px;
-  padding: 0 var(--space-2);
-  font-size: var(--font-size-caption);
+.btn-tonal:disabled:hover {
+  background: var(--color-accent-soft);
 }
 
-/* Text fields and native selects (Fluent "TextBox"/"ComboBox"). */
+.btn-outline:disabled:hover,
+.btn-plain:disabled:hover {
+  background: transparent;
+}
+
+.btn-small {
+  min-height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.btn-small.btn-icon {
+  width: 34px;
+  padding: 0;
+}
+
+/* Text fields and native selects; .pill is the filled, fully round one (search boxes, a toolbar's selects). */
 .field {
   min-height: var(--control-height);
-  padding: 0 var(--space-3);
+  padding: 0 14px;
   border: 1px solid var(--color-border-strong);
-  border-bottom-color: var(--color-text-tertiary);
   border-radius: var(--radius-sm);
-  background: var(--color-surface-raised);
+  background: transparent;
   color: var(--color-text);
   font: inherit;
+  transition: border-color var(--duration-fast) var(--easing-standard);
+}
+
+.field::placeholder {
+  color: var(--color-text-tertiary);
+  opacity: 1;
+}
+
+.field:hover:not(:disabled) {
+  border-color: var(--color-control-border);
 }
 
 .field:focus {
-  border-bottom: 2px solid var(--color-accent);
-  outline: none;
+  border-color: var(--color-accent);
+  outline: 1px solid var(--color-accent);
+  outline-offset: 0;
 }
 
-/* Badges in list rows: neutral, or .warn / .danger / .ok. */
+.field:disabled {
+  opacity: 0.45;
+}
+
+textarea.field {
+  padding-block: 10px;
+}
+
+.field.pill {
+  border-color: transparent;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-fill);
+}
+
+.field.pill:hover:not(:disabled, :focus) {
+  border-color: transparent;
+  background-color: var(--color-fill-hover);
+}
+
+.field.pill:focus {
+  border-color: var(--color-accent);
+}
+
+/* A magnifier in the search pills, in a grey that reads on both modes */
+.field.pill[type="search"] {
+  padding-left: 42px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a93' stroke-width='1.9' stroke-linecap='round'%3E%3Cpath d='M4.5 11a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0M16 16l4.5 4.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: 14px center;
+  background-size: 18px;
+}
+
+select.field {
+  cursor: pointer;
+}
+
+select.field.pill {
+  font-weight: var(--font-weight-semibold);
+}
+
+/* The list a native select opens looks like the app's other menus where the web view can style it (Chromium 135). */
+@supports (appearance: base-select) {
+  select.field,
+  select.field::picker(select) {
+    appearance: base-select;
+  }
+
+  select.field {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  select.field::picker-icon {
+    width: 7px;
+    height: 7px;
+    margin: -4px 3px 0 auto;
+    border: solid var(--color-text-secondary);
+    border-width: 0 1.7px 1.7px 0;
+    color: transparent;
+    content: "";
+    transform: rotate(45deg);
+  }
+
+  select.field::picker(select) {
+    min-width: anchor-size(width);
+    max-height: 360px;
+    margin: 6px 0;
+    padding: 6px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-raised);
+    box-shadow: var(--shadow-flyout);
+    color: var(--color-text);
+  }
+
+  select.field option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 38px;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-sm);
+    font-weight: var(--font-weight-regular);
+    white-space: nowrap;
+  }
+
+  select.field option:hover:not(:disabled),
+  select.field option:focus-visible {
+    background: var(--color-fill);
+    outline: none;
+  }
+
+  select.field option:checked {
+    background: var(--color-selected);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  select.field option:disabled {
+    color: var(--color-text-tertiary);
+  }
+
+  select.field option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--color-accent-text);
+  }
+
+  /* A choice that can't be made only names the select */
+  select.field option[value=""]:disabled {
+    display: none;
+  }
+}
+
+/* Checkboxes and radio buttons, native ones and the filters' Reka ones (.check-box). */
+input[type="checkbox"],
+input[type="radio"],
+.check-box {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid var(--color-control-border);
+  border-radius: 7px;
+  appearance: none;
+  background: transparent;
+  color: var(--color-on-accent);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--easing-standard);
+}
+
+input[type="radio"] {
+  border-radius: 50%;
+}
+
+input[type="checkbox"]:hover:not(:disabled),
+input[type="radio"]:hover:not(:disabled),
+.check-box:hover:not(:disabled) {
+  border-color: var(--color-text-secondary);
+}
+
+input[type="checkbox"]:checked,
+input[type="checkbox"]:indeterminate,
+input[type="radio"]:checked,
+.check-box[data-state="checked"],
+.check-box[data-state="indeterminate"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+input[type="checkbox"]::before,
+input[type="radio"]::before {
+  content: none;
+}
+
+input[type="checkbox"]:checked::before {
+  width: 5px;
+  height: 10px;
+  margin-top: -3px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  content: "";
+  transform: rotate(45deg);
+}
+
+input[type="checkbox"]:indeterminate::before {
+  width: 10px;
+  height: 2px;
+  margin: 0;
+  border: 0;
+  border-radius: 1px;
+  background: currentColor;
+  content: "";
+  transform: none;
+}
+
+input[type="radio"]:checked::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+input[type="checkbox"]:disabled,
+input[type="radio"]:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+input[type="range"] {
+  accent-color: var(--color-accent);
+}
+
+progress {
+  height: 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-fill-hover);
+  accent-color: var(--color-accent);
+}
+
+progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+progress::-webkit-progress-value {
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+}
+
+/* On/off switches (Reka Switch with a .switch-thumb). */
+.switch {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-border-strong);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--easing-standard);
+}
+
+.switch:hover:not(:disabled) {
+  background: var(--color-control-border);
+}
+
+.switch[data-state="checked"],
+.switch[data-state="checked"]:hover:not(:disabled) {
+  background: var(--color-accent);
+}
+
+.switch:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.switch-thumb {
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin-left: 3px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+  transition: transform var(--duration-fast) var(--easing-standard);
+}
+
+.switch[data-state="checked"] .switch-thumb {
+  background: var(--color-on-accent);
+  transform: translateX(18px);
+}
+
+/* A choice of two or three in one pill (Reka ToggleGroup): .segmented with .segment buttons. */
+.segmented {
+  display: grid;
+  flex: none;
+  grid-auto-columns: minmax(max-content, 1fr);
+  grid-auto-flow: column;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--color-fill);
+}
+
+.segment {
+  min-height: 34px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--easing-standard);
+}
+
+.segment:hover:not(:disabled) {
+  color: var(--color-text);
+}
+
+.segment[data-state="on"] {
+  background: var(--color-segment);
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
+}
+
+.segment:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+/* A page's parts, as large text tabs (.tab-list with .tab); .pill-tabs has them as pills. */
+.tab-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-5);
+}
+
+.tab {
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
+  gap: 7px;
+  min-height: var(--control-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--color-text-tertiary);
+  font-family: var(--font-family-display);
+  font-size: 24px;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.01em;
+  line-height: var(--control-height);
+  text-decoration: none;
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--easing-standard);
+}
+
+.tab:hover {
+  color: var(--color-text-secondary);
+}
+
+.tab[data-state="active"],
+.tab[aria-selected="true"],
+.tab[aria-current="page"] {
+  color: var(--color-text);
+}
+
+.tab-count {
+  color: var(--color-text-tertiary);
+  font-family: var(--font-family);
+  font-size: 13px;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0;
+}
+
+.pill-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pill-tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-fill);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--easing-standard);
+}
+
+.pill-tab:hover {
+  background: var(--color-fill-hover);
+}
+
+.pill-tab[data-state="active"],
+.pill-tab[aria-current] {
+  background: var(--color-text);
+  color: var(--color-surface);
+}
+
+/* Badges: neutral, or .warn / .danger / .ok. */
 .badge {
   display: inline-flex;
   align-items: center;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-fill);
   color: var(--color-text-secondary);
   font-size: var(--font-size-caption);
   font-weight: var(--font-weight-regular);
-  line-height: 18px;
+  line-height: 24px;
   white-space: nowrap;
 }
 
@@ -129,12 +597,39 @@ code {
   color: var(--color-success);
 }
 
-/* Dialogs (Reka Dialog/AlertDialog, portalled to <body>). */
+/* A box of rows with hairlines between them (settings), or around one thing. */
+.card {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 24px;
+  list-style: none;
+}
+
+/* A warning or an explanation in a page or a dialog. */
+.callout {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-fill);
+}
+
+.callout.warn {
+  background: var(--color-warning-surface);
+}
+
+/*
+ * Dialogs (Reka Dialog/AlertDialog, portalled to <body>). A short question is a .dialog in the middle; one to pick or
+ * edit something is a .sheet at the right, with its buttons at the bottom.
+ */
 .dialog-overlay {
   position: fixed;
   inset: 0;
   z-index: 50;
   background: var(--color-overlay);
+}
+
+.dialog-overlay[data-state="open"] {
+  animation: overlay-in var(--duration-fast) var(--easing-standard);
 }
 
 .dialog {
@@ -148,18 +643,84 @@ code {
   max-height: calc(100vh - 2 * var(--space-6));
   overflow: auto;
   padding: var(--space-5);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
   box-shadow: var(--shadow-dialog);
   transform: translate(-50%, -50%);
+}
+
+.dialog[data-state="open"] {
+  animation: dialog-in var(--duration-normal) var(--easing-standard);
+}
+
+.sheet {
+  position: fixed;
+  top: var(--space-3);
+  right: var(--space-3);
+  bottom: var(--space-3);
+  z-index: 51;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: min(420px, calc(100vw - 2 * var(--space-3)));
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: 28px;
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-dialog);
+}
+
+.sheet[data-state="open"] {
+  animation: sheet-in var(--duration-normal) var(--easing-standard);
+}
+
+.sheet-header {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.sheet-header > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The part that scrolls; its padding keeps focus rings from being cut off */
+.sheet-body {
+  flex: 1;
+  min-height: 0;
+  margin: 0 -6px;
+  padding: 2px 6px;
+  overflow: auto;
+}
+
+.sheet-actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+
+.sheet-actions > .btn {
+  flex: 1 1 auto;
+  min-width: 30%;
+  min-height: 46px;
+  white-space: nowrap;
 }
 
 .dialog-title {
   margin: 0;
   font-family: var(--font-family-display);
   font-size: var(--font-size-subtitle);
-  font-weight: var(--font-weight-semibold);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.sheet .dialog-title {
+  font-size: 24px;
 }
 
 .dialog-description {
@@ -169,19 +730,155 @@ code {
 
 .dialog-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
 }
 
-/* Flyouts (Reka Popover). */
+/* Menus and flyouts (Reka Popover, Select, DropdownMenu). */
 .flyout {
   z-index: 40;
   max-width: 520px;
   max-height: 360px;
   overflow: auto;
-  padding: var(--space-3);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  background: var(--color-surface-raised);
   box-shadow: var(--shadow-flyout);
+}
+
+.flyout[data-state="open"] {
+  animation: flyout-in var(--duration-fast) var(--easing-standard);
+}
+
+.flyout.menu {
+  min-width: 200px;
+  padding: 6px;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+}
+
+.menu-item[data-highlighted],
+.menu-item:hover {
+  background: var(--color-fill);
+}
+
+.menu-item[data-state="checked"] {
+  background: var(--color-selected);
+  font-weight: var(--font-weight-semibold);
+}
+
+.menu-item[data-disabled] {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.menu-item.danger {
+  color: var(--color-danger);
+}
+
+/* A Reka Select's list, above a side panel or dialog (z-index 51). */
+.flyout.select-content {
+  z-index: 60;
+  min-width: var(--reka-select-trigger-width);
+  max-height: min(360px, var(--reka-select-content-available-height));
+  padding: 6px;
+}
+
+.select-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 38px;
+  padding: 0 var(--space-3);
+  border-radius: 14px;
+  color: var(--color-text);
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+}
+
+.select-item[data-highlighted] {
+  background: var(--color-fill);
+}
+
+.select-item[data-state="checked"] {
+  background: var(--color-selected);
+  font-weight: var(--font-weight-semibold);
+}
+
+.select-mark {
+  color: var(--color-accent-text);
+}
+
+.sr-only,
+input.sr-only[type="checkbox"] {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.97);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+}
+
+@keyframes flyout-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+
+  .dialog-overlay,
+  .dialog,
+  .sheet,
+  .flyout {
+    animation: none !important;
+  }
 }

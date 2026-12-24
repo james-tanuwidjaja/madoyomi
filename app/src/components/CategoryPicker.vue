@@ -23,6 +23,7 @@ import {
   type Membership,
 } from "../utils/categories";
 import { formatCount } from "../utils/format";
+import AppIcon from "./AppIcon.vue";
 import ErrorNotice from "./ErrorNotice.vue";
 
 /*
@@ -121,71 +122,78 @@ const description = computed(() =>
   <DialogRoot v-model:open="open">
     <DialogPortal>
       <DialogOverlay class="dialog-overlay" />
-      <DialogContent class="dialog" data-testid="category-picker">
-        <DialogTitle class="dialog-title">Set categories</DialogTitle>
+      <DialogContent class="sheet" data-testid="category-picker">
+        <header class="sheet-header">
+          <DialogTitle class="dialog-title">Set categories</DialogTitle>
+          <DialogClose class="btn btn-icon" aria-label="Close" title="Close">
+            <AppIcon name="close" :size="18" />
+          </DialogClose>
+        </header>
         <DialogDescription class="dialog-description">{{ description }}</DialogDescription>
 
-        <ErrorNotice
-          v-if="categories.isError.value"
-          title="Couldn't load the categories"
-          :error="categories.error.value"
-          @retry="categories.refetch()"
-        />
-        <p v-else-if="categories.isPending.value" class="muted">Loading…</p>
-        <p v-else-if="choices.length === 0" class="muted" data-testid="picker-none">
-          No categories yet. Make one below.
-        </p>
-        <ul v-else class="choices">
-          <li v-for="c in choices" :key="c.id">
-            <label class="choice" :data-id="c.id" data-testid="picker-choice">
-              <input
-                type="checkbox"
-                :checked="stateOf(c.id) === 'all'"
-                :indeterminate="stateOf(c.id) === 'some'"
-                :data-state="stateOf(c.id)"
-                @change="toggle(c.id)"
-              />
-              <span>{{ c.name }}</span>
-            </label>
-          </li>
-        </ul>
-
-        <form class="new" @submit.prevent="addCategory">
-          <input
-            v-model="newName"
-            class="field"
-            type="text"
-            maxlength="64"
-            placeholder="New category"
-            aria-label="New category"
-            data-testid="picker-new-name"
-            @input="nameTouched = true"
+        <div class="sheet-body body">
+          <ErrorNotice
+            v-if="categories.isError.value"
+            title="Couldn't load the categories"
+            :error="categories.error.value"
+            @retry="categories.refetch()"
           />
-          <button
-            type="submit"
-            class="btn"
-            data-action="picker-add"
-            :disabled="!newName.trim() || create.isPending.value"
+          <p v-else-if="categories.isPending.value" class="muted">Loading&hellip;</p>
+          <p v-else-if="choices.length === 0" class="muted" data-testid="picker-none">
+            No categories yet. Make one below.
+          </p>
+          <ul v-else class="choices">
+            <li v-for="c in choices" :key="c.id">
+              <label class="choice" :data-id="c.id" data-testid="picker-choice">
+                <input
+                  type="checkbox"
+                  :checked="stateOf(c.id) === 'all'"
+                  :indeterminate="stateOf(c.id) === 'some'"
+                  :data-state="stateOf(c.id)"
+                  @change="toggle(c.id)"
+                />
+                <span>{{ c.name }}</span>
+              </label>
+            </li>
+          </ul>
+
+          <form class="new" @submit.prevent="addCategory">
+            <input
+              v-model="newName"
+              class="field"
+              type="text"
+              maxlength="64"
+              placeholder="New category"
+              aria-label="New category"
+              data-testid="picker-new-name"
+              @input="nameTouched = true"
+            />
+            <button
+              type="submit"
+              class="btn"
+              data-action="picker-add"
+              :disabled="!newName.trim() || create.isPending.value"
+            >
+              Add
+            </button>
+          </form>
+          <p
+            v-if="nameTouched && newName.trim() && nameError"
+            class="field-error"
+            data-testid="picker-name-error"
           >
-            Add
-          </button>
-        </form>
-        <p
-          v-if="nameTouched && newName.trim() && nameError"
-          class="field-error"
-          data-testid="picker-name-error"
-        >
-          {{ nameError }}
-        </p>
+            {{ nameError }}
+          </p>
 
-        <ErrorNotice
-          v-if="create.error.value"
-          title="Couldn't add it"
-          :error="create.error.value"
-        />
-        <ErrorNotice v-if="save.error.value" title="Couldn't save" :error="save.error.value" />
+          <ErrorNotice
+            v-if="create.error.value"
+            title="Couldn't add it"
+            :error="create.error.value"
+          />
+          <ErrorNotice v-if="save.error.value" title="Couldn't save" :error="save.error.value" />
+        </div>
 
-        <div class="dialog-actions">
+        <div class="sheet-actions">
           <DialogClose class="btn" data-action="picker-cancel">Cancel</DialogClose>
           <button
             type="button"
@@ -205,20 +213,19 @@ const description = computed(() =>
 <style scoped>
 .choices {
   display: grid;
-  gap: var(--space-1);
-  max-height: 50vh;
+  gap: 6px;
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
 }
 
 .choice {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
+  gap: var(--space-3);
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: var(--space-4);
   cursor: pointer;
 }
 
@@ -249,5 +256,16 @@ const description = computed(() =>
 .muted {
   margin: 0;
   color: var(--color-text-tertiary);
+}
+
+.body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+
+.choice:has(input:checked) {
+  background: var(--color-accent-soft);
+  font-weight: var(--font-weight-semibold);
 }
 </style>

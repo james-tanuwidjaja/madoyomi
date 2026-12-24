@@ -46,18 +46,16 @@ function choose(v: AcceptableValue | undefined) {
 <style scoped>
 .themes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-  gap: var(--space-2);
-  /* the previews line up with the text above: an option's border and padding stick out */
-  margin: 0 -6px;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: var(--space-3);
 }
 
 .option {
   display: grid;
-  gap: var(--space-1);
-  padding: var(--space-1);
-  border: 2px solid transparent;
-  border-radius: var(--radius-md);
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-secondary);
   font: inherit;
@@ -66,11 +64,10 @@ function choose(v: AcceptableValue | undefined) {
 }
 
 .option:hover {
-  background: var(--color-surface-hover);
+  color: var(--color-text);
 }
 
 .option[data-state="checked"] {
-  border-color: var(--color-accent);
   color: var(--color-text);
   font-weight: var(--font-weight-semibold);
 }
@@ -78,26 +75,26 @@ function choose(v: AcceptableValue | undefined) {
 /* A window in the theme's own colours: styles/themes.css sets the variables on .theme-preview. */
 .theme-preview {
   display: flex;
-  height: 56px;
+  height: 62px;
   overflow: hidden;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
-  background: var(--color-bg);
+  background: var(--color-surface);
 }
 
 .side {
   flex: none;
   width: 26%;
-  padding: 6px 4px;
+  padding: 8px 5px;
   border-right: 1px solid var(--color-border);
-  background: var(--color-surface-sunken);
+  background: var(--color-bg);
 }
 
 .mark {
   display: block;
-  height: 6px;
-  border-radius: 2px;
-  background: var(--color-accent);
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
 }
 
 .page {
@@ -106,28 +103,32 @@ function choose(v: AcceptableValue | undefined) {
   flex-direction: column;
   align-items: flex-start;
   gap: 5px;
-  padding: 6px;
+  padding: 8px;
 }
 
 .line {
   width: 55%;
-  height: 4px;
-  border-radius: 2px;
+  height: 5px;
+  border-radius: var(--radius-pill);
   background: var(--color-text-secondary);
 }
 
 .box {
   align-self: stretch;
   flex: 1;
-  border: 1px solid var(--color-border);
-  border-radius: 3px;
-  background: var(--color-surface);
+  border-radius: 6px;
+  background: var(--color-surface-sunken);
 }
 
 .button {
   width: 45%;
-  height: 8px;
-  border-radius: 2px;
+  height: 11px;
+  border-radius: var(--radius-pill);
   background: var(--color-accent);
+}
+
+.option[data-state="checked"] .theme-preview {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 </style>

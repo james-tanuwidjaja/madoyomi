@@ -44,8 +44,7 @@ function onUpdate(position: number, value: PreferenceValue) {
 .preferences {
   display: grid;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  border-radius: 24px;
 }
 
 .preferences > :deep(* + *) {

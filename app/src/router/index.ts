@@ -7,7 +7,7 @@ import {
 import type { MediaKind } from "../api/types";
 import { useMediaKindStore } from "../stores/mediaKind";
 
-/** The sidebar items (src/components/AppShell.vue). */
+/** The rail's items (src/components/AppShell.vue). */
 export type NavItem =
   "library" | "updates" | "history" | "browse" | "extensions" | "downloads" | "settings";
 
@@ -15,7 +15,7 @@ declare module "vue-router" {
   interface RouteMeta {
     /** The page title (and the document title). */
     title?: string;
-    /** The sidebar item to mark active. */
+    /** The rail's item to mark active. */
     nav?: NavItem;
     /**
      * A page reached from several sections (a details page, from Browse or the Library) keeps marking the section it
@@ -32,7 +32,7 @@ declare module "vue-router" {
 }
 
 /**
- * The app's routes, plus `/downloads` (the sidebar's placeholder), a not-found page, the
+ * The app's routes, with a not-found page, the
  * reader (`/manga/:id/read/:chapterId?page=N`, without the shell), `/history` (the kind's
  * history; `/anime/:id?play=<episodeId>` opens an episode's picker, History's resume), `/updates`
  * (the kind's new episodes or chapters, the library update check), `/anime/:id/watch`, the player view over the
@@ -206,7 +206,7 @@ export const routes: RouteRecordRaw[] = [
 export function createAppRouter(history: RouterHistory = createWebHistory()) {
   const router = createRouter({ history, routes });
   router.beforeEach((to) => {
-    // `/anime/:id` and `/manga/:id` switch the sidebar to their kind.
+    // `/anime/:id` and `/manga/:id` switch the app to their kind.
     if (to.meta.kind) useMediaKindStore().set(to.meta.kind);
   });
   router.afterEach((to) => {

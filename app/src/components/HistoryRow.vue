@@ -4,6 +4,7 @@ import { RouterLink } from "vue-router";
 import { useAssetUrl } from "../api/client";
 import type { HistoryItem } from "../api/types";
 import { historyTime, resumeLabel, resumeRoute, targetProgress } from "../utils/history";
+import AppIcon from "./AppIcon.vue";
 
 /**
  * One History row: the cover, the entry (to its details), its episode or chapter played or read
@@ -49,19 +50,19 @@ const progress = computed(() => targetProgress(props.item.kind, props.item.item)
       </span>
     </div>
     <div class="actions">
-      <RouterLink :to="resumeRoute(item)" class="btn btn-accent" data-action="history-resume">{{
+      <RouterLink :to="resumeRoute(item)" class="btn btn-tonal" data-action="history-resume">{{
         resumeLabel(item)
       }}</RouterLink>
       <button
         type="button"
-        class="btn"
+        class="btn btn-plain btn-icon"
         data-action="remove-history"
         :disabled="removing"
         :aria-label="`Remove ${item.entry.title} from history`"
         title="Remove from history (the watched and read marks stay)"
         @click="emit('remove')"
       >
-        Remove
+        <AppIcon name="close" :size="18" />
       </button>
     </div>
   </li>
@@ -70,11 +71,13 @@ const progress = computed(() => targetProgress(props.item.kind, props.item.item)
 <style scoped>
 .row {
   display: grid;
-  grid-template-columns: 3rem 1fr auto;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2);
+  gap: var(--space-4);
+  padding: 8px 14px 8px 8px;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+  transition: background-color var(--duration-fast) var(--easing-standard);
 }
 
 .row:hover {
@@ -85,12 +88,12 @@ const progress = computed(() => targetProgress(props.item.kind, props.item.item)
   display: block;
   overflow: hidden;
   aspect-ratio: 2 / 3;
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface-sunken);
 }
 
 .cover img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -132,5 +135,14 @@ const progress = computed(() => targetProgress(props.item.kind, props.item.item)
 .actions {
   display: flex;
   gap: var(--space-2);
+}
+
+.what {
+  color: var(--color-text-secondary);
+}
+
+.meta {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-caption);
 }
 </style>

@@ -151,20 +151,17 @@ onMounted(() => closeButton.value?.focus());
 <style scoped>
 .sheet {
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
+  top: var(--space-3);
+  right: var(--space-3);
+  bottom: var(--space-3);
   z-index: 2;
   display: grid;
   align-content: start;
   gap: var(--space-4);
-  width: min(460px, 100%);
-  padding: var(--space-4);
+  width: min(460px, calc(100% - 2 * var(--space-3)));
+  padding: 20px;
   overflow-y: auto;
-  border-left: 1px solid var(--color-border);
-  background: var(--color-surface-sunken, var(--color-surface));
   color: var(--color-text);
-  box-shadow: -8px 0 24px rgb(0 0 0 / 35%);
 }
 
 .head {
@@ -198,9 +195,7 @@ h2 {
 }
 
 .card {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  border-radius: 20px;
 }
 
 .row {

@@ -29,15 +29,18 @@ import { formatCount } from "../utils/format";
 import { releaseLabel } from "../utils/releaseDate";
 import CategoriesDialog from "../components/CategoriesDialog.vue";
 import CategoryPicker from "../components/CategoryPicker.vue";
+import AppIcon from "../components/AppIcon.vue";
 import LibraryUpdateButton from "../components/LibraryUpdateButton.vue";
 import ErrorNotice from "../components/ErrorNotice.vue";
 import MediaCard from "../components/MediaCard.vue";
 import PageLayout from "../components/PageLayout.vue";
+import PopMenu from "../components/PopMenu.vue";
 import VirtualGrid from "../components/VirtualGrid.vue";
 
 /*
  * The Library: the current kind's saved entries as a grid of covers (virtualized above 60). An
- * empty library links to Browse.
+ * empty library links to Browse. The search box and "Update library" are in the shell's top bar; the filters, the sort
+ * and the rest of the actions (Select, Categories, updating one category) are beside the tabs.
  *
  * Categories (one list per kind):
  * - a tab per category, with its count, once the kind has a category besides Default (Default's tab only while it
@@ -220,6 +223,7 @@ const selectedEntries = computed<LibraryEntry[]>(() =>
   all.value.filter((e) => selectedSet.value.has(e.id)),
 );
 
+const updater = ref<InstanceType<typeof LibraryUpdateButton> | null>(null);
 const pickerOpen = ref(false);
 const manageOpen = ref(false);
 
@@ -245,7 +249,22 @@ function onKeydown(event: KeyboardEvent) {
 </script>
 
 <template>
-  <PageLayout title="Library" :subtitle="subtitle" fill>
+  <PageLayout title="Library" :subtitle="subtitle" fill hide-title>
+    <template v-if="all.length > 0 && !selecting" #search>
+      <input
+        v-model="search"
+        type="search"
+        class="field pill search"
+        :placeholder="`Search your ${kind}`"
+        :aria-label="`Search your ${kind} library`"
+        data-testid="library-search"
+        @keydown.esc.stop="search = ''"
+      />
+    </template>
+    <template v-if="all.length > 0" #top>
+      <LibraryUpdateButton ref="updater" :kind="kind" />
+    </template>
+
     <ErrorNotice
       v-if="library.isError.value"
       :title="`Couldn't load your ${kind} library`"
@@ -253,107 +272,135 @@ function onKeydown(event: KeyboardEvent) {
       @retry="library.refetch()"
     />
     <p v-else-if="library.isPending.value" class="muted">
-      {{ backend.ready ? "Loading…" : "Waiting for the backend…" }}
+      {{ backend.ready ? "Loading\u2026" : "Waiting for the backend\u2026" }}
     </p>
     <div v-else-if="all.length === 0" class="empty" data-testid="library-empty">
-      <p>Your {{ kind }} library is empty.</p>
+      <h2>Your {{ kind }} library is empty.</h2>
       <p class="muted">Find something in Browse, open it and choose "Add to library".</p>
       <RouterLink to="/browse" class="btn btn-accent" data-action="browse"
         >Browse {{ kind }} sources</RouterLink
       >
     </div>
     <div v-else class="body" @keydown="onKeydown">
-      <div
-        v-if="tabs.length"
-        class="tabs"
-        role="tablist"
-        :aria-label="`${kind} categories`"
-        data-testid="category-tabs"
-        @keydown="onTabKey"
-      >
-        <button
-          v-for="t in tabs"
-          :key="t.category.id"
-          type="button"
-          role="tab"
-          class="tab"
-          :class="{ active: t.category.id === current?.category.id }"
-          :aria-selected="t.category.id === current?.category.id"
-          :tabindex="t.category.id === current?.category.id ? 0 : -1"
-          :data-id="t.category.id"
-          data-testid="category-tab"
-          @click="openTab(t.category.id)"
+      <div class="head">
+        <div
+          v-if="tabs.length"
+          class="tab-list tabs"
+          role="tablist"
+          :aria-label="`${kind} categories`"
+          data-testid="category-tabs"
+          @keydown="onTabKey"
         >
-          <span class="tab-name">{{ t.category.name }}</span>
-          <span class="tab-count">{{ t.count.toLocaleString("en-US") }}</span>
-        </button>
-      </div>
+          <button
+            v-for="t in tabs"
+            :key="t.category.id"
+            type="button"
+            role="tab"
+            class="tab"
+            :aria-selected="t.category.id === current?.category.id"
+            :tabindex="t.category.id === current?.category.id ? 0 : -1"
+            :data-id="t.category.id"
+            data-testid="category-tab"
+            @click="openTab(t.category.id)"
+          >
+            <span class="tab-name">{{ t.category.name }}</span>
+            <span class="tab-count">{{ t.count.toLocaleString("en-US") }}</span>
+          </button>
+        </div>
+        <p v-else class="tab tabs" aria-hidden="true" data-state="active">
+          Library <span class="tab-count">{{ all.length.toLocaleString("en-US") }}</span>
+        </p>
 
-      <div v-if="!selecting" class="toolbar">
-        <label class="control">
-          <span class="label">Sort</span>
-          <select v-model="sortBy" class="field" data-testid="library-sort">
+        <div v-if="!selecting" class="tools">
+          <PopMenu
+            icon="filter"
+            label="Filter"
+            :marked="activeLibraryFilters(filters) > 0"
+            data-action="library-filters"
+          >
+            <div data-testid="library-filters">
+              <label v-for="(label, key) in filterLabels" :key="key" class="menu-item">
+                <input
+                  type="checkbox"
+                  :checked="filters[key]"
+                  :data-testid="`library-filter-${key}`"
+                  @change="setFilter(key, ($event.target as HTMLInputElement).checked)"
+                />
+                {{ label }}
+              </label>
+            </div>
+          </PopMenu>
+          <select
+            v-model="sortBy"
+            class="field pill"
+            aria-label="Sort"
+            title="Sort"
+            data-testid="library-sort"
+          >
             <option value="added">Date added</option>
             <option value="released">Date fetched</option>
             <option value="title">Title</option>
             <option value="unread">{{ verbs.unread }}</option>
             <option value="lastRead">{{ verbs.last }}</option>
           </select>
-        </label>
-        <button type="button" class="btn" data-action="library-direction" @click="toggleDirection">
-          {{ directionLabel }}
-        </button>
-        <span class="spacer" />
-        <LibraryUpdateButton
-          :kind="kind"
-          :category="current ? { id: current.category.id, name: current.category.name } : null"
-        />
-        <button type="button" class="btn" data-action="select" @click="startSelecting">
-          Select
-        </button>
-        <button
-          type="button"
-          class="btn"
-          data-action="manage-categories"
-          @click="manageOpen = true"
-        >
-          Categories
-        </button>
+          <button
+            type="button"
+            class="btn btn-plain btn-icon"
+            data-action="library-direction"
+            :title="directionLabel"
+            @click="toggleDirection"
+          >
+            <AppIcon :name="sort.desc ? 'down' : 'up'" />
+            <span class="sr-only">{{ directionLabel }}</span>
+          </button>
+          <PopMenu icon="more" label="More" data-action="library-more">
+            <button type="button" class="menu-item" data-action="select" @click="startSelecting">
+              <AppIcon name="select" :size="18" />
+              Select
+            </button>
+            <button
+              type="button"
+              class="menu-item"
+              data-action="manage-categories"
+              @click="manageOpen = true"
+            >
+              <AppIcon name="folder" :size="18" />
+              Categories
+            </button>
+            <button
+              v-if="current"
+              type="button"
+              class="menu-item"
+              data-action="update-category"
+              :title="`Check only ${current.category.name}, whatever its update setting`"
+              @click="updater?.run(current.category.id)"
+            >
+              <AppIcon name="refresh" :size="18" />
+              Update {{ current.category.name }}
+            </button>
+          </PopMenu>
+        </div>
       </div>
-      <div v-if="!selecting" class="filters" data-testid="library-filters">
-        <input
-          v-model="search"
-          type="search"
-          class="field search"
-          :placeholder="`Search your ${kind}`"
-          :aria-label="`Search your ${kind} library`"
-          data-testid="library-search"
-          @keydown.esc.stop="search = ''"
-        />
-        <span class="label">Show only</span>
-        <label v-for="(label, key) in filterLabels" :key="key" class="check">
-          <input
-            type="checkbox"
-            :checked="filters[key]"
-            :data-testid="`library-filter-${key}`"
-            @change="setFilter(key, ($event.target as HTMLInputElement).checked)"
-          />
-          {{ label }}
-        </label>
+      <p v-if="filtering && !selecting && entries.length > 0" class="shown">
+        <span data-testid="library-shown"
+          >{{ formatCount(entries.length, "title", "titles") }} shown</span
+        >
         <button
-          v-if="filtering"
           type="button"
-          class="btn"
+          class="btn btn-small"
           data-action="clear-library-filters"
           @click="clearFilters"
         >
           Clear
         </button>
-        <span v-if="filtering" class="muted" data-testid="library-shown">
-          {{ formatCount(entries.length, "title", "titles") }} shown
-        </span>
-      </div>
-      <div v-else class="bulk" role="toolbar" aria-label="Selected" data-testid="library-bulk">
+      </p>
+      <div
+        v-if="selecting"
+        class="bulk"
+        role="toolbar"
+        aria-label="Selected"
+        data-testid="library-bulk"
+      >
         <span data-testid="selected-count">{{
           selected.length
             ? `${selected.length.toLocaleString("en-US")} selected`
@@ -386,7 +433,12 @@ function onKeydown(event: KeyboardEvent) {
           Select all
         </button>
         <span class="spacer" />
-        <button type="button" class="btn" data-action="done-selecting" @click="stopSelecting">
+        <button
+          type="button"
+          class="btn btn-accent"
+          data-action="done-selecting"
+          @click="stopSelecting"
+        >
           Done
         </button>
         <ErrorNotice
@@ -414,6 +466,7 @@ function onKeydown(event: KeyboardEvent) {
       <VirtualGrid
         v-else
         class="grid"
+        :gap="22"
         :items="entries"
         :item-key="(e) => e.id"
         :reset-key="resetKey"
@@ -450,62 +503,66 @@ function onKeydown(event: KeyboardEvent) {
 .body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
   min-height: 0;
 }
 
-.tabs {
+.head {
   display: flex;
-  gap: var(--space-1);
+  flex: none;
+  gap: var(--space-4);
+  align-items: flex-start;
+}
+
+/* One line of categories, scrolled when there are more than fit */
+.tabs {
+  flex: 1;
+  flex-wrap: nowrap;
+  min-width: 0;
+  margin: 0;
   overflow-x: auto;
-  border-bottom: 1px solid var(--color-border);
+  cursor: default;
+  scrollbar-width: none;
 }
 
 .tab {
-  display: inline-flex;
-  flex: none;
-  align-items: baseline;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: var(--color-text-secondary);
-  font: inherit;
   cursor: pointer;
 }
 
-.tab:hover {
-  color: var(--color-text);
+p.tab {
+  cursor: default;
 }
 
-.tab.active {
-  border-bottom-color: var(--color-accent);
-  color: var(--color-text);
-  font-weight: var(--font-weight-semibold);
+.tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
 }
 
-.tab-count {
-  color: var(--color-text-tertiary);
-  font-size: var(--font-size-caption);
-  font-weight: normal;
+.search {
+  width: 100%;
+  max-width: 440px;
 }
 
-.toolbar,
-.filters,
+.shown {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  margin: -8px 0 0;
+  color: var(--color-text-secondary);
+}
+
 .bulk {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
-}
-
-.bulk {
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
+  padding: 10px 10px 10px 20px;
+  border-radius: 28px;
+  background: var(--color-fill);
 }
 
 .bulk-error {
@@ -514,32 +571,6 @@ function onKeydown(event: KeyboardEvent) {
 
 .spacer {
   flex: 1;
-}
-
-.search {
-  width: 16rem;
-  max-width: 100%;
-}
-
-.check {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.danger {
-  border-color: var(--color-danger);
-  color: var(--color-danger);
-}
-
-.control {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.label {
-  color: var(--color-text-secondary);
 }
 
 .grid {
@@ -552,6 +583,11 @@ function onKeydown(event: KeyboardEvent) {
   justify-items: start;
   align-content: start;
   gap: var(--space-2);
+}
+
+.empty h2 {
+  margin: 0;
+  font-size: var(--font-size-body-large);
 }
 
 .empty p,

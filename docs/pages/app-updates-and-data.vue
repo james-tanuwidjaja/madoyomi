@@ -1,4 +1,9 @@
 <template>
+  <p>
+    <Ui>Settings</Ui>, at the bottom left, has a button for each section: General, Updates,
+    Downloads and so on. The foot of the page shows Madoyomi's version and whether its backend is
+    running.
+  </p>
   <Heading id="update-madoyomi">Update Madoyomi</Heading>
   <Heading id="setupexe-installs" :level="3">setup.exe installs</Heading>
   <Steps>

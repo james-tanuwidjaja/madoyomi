@@ -1,7 +1,7 @@
 <template>
   <p>
-    Switch the sidebar to <Ui>Manga</Ui>, then open a manga from your <Ui>Library</Ui> (or from a
-    source in Browse).
+    Choose <Ui>Manga</Ui> at the top, then open a manga from your <Ui>Library</Ui> (or from a source
+    in Browse).
   </p>
   <Heading id="open-a-chapter">Open a chapter</Heading>
   <p>On the manga's page:</p>

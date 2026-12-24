@@ -50,7 +50,7 @@ What's coming next is in the [roadmap](ROADMAP.md), also on the [user guide site
 
 ## Help and community
 
-- **[User guide](https://james-tanuwidjaja.github.io/madoyomi/):** step by step with screenshots, from installing to backups, with troubleshooting and an FAQ.
+- **[User guide](https://james-tanuwidjaja.github.io/madoyomi/):** step by step with screenshots, from installing to backups, with troubleshooting and an FAQ. The app's Help opens it at the page about what you're looking at.
 - **[Wiki](https://github.com/james-tanuwidjaja/madoyomi/wiki):** installing, getting started, FAQ and troubleshooting.
 - **[Discussions](https://github.com/james-tanuwidjaja/madoyomi/discussions):** questions (Q&A), ideas, polls and show and tell.
 - **[Issues](https://github.com/james-tanuwidjaja/madoyomi/issues/new/choose):** bug reports and feature requests. Security problems go through [SECURITY.md](SECURITY.md) instead.

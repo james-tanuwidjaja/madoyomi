@@ -10,6 +10,7 @@ import { formatCount, formatLang } from "../utils/format";
 import { entriesBySource, sourceLabel } from "../utils/migration";
 import { ACCESS_BADGE, sourceAccess } from "../utils/sources";
 import BrowseTabs from "../components/BrowseTabs.vue";
+import GlobalSearchBox from "../components/GlobalSearchBox.vue";
 import ErrorNotice from "../components/ErrorNotice.vue";
 import PageLayout from "../components/PageLayout.vue";
 
@@ -29,7 +30,8 @@ const pending = computed(() => library.isPending.value || sources.isPending.valu
 </script>
 
 <template>
-  <PageLayout title="Browse" :subtitle="`Move ${kind} to another source`">
+  <PageLayout title="Browse" :subtitle="`Move ${kind} to another source`" hide-title>
+    <template #search><GlobalSearchBox :kind="kind" /></template>
     <BrowseTabs current="migrate" />
     <ErrorNotice
       v-if="library.isError.value"
@@ -65,8 +67,8 @@ const pending = computed(() => library.isPending.value || sources.isPending.valu
               class="icon"
               :src="api.assetUrl(r.source.iconUrl) ?? undefined"
               alt=""
-              width="32"
-              height="32"
+              width="40"
+              height="40"
               loading="lazy"
             />
             <span v-else class="icon icon-fallback" aria-hidden="true">
@@ -97,7 +99,7 @@ const pending = computed(() => library.isPending.value || sources.isPending.valu
 <style scoped>
 .list {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -106,7 +108,7 @@ const pending = computed(() => library.isPending.value || sources.isPending.valu
 .row {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
+  transition: background-color var(--duration-fast) var(--easing-standard);
 }
 
 .row:hover {
@@ -116,25 +118,28 @@ const pending = computed(() => library.isPending.value || sources.isPending.valu
 .row-link {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: 14px;
   min-width: 0;
-  padding: var(--space-2) var(--space-3);
+  min-height: 64px;
+  padding: 10px 14px;
+  border-radius: inherit;
   color: var(--color-text);
   text-decoration: none;
 }
 
 .icon {
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   border-radius: var(--radius-sm);
 }
 
 .icon-fallback {
   display: grid;
   place-items: center;
-  background: var(--color-surface-sunken);
+  background: var(--color-fill);
   color: var(--color-text-secondary);
+  font-weight: var(--font-weight-semibold);
 }
 
 .row-main {
@@ -151,5 +156,9 @@ const pending = computed(() => library.isPending.value || sources.isPending.valu
 .muted {
   margin: 0;
   color: var(--color-text-tertiary);
+}
+
+.row-title {
+  font-weight: var(--font-weight-semibold);
 }
 </style>

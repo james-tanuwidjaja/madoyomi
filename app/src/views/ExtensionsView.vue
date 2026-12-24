@@ -155,9 +155,21 @@ async function run(ext: Extension, what: ExtensionAction) {
     title="Extensions"
     :subtitle="`Your ${mediaKind.kind} extensions and the ones your repos offer`"
     fill
+    hide-title
   >
-    <template #actions>
-      <RouterLink to="/repos" class="btn">Repos</RouterLink>
+    <template v-if="all.length > 0" #search>
+      <input
+        v-model="filters.search"
+        class="field pill search"
+        type="search"
+        spellcheck="false"
+        placeholder="Search by name or package"
+        aria-label="Search extensions"
+        data-testid="extension-search"
+      />
+    </template>
+    <template #top>
+      <RouterLink to="/repos" class="btn btn-tonal">Repos</RouterLink>
     </template>
 
     <TrustDialog v-model:open="trustOpen" :extension="trustTarget" />
@@ -179,33 +191,23 @@ async function run(ext: Extension, what: ExtensionAction) {
     </div>
 
     <div v-else class="body">
-      <TabsRoot v-model="filters.tab" activation-mode="manual" class="tabs">
-        <TabsList class="tab-list" aria-label="Extension lists">
-          <TabsTrigger
-            v-for="(label, key) in tabLabels"
-            :key="key"
-            :value="key"
-            class="tab"
-            :data-tab="key"
-          >
-            {{ label }} <span class="count">{{ tabs[key].length }}</span>
-          </TabsTrigger>
-        </TabsList>
-      </TabsRoot>
-
       <div class="toolbar">
-        <input
-          v-model="filters.search"
-          class="field search"
-          type="search"
-          spellcheck="false"
-          placeholder="Search by name or package"
-          aria-label="Search extensions"
-          data-testid="extension-search"
-        />
+        <TabsRoot v-model="filters.tab" activation-mode="manual" class="tabs">
+          <TabsList class="tab-list" aria-label="Extension lists">
+            <TabsTrigger
+              v-for="(label, key) in tabLabels"
+              :key="key"
+              :value="key"
+              class="tab"
+              :data-tab="key"
+            >
+              {{ label }} <span class="tab-count">{{ tabs[key].length }}</span>
+            </TabsTrigger>
+          </TabsList>
+        </TabsRoot>
         <select
           v-model="filters.lang"
-          class="field"
+          class="field pill"
           aria-label="Language"
           data-testid="extension-lang"
         >
@@ -246,7 +248,7 @@ async function run(ext: Extension, what: ExtensionAction) {
         class="list"
         :items="visible"
         :item-key="(e) => e.pkgName"
-        :estimate-size="62"
+        :estimate-size="70"
         :reset-key="resetKey"
         :label="`${tabLabels[filters.tab]} ${mediaKind.kind} extensions`"
         data-testid="extension-list"
@@ -270,51 +272,8 @@ async function run(ext: Extension, what: ExtensionAction) {
 .body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
   min-height: 0;
-}
-
-.tab-list {
-  display: flex;
-  gap: var(--space-1);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.tab {
-  position: relative;
-  min-height: var(--control-height);
-  padding: 0 var(--space-3);
-  border: 0;
-  background: none;
-  color: var(--color-text-secondary);
-  font: inherit;
-  cursor: pointer;
-}
-
-.tab:hover {
-  color: var(--color-text);
-}
-
-.tab[data-state="active"] {
-  color: var(--color-text);
-  font-weight: var(--font-weight-semibold);
-}
-
-.tab[data-state="active"]::after {
-  position: absolute;
-  right: var(--space-3);
-  bottom: -1px;
-  left: var(--space-3);
-  height: 3px;
-  border-radius: 2px;
-  background: var(--color-accent);
-  content: "";
-}
-
-.count {
-  color: var(--color-text-tertiary);
-  font-size: var(--font-size-caption);
-  font-weight: var(--font-weight-regular);
 }
 
 .toolbar {
@@ -325,9 +284,8 @@ async function run(ext: Extension, what: ExtensionAction) {
 }
 
 .search {
-  flex: 1;
-  min-width: 220px;
-  max-width: 420px;
+  width: 100%;
+  max-width: 440px;
 }
 
 .switch-label {
@@ -335,37 +293,6 @@ async function run(ext: Extension, what: ExtensionAction) {
   align-items: center;
   gap: var(--space-2);
   cursor: pointer;
-}
-
-.switch {
-  position: relative;
-  width: 40px;
-  height: 20px;
-  padding: 0;
-  border: 1px solid var(--color-text-secondary);
-  border-radius: 10px;
-  background: transparent;
-  cursor: pointer;
-}
-
-.switch[data-state="checked"] {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-}
-
-.switch-thumb {
-  display: block;
-  width: 12px;
-  height: 12px;
-  margin-left: 3px;
-  border-radius: 50%;
-  background: var(--color-text-secondary);
-  transition: transform var(--duration-fast) var(--easing-standard);
-}
-
-.switch[data-state="checked"] .switch-thumb {
-  background: var(--color-on-accent);
-  transform: translateX(20px);
 }
 
 .list {
@@ -378,7 +305,7 @@ async function run(ext: Extension, what: ExtensionAction) {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
@@ -391,5 +318,9 @@ async function run(ext: Extension, what: ExtensionAction) {
 
 .muted {
   color: var(--color-text-tertiary);
+}
+
+.tabs {
+  flex: 1;
 }
 </style>

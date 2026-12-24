@@ -6,14 +6,15 @@ import {
   useStartLibraryUpdate,
   useStopLibraryUpdate,
 } from "../composables/useLibraryUpdates";
+import AppIcon from "./AppIcon.vue";
 import ErrorNotice from "./ErrorNotice.vue";
 
 /**
- * "Update library", in the Library's toolbar and on the Updates page: checks the kind's library for
- * new episodes or chapters (the categories flagged for updates), or with `category` only that category, whatever its
- * flag. While a check runs (of either kind, scheduled too) it shows how far it got and Stop.
+ * "Update library", in the top bar on the Library and Updates pages: checks the kind's library for new episodes or
+ * chapters (the categories flagged for updates). `run` with a category's id checks only that one, whatever its flag
+ * (the Library's menu). While a check runs (of either kind, scheduled too) it shows how far it got and Stop.
  */
-const props = defineProps<{ kind: MediaKind; category?: { id: number; name: string } | null }>();
+const props = defineProps<{ kind: MediaKind }>();
 
 const check = useLibraryCheck();
 const start = useStartLibraryUpdate();
@@ -30,6 +31,7 @@ function run(categoryId?: number) {
   stop.reset();
   start.mutate({ kind: props.kind, categoryId });
 }
+defineExpose({ run });
 </script>
 
 <template>
@@ -51,24 +53,14 @@ function run(categoryId?: number) {
     <template v-else>
       <button
         type="button"
-        class="btn"
+        class="btn btn-tonal"
         data-action="update-library"
         :disabled="start.isPending.value || !check.isSuccess.value"
         title="Check the library's sources for new episodes and chapters"
         @click="run()"
       >
+        <AppIcon name="refresh" :size="18" />
         Update library
-      </button>
-      <button
-        v-if="category"
-        type="button"
-        class="btn"
-        data-action="update-category"
-        :disabled="start.isPending.value || !check.isSuccess.value"
-        :title="`Check only ${category.name}, whatever its update setting`"
-        @click="run(category.id)"
-      >
-        Update {{ category.name }}
       </button>
     </template>
     <ErrorNotice
@@ -82,17 +74,23 @@ function run(categoryId?: number) {
 
 <style scoped>
 .update {
+  position: relative;
   display: inline-flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
 
 .update-error {
-  flex-basis: 100%;
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: 30;
+  width: 360px;
+  box-shadow: var(--shadow-flyout);
 }
 
 .muted {
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
 }
 </style>

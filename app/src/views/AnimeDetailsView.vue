@@ -9,11 +9,15 @@ import { useBackendStore } from "../stores/backend";
 import type { EntrySummary } from "../api/types";
 import { useDetailsPage } from "../composables/useDetailsPage";
 import { useAnime, useEpisodes, useRefreshAnime, useSeasons } from "../composables/useEntries";
+import { resumeEpisode } from "../utils/progress";
+import AppIcon from "../components/AppIcon.vue";
+import DetailsPanels from "../components/DetailsPanels.vue";
 import EntryCategoriesButton from "../components/EntryCategoriesButton.vue";
 import EntryHeader from "../components/EntryHeader.vue";
 import EpisodeList from "../components/EpisodeList.vue";
 import ErrorNotice from "../components/ErrorNotice.vue";
 import MediaCard from "../components/MediaCard.vue";
+import LibraryButton from "../components/LibraryButton.vue";
 import PageLayout from "../components/PageLayout.vue";
 import VirtualGrid from "../components/VirtualGrid.vue";
 
@@ -21,6 +25,8 @@ import VirtualGrid from "../components/VirtualGrid.vue";
  * An anime's details: the stored entry with its episodes, or, for a `Seasons` entry, its seasons
  * (entries of their own, linking to their details). Refreshed from the source by the button, and by itself the first
  * time an entry that was never fetched is opened; a source's failure is shown above the stored data, which stays.
+ *
+ * "Start watching" / "Continue" plays the episode to go on with, as its Play button does.
  *
  * `?play=<episodeId>` (History's Resume) opens that episode's picker once the list has it, and is then
  * dropped from the URL so a reload doesn't open it again.
@@ -85,6 +91,10 @@ async function watchInApp() {
   }
 }
 
+// The main button plays through the episode list, which knows downloads, the picker and where an episode stopped
+const episodeList = ref<InstanceType<typeof EpisodeList> | null>(null);
+const resume = computed(() => resumeEpisode(episodes.data.value ?? []));
+
 const notStored = computed(
   () => isApiError(anime.error.value) && anime.error.value.code === "NOT_FOUND",
 );
@@ -101,7 +111,7 @@ const seasonCards = computed<EntrySummary[]>(() =>
 </script>
 
 <template>
-  <PageLayout :title="entry ? undefined : 'Anime'" fill back="/library">
+  <PageLayout :title="entry ? undefined : 'Anime'" fill>
     <div v-if="notStored" class="notice" data-testid="not-stored">
       <p>This anime isn't stored. Open it from a source in Browse.</p>
       <RouterLink to="/browse">Browse your anime sources</RouterLink>
@@ -115,64 +125,81 @@ const seasonCards = computed<EntrySummary[]>(() =>
       {{ backend.ready ? "Loading…" : "Waiting for the backend…" }}
     </p>
 
-    <template v-else>
-      <EntryHeader
-        :entry="entry"
-        :source-name="page.sourceName.value"
-        :source-link="page.sourceLink.value"
-      >
-        <template #context>
-          <p v-if="entry.parentId" class="muted context" data-testid="season-of">
-            <span v-if="entry.seasonNumber >= 0">Season {{ entry.seasonNumber }} of </span>
-            <span v-else>A season of </span>
-            <RouterLink :to="`/anime/${entry.parentId}`">{{
-              parent.data.value?.title ?? "its series"
-            }}</RouterLink>
-          </p>
-        </template>
-        <template #actions>
-          <button
-            type="button"
-            :class="entry.inLibrary ? 'btn' : 'btn btn-accent'"
-            :disabled="page.libraryPending.value"
-            data-action="library"
-            @click="page.toggleLibrary()"
-          >
-            {{ entry.inLibrary ? "Remove from library" : "Add to library" }}
-          </button>
-          <EntryCategoriesButton v-if="entry.inLibrary" :id="id" kind="anime" />
-          <RouterLink
-            v-if="entry.inLibrary"
-            class="btn"
-            :to="`/anime/${id}/migrate`"
-            data-action="migrate"
-            title="Move this anime to another source"
-          >
-            Migrate
-          </RouterLink>
-          <button
-            type="button"
-            class="btn"
-            :disabled="!page.usable.value || page.refreshing.value"
-            data-action="refresh"
-            @click="page.refreshNow()"
-          >
-            {{ page.refreshing.value ? "Refreshing…" : "Refresh" }}
-          </button>
-          <button
-            v-if="separateSession"
-            type="button"
-            class="btn"
-            :disabled="moving"
-            data-action="watch-in-app"
-            title="Continue this episode in the Madoyomi window, from where it is"
-            @click="watchInApp()"
-          >
-            {{ moving ? "Moving…" : "Watch in Madoyomi" }}
-          </button>
-          <span v-if="entry.inLibrary" class="badge ok" data-testid="in-library">In library</span>
-        </template>
-      </EntryHeader>
+    <DetailsPanels v-else>
+      <template #info>
+        <EntryHeader
+          :entry="entry"
+          :source-name="page.sourceName.value"
+          :source-link="page.sourceLink.value"
+        >
+          <template #context>
+            <p v-if="entry.parentId" class="muted context" data-testid="season-of">
+              <span v-if="entry.seasonNumber >= 0">Season {{ entry.seasonNumber }} of </span>
+              <span v-else>A season of </span>
+              <RouterLink :to="`/anime/${entry.parentId}`">{{
+                parent.data.value?.title ?? "its series"
+              }}</RouterLink>
+            </p>
+          </template>
+          <template v-if="resume" #primary>
+            <button
+              type="button"
+              class="btn btn-accent"
+              data-action="resume"
+              :title="resume.episode.name"
+              @click="episodeList?.play(resume.episode.id)"
+            >
+              <AppIcon name="play" :size="18" />
+              <span class="ellipsis">{{
+                resume.started ? `Continue: ${resume.episode.name}` : "Start watching"
+              }}</span>
+            </button>
+          </template>
+          <template #actions>
+            <LibraryButton
+              :in-library="entry.inLibrary"
+              :main="!resume"
+              :disabled="page.libraryPending.value"
+              @toggle="page.toggleLibrary()"
+            />
+            <EntryCategoriesButton v-if="entry.inLibrary" :id="id" kind="anime" />
+            <RouterLink
+              v-if="entry.inLibrary"
+              class="btn btn-icon"
+              :to="`/anime/${id}/migrate`"
+              data-action="migrate"
+              title="Migrate: move this anime to another source"
+            >
+              <AppIcon name="swap" />
+              <span class="sr-only">Migrate</span>
+            </RouterLink>
+            <button
+              type="button"
+              class="btn btn-icon"
+              :disabled="!page.usable.value || page.refreshing.value"
+              data-action="refresh"
+              :title="`Refresh from ${page.sourceName.value}`"
+              @click="page.refreshNow()"
+            >
+              <AppIcon name="refresh" :class="{ spinning: page.refreshing.value }" />
+              <span class="sr-only">{{
+                page.refreshing.value ? "Refreshing\u2026" : "Refresh"
+              }}</span>
+            </button>
+            <button
+              v-if="separateSession"
+              type="button"
+              class="btn"
+              :disabled="moving"
+              data-action="watch-in-app"
+              title="Continue this episode in the Madoyomi window, from where it is"
+              @click="watchInApp()"
+            >
+              {{ moving ? "Moving\u2026" : "Watch in Madoyomi" }}
+            </button>
+          </template>
+        </EntryHeader>
+      </template>
 
       <div class="notices">
         <ErrorNotice
@@ -262,6 +289,7 @@ const seasonCards = computed<EntrySummary[]>(() =>
         </p>
         <EpisodeList
           v-else
+          ref="episodeList"
           class="list"
           :anime-id="id"
           :episodes="episodes.data.value ?? []"
@@ -271,7 +299,7 @@ const seasonCards = computed<EntrySummary[]>(() =>
           @play-opened="onPlayOpened"
         />
       </section>
-    </template>
+    </DetailsPanels>
   </PageLayout>
   <!-- the player view (/anime/:id/watch): over this page, which stays mounted under it -->
   <RouterView />
@@ -291,6 +319,9 @@ const seasonCards = computed<EntrySummary[]>(() =>
   display: grid;
   justify-items: start;
   gap: var(--space-2);
+  padding: 14px 18px;
+  border-radius: var(--radius-md);
+  background: var(--color-fill);
 }
 
 .notice p,
@@ -308,8 +339,9 @@ const seasonCards = computed<EntrySummary[]>(() =>
 
 .children {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-height: 0;
 }
 
@@ -317,5 +349,31 @@ const seasonCards = computed<EntrySummary[]>(() =>
 .grid {
   flex: 1;
   min-height: 0;
+}
+
+.children > .muted {
+  padding: 0 var(--space-2);
+}
+
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spinning {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinning {
+    animation: none;
+  }
 }
 </style>

@@ -66,9 +66,8 @@ function opened(item: UpdatesItem) {
 
 <template>
   <PageLayout title="Updates" :subtitle="subtitle || `New ${what} in your ${kind} library`">
-    <template #actions>
+    <template v-if="marks.total.value > 0" #actions>
       <button
-        v-if="marks.total.value > 0"
         type="button"
         class="btn"
         data-action="mark-all-seen"
@@ -78,6 +77,8 @@ function opened(item: UpdatesItem) {
       >
         Mark all seen
       </button>
+    </template>
+    <template #top>
       <LibraryUpdateButton :kind="kind" />
     </template>
 
@@ -109,7 +110,7 @@ function opened(item: UpdatesItem) {
         Update library checks the sources of your library's {{ kind }} for new {{ what }}; they show
         up here. Settings &rarr; Updates can run it on a schedule or when Madoyomi opens.
       </p>
-      <RouterLink to="/settings" class="btn">Update settings</RouterLink>
+      <RouterLink to="/settings#settings-updates" class="btn">Update settings</RouterLink>
     </div>
     <div v-else class="days" data-testid="updates">
       <section v-for="day in days" :key="day.key" class="day" data-testid="updates-day">
@@ -140,23 +141,23 @@ function opened(item: UpdatesItem) {
 <style scoped>
 .days {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-5);
 }
 
 .day {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .day-label {
   margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-body);
+  font-size: var(--font-size-body-large);
   font-weight: var(--font-weight-semibold);
 }
 
 .rows {
   display: grid;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -168,10 +169,9 @@ function opened(item: UpdatesItem) {
 
 .failures {
   max-width: 900px;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
+  padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
+  background: var(--color-fill);
 }
 
 .failures summary {

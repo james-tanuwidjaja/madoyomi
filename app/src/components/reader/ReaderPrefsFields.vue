@@ -261,7 +261,7 @@ const value = (e: Event) => (e.target as HTMLSelectElement | HTMLInputElement).v
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: var(--space-3) var(--space-4);
+  padding: 14px 20px;
 }
 
 .row + .row {
@@ -309,12 +309,5 @@ const value = (e: Event) => (e.target as HTMLSelectElement | HTMLInputElement).v
   min-width: 8ch;
   font-variant-numeric: tabular-nums;
   text-align: right;
-}
-
-.check {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  accent-color: var(--color-accent);
 }
 </style>

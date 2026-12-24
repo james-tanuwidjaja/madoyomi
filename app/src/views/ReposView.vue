@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { RouterLink } from "vue-router";
 import {
   AlertDialogCancel,
   AlertDialogContent,
@@ -133,10 +132,9 @@ function describe(e: RealtimeEvent): string {
     back="/extensions"
   >
     <template #actions>
-      <RouterLink to="/extensions" class="btn">Extensions</RouterLink>
       <button
         type="button"
-        class="btn btn-accent"
+        class="btn"
         data-action="refresh-repos"
         :disabled="refreshing.size > 0 || !stores.data.value?.length"
         @click="refresh.mutate(undefined)"
@@ -342,11 +340,10 @@ p {
 
 .add {
   display: grid;
-  gap: var(--space-2);
-  padding: var(--space-4);
+  gap: var(--space-3);
+  padding: 20px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
+  border-radius: 24px;
 }
 
 .add-row {
@@ -402,7 +399,7 @@ p {
 .list,
 .event-list {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -412,10 +409,9 @@ p {
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  padding: var(--space-3) var(--space-4);
+  padding: 14px 14px 14px 18px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
 }
 
 .row-main {

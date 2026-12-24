@@ -5,7 +5,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { useBackendStore } from "../stores/backend";
 import { useEventsStore } from "../stores/events";
 
-/** The sidebar's footer: the app version, the backend's version and address, and the event connection. */
+/** The foot of Settings: the app version, the backend's version and address, and the event connection. */
 const version = ref<string | null>(null);
 const backend = useBackendStore();
 const events = useEventsStore();
@@ -53,9 +53,10 @@ onMounted(async () => {
 
 <style scoped>
 .shell-footer {
-  display: grid;
-  gap: 2px;
-  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  padding: 0 24px;
   color: var(--color-text-tertiary);
   font-size: var(--font-size-caption);
 }

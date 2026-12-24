@@ -7,7 +7,7 @@ import VirtualGrid from "../VirtualGrid.vue";
 /*
  * jsdom has no layout: the grid reads its scroll area's clientWidth (the columns) and clientHeight (the viewport),
  * the virtualizer each row's offsetHeight, and the end check scrollHeight. All are stubbed: an 800 x 600 area, cards
- * at least 150 px wide with 12 px gaps (5 columns), 300 px rows.
+ * at least 150 px wide with 20 px gaps (4 columns), 300 px rows.
  */
 const WIDTH = 800;
 const VIEWPORT = 600;
@@ -67,9 +67,9 @@ describe("VirtualGrid", () => {
   it("fits as many columns as the width allows", async () => {
     mountGrid(10);
     await flushPromises();
-    // (800 + 12) / (150 + 12) = 5.01
-    expect(grid().attributes("data-columns")).toBe("5");
-    expect(grid().find(".grid").attributes("style")).toContain("repeat(5, minmax(0, 1fr))");
+    // (800 + 20) / (150 + 20) = 4.8
+    expect(grid().attributes("data-columns")).toBe("4");
+    expect(grid().find(".grid").attributes("style")).toContain("repeat(4, minmax(0, 1fr))");
 
     await wrapper.setProps({ minItemWidth: 250 });
     expect(grid().attributes("data-columns")).toBe("3");
@@ -85,17 +85,17 @@ describe("VirtualGrid", () => {
   });
 
   it("renders only the rows in view of a long list, and the rest as it scrolls", async () => {
-    // an estimate that matches the stubbed rows (plus the 12 px gap), so positions are exact
-    mountGrid(1000, { estimateItemHeight: () => ROW - 12 });
+    // an estimate that matches the stubbed rows (plus the 20 px gap), so positions are exact
+    mountGrid(1000, { estimateItemHeight: () => ROW - 20 });
     await flushPromises();
 
     expect(grid().attributes("data-virtual")).toBe("on");
-    // 200 rows of 5; 600 / 300 = 2 rows in view, plus 1 overscan
+    // 250 rows of 4; 600 / 300 = 2 rows in view, plus 1 overscan
     const first = rendered();
     expect(first[0]).toBe("Entry 0");
     expect(first.length).toBeGreaterThan(0);
-    expect(first.length).toBeLessThanOrEqual(4 * 5);
-    expect(wrapper.find(".sizer").attributes("style")).toContain(`height: ${200 * ROW}px`);
+    expect(first.length).toBeLessThanOrEqual(4 * 4);
+    expect(wrapper.find(".sizer").attributes("style")).toContain(`height: ${250 * ROW}px`);
 
     const el = grid().element as HTMLElement;
     el.scrollTop = 100 * ROW;
@@ -103,10 +103,10 @@ describe("VirtualGrid", () => {
     await flushPromises();
 
     const later = rendered();
-    expect(later).toContain("Entry 500");
+    expect(later).toContain("Entry 400");
     expect(later).not.toContain("Entry 0");
     // whole rows: a multiple of the columns
-    expect(later.length % 5).toBe(0);
+    expect(later.length % 4).toBe(0);
   });
 
   it("emits end-reached near the end, and when the items don't fill the view", async () => {

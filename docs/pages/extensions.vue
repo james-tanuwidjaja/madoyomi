@@ -7,13 +7,13 @@
   <Heading id="install-an-extension">Install an extension</Heading>
   <Steps>
     <Step>
-      Open <Ui>Extensions</Ui> in the sidebar. Use the <Ui>Anime</Ui> / <Ui>Manga</Ui> switch at the
-      top of the sidebar to see each kind's extensions.
+      Open <Ui>Extensions</Ui>. Use the <Ui>Anime</Ui> / <Ui>Manga</Ui> switch at the top left to
+      see each kind's extensions.
     </Step>
     <Step>
       The <Ui>Available</Ui> tab lists what your repos offer. Narrow it down with:
       <ul>
-        <li><Ui>Search by name or package</Ui>,</li>
+        <li>the search box at the top (<Ui>Search by name or package</Ui>),</li>
         <li>the language list (<Ui>Any language</Ui> by default),</li>
         <li><Ui>Show 18+</Ui>, off by default, which also lists extensions for adult content.</li>
       </ul>

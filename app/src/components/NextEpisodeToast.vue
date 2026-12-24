@@ -50,9 +50,9 @@ const emit = defineEmits<{ play: []; cancel: [] }>();
   align-items: center;
   gap: var(--space-4);
   max-width: min(480px, calc(100vw - 2 * var(--space-5)));
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-3) var(--space-3) 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
   background: var(--color-surface-raised);
   box-shadow: var(--shadow-flyout);
 }

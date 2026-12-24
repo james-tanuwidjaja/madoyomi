@@ -25,6 +25,8 @@ const VARIABLES = [
   "--color-accent",
   "--color-accent-hover",
   "--color-on-accent",
+  "--color-accent-text",
+  "--color-accent-soft",
 ];
 const SURFACES = VARIABLES.slice(0, 4);
 
@@ -129,7 +131,7 @@ describe("the colour themes", () => {
   });
 
   it("is pure black in Midnight's dark version, and the default in its light one", () => {
-    // the pages lie on the surface, the sidebar on the background
+    // the pages lie on the surface, the rail on the background
     expect(resolved("midnight", "dark")["--color-bg"]).toBe("#000000");
     expect(resolved("midnight", "dark")["--color-surface"]).toBe("#000000");
     expect(resolved("midnight", "dark")["--color-accent"]).toBe(base.dark["--color-accent"]);
@@ -151,13 +153,13 @@ describe.each(COLOR_THEMES)("$name's contrast", ({ id }) => {
       }
     });
 
-    it("reads on accent buttons, and accent links read on the page", () => {
+    it("reads on accent buttons, and accent text reads on the page and on its tint", () => {
       for (const accent of ["--color-accent", "--color-accent-hover"])
         expect(contrast(vars["--color-on-accent"]!, paint(vars[accent]!))).toBeGreaterThanOrEqual(
           4.5,
         );
-      for (const surface of SURFACES)
-        expect(contrast(vars["--color-accent"]!, paint(vars[surface]!))).toBeGreaterThanOrEqual(
+      for (const under of [...SURFACES, "--color-accent-soft"])
+        expect(contrast(vars["--color-accent-text"]!, paint(vars[under]!))).toBeGreaterThanOrEqual(
           4.5,
         );
     });

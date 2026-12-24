@@ -6,6 +6,13 @@ While pull requests come in, each change a user would notice gets a line under *
 
 ## Unreleased
 
+- A new look for the whole app: rounder corners, softer borders, more space, and buttons, cards, menus and dialogs that share one style. The colour themes are tuned to match it.
+- The sidebar is now a slim bar of icons. The Anime / Manga switch, the search box and the page's main button (Update library, Repos) are in a bar at the top.
+- A title's page has two parts: its cover, buttons and description on the left, and its episodes or chapters on the right. The button that adds a title now says In library once it's added; point at it to remove the title. An anime's page has a Start watching or Continue button, as a manga's does.
+- In the Library, the filters are behind a button beside the sort, and Select, Categories and Update (category) are in the … menu next to it.
+- Settings shows one section at a time, with a button for each at the top. Madoyomi's version and its backend's status moved from the sidebar to the foot of Settings.
+- Help, at the bottom left, opens the user guide in your browser at the page about what you're looking at. The user guide has the new look too.
+
 ## 0.6.0
 
 - Colour themes (Settings → General): Midnight, Plum, Lagoon, Camellia, Indigo and Graphite, besides the default. Each has a dark and a light version, so following Windows' dark or light mode keeps working. Midnight's dark version is pure black, for OLED screens.

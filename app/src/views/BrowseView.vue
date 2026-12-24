@@ -15,6 +15,7 @@ import {
   sourceAccess,
   sourceSections,
 } from "../utils/sources";
+import AppIcon from "../components/AppIcon.vue";
 import BrowseTabs from "../components/BrowseTabs.vue";
 import PageLayout from "../components/PageLayout.vue";
 import ErrorNotice from "../components/ErrorNotice.vue";
@@ -43,9 +44,9 @@ const noExtension = computed(() =>
 </script>
 
 <template>
-  <PageLayout title="Browse" :subtitle="`Your ${mediaKind.kind} sources`">
+  <PageLayout title="Browse" :subtitle="`Your ${mediaKind.kind} sources`" hide-title>
+    <template #search><GlobalSearchBox :kind="mediaKind.kind" /></template>
     <BrowseTabs current="sources" />
-    <GlobalSearchBox :kind="mediaKind.kind" />
     <ErrorNotice
       v-if="sources.isError.value"
       :error="sources.error.value"
@@ -87,8 +88,8 @@ const noExtension = computed(() =>
                 class="icon"
                 :src="api.assetUrl(s.iconUrl) ?? undefined"
                 alt=""
-                width="32"
-                height="32"
+                width="40"
+                height="40"
                 loading="lazy"
               />
               <span v-else class="icon icon-fallback" aria-hidden="true">
@@ -123,23 +124,23 @@ const noExtension = computed(() =>
             <RouterLink
               v-if="s.isConfigurable === true && canBrowse(sourceAccess(s))"
               :to="`/settings/source/${s.id}`"
-              class="pin"
+              class="btn btn-plain btn-icon"
               data-action="source-settings"
               :aria-label="`${s.name} settings`"
               title="Settings"
             >
-              ⚙
+              <AppIcon name="settings" />
             </RouterLink>
             <button
               type="button"
-              class="pin"
+              class="btn btn-plain btn-icon pin"
               data-action="pin"
               :aria-pressed="pinned.isPinned(mediaKind.kind, s.id)"
               :aria-label="`${pinned.isPinned(mediaKind.kind, s.id) ? 'Unpin' : 'Pin'} ${s.name}`"
               :title="pinned.isPinned(mediaKind.kind, s.id) ? 'Unpin' : 'Pin to the top'"
               @click="pinned.toggle(mediaKind.kind, s.id)"
             >
-              {{ pinned.isPinned(mediaKind.kind, s.id) ? "★" : "☆" }}
+              <AppIcon name="star" :filled="pinned.isPinned(mediaKind.kind, s.id)" />
             </button>
           </li>
         </ul>
@@ -150,15 +151,14 @@ const noExtension = computed(() =>
 
 <style scoped>
 .group h2 {
-  margin: 0 0 var(--space-2);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-body);
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-body-large);
   font-weight: var(--font-weight-semibold);
 }
 
 .list {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -168,10 +168,11 @@ const noExtension = computed(() =>
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding-right: var(--space-2);
+  min-height: 64px;
+  padding-right: var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
+  transition: background-color var(--duration-fast) var(--easing-standard);
 }
 
 .row:hover {
@@ -182,9 +183,10 @@ const noExtension = computed(() =>
   display: flex;
   flex: 1;
   align-items: center;
-  gap: var(--space-3);
+  gap: 14px;
   min-width: 0;
-  padding: var(--space-2) var(--space-3);
+  padding: 10px 14px;
+  border-radius: inherit;
   color: var(--color-text);
   text-decoration: none;
 }
@@ -196,16 +198,17 @@ const noExtension = computed(() =>
 
 .icon {
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   border-radius: var(--radius-sm);
 }
 
 .icon-fallback {
   display: grid;
   place-items: center;
-  background: var(--color-surface-sunken);
+  background: var(--color-fill);
   color: var(--color-text-secondary);
+  font-weight: var(--font-weight-semibold);
 }
 
 .row-main {
@@ -219,34 +222,16 @@ const noExtension = computed(() =>
   font-size: var(--font-size-caption);
 }
 
-.pin {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--control-height);
-  height: var(--control-height);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--color-text-secondary);
-  font-size: 18px;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.pin:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-text);
-}
-
 .pin[aria-pressed="true"] {
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 
 .muted {
   margin: 0;
   color: var(--color-text-tertiary);
+}
+
+.row-title {
+  font-weight: var(--font-weight-semibold);
 }
 </style>

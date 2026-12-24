@@ -29,8 +29,7 @@ const info = computed(() => describeError(props.error));
   display: grid;
   justify-items: start;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
+  padding: 14px 18px;
   border-radius: var(--radius-md);
   background: var(--color-danger-surface);
 }

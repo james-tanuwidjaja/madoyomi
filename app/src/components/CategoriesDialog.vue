@@ -19,6 +19,7 @@ import {
 } from "../composables/useCategories";
 import { categoryNameError, entriesIn } from "../utils/categories";
 import { formatCount } from "../utils/format";
+import AppIcon from "./AppIcon.vue";
 import ErrorNotice from "./ErrorNotice.vue";
 
 /*
@@ -151,10 +152,20 @@ async function confirmDelete(c: LibraryCategory) {
   <DialogRoot v-model:open="open">
     <DialogPortal>
       <DialogOverlay class="dialog-overlay" />
-      <DialogContent class="dialog wide" data-testid="categories-dialog">
-        <DialogTitle class="dialog-title"
-          >{{ kind === "anime" ? "Anime" : "Manga" }} categories</DialogTitle
-        >
+      <DialogContent class="sheet wide" data-testid="categories-dialog">
+        <header class="sheet-header">
+          <DialogTitle class="dialog-title"
+            >{{ kind === "anime" ? "Anime" : "Manga" }} categories</DialogTitle
+          >
+          <DialogClose
+            class="btn btn-icon"
+            aria-label="Close"
+            title="Close"
+            data-action="close-categories"
+          >
+            <AppIcon name="close" :size="18" />
+          </DialogClose>
+        </header>
         <DialogDescription class="dialog-description">
           Changes are saved at once. Entries in no category are in Default.
         </DialogDescription>
@@ -187,177 +198,186 @@ async function confirmDelete(c: LibraryCategory) {
           {{ newError }}
         </p>
 
-        <ErrorNotice
-          v-if="categories.isError.value"
-          title="Couldn't load the categories"
-          :error="categories.error.value"
-          @retry="categories.refetch()"
-        />
-        <p v-else-if="categories.isPending.value" class="muted">Loading…</p>
-        <p v-else-if="list.length === 0" class="muted" data-testid="categories-none">
-          No categories yet. With one, the Library shows a tab per category.
-        </p>
-        <ol v-else class="rows" data-testid="category-rows">
-          <li
-            v-for="(c, i) in list"
-            :key="c.id"
-            class="row"
-            :data-id="c.id"
-            data-testid="category-row"
-          >
-            <template v-if="confirmingDelete === c.id">
-              <span class="grow" data-testid="delete-question">
-                Delete “{{ c.name }}”?
-                <span class="muted">
-                  {{
-                    countIn(c)
-                      ? `Its ${formatCount(countIn(c), "entry goes", "entries go")} to Default unless in another category.`
-                      : "It has no entries."
-                  }}
+        <div class="sheet-body body">
+          <ErrorNotice
+            v-if="categories.isError.value"
+            title="Couldn't load the categories"
+            :error="categories.error.value"
+            @retry="categories.refetch()"
+          />
+          <p v-else-if="categories.isPending.value" class="muted">Loading&hellip;</p>
+          <p v-else-if="list.length === 0" class="muted" data-testid="categories-none">
+            No categories yet. With one, the Library shows a tab per category.
+          </p>
+          <ol v-else class="rows" data-testid="category-rows">
+            <li
+              v-for="(c, i) in list"
+              :key="c.id"
+              class="row"
+              :data-id="c.id"
+              data-testid="category-row"
+            >
+              <template v-if="confirmingDelete === c.id">
+                <span class="grow" data-testid="delete-question">
+                  Delete &ldquo;{{ c.name }}&rdquo;?
+                  <span class="muted">
+                    {{
+                      countIn(c)
+                        ? `Its ${formatCount(countIn(c), "entry goes", "entries go")} to Default unless in another category.`
+                        : "It has no entries."
+                    }}
+                  </span>
                 </span>
-              </span>
-              <button
-                type="button"
-                class="btn danger"
-                data-action="confirm-delete"
-                :disabled="remove.isPending.value"
-                @click="confirmDelete(c)"
-              >
-                Delete
-              </button>
-              <button type="button" class="btn" data-action="keep" @click="confirmingDelete = null">
-                Keep
-              </button>
-            </template>
-            <template v-else>
-              <form v-if="editing === c.id" class="grow rename" @submit.prevent="saveRename(c)">
-                <input
-                  :ref="(el) => (rowInputs[c.id] = el as HTMLInputElement | null)"
-                  v-model="editName"
-                  class="field"
-                  type="text"
-                  maxlength="64"
-                  :aria-label="`Rename ${c.name}`"
-                  data-testid="rename-field"
-                  @keydown.esc.stop.prevent="editing = null"
-                />
                 <button
-                  type="submit"
-                  class="btn"
-                  data-action="save-rename"
-                  :disabled="!!editError || update.isPending.value"
+                  type="button"
+                  class="btn btn-small danger"
+                  data-action="confirm-delete"
+                  :disabled="remove.isPending.value"
+                  @click="confirmDelete(c)"
                 >
-                  Save
+                  Delete
                 </button>
-                <span v-if="editError" class="field-error" data-testid="rename-error">{{
-                  editError
-                }}</span>
-              </form>
-              <span v-else class="grow name">
-                <span data-testid="category-name">{{ c.name }}</span>
-                <span class="muted count">{{ countIn(c).toLocaleString("en-US") }}</span>
-              </span>
-              <label class="flag" :title="'New library entries go into it'">
-                <input
-                  type="checkbox"
-                  :checked="c.default"
-                  data-testid="category-default"
-                  @change="toggleNewEntries(c)"
-                />
-                New entries
-              </label>
-              <label class="flag" title="Update library and the schedule check its entries">
-                <input
-                  type="checkbox"
-                  :checked="flagOn(c.includeInUpdate)"
-                  data-testid="category-updates"
-                  @change="toggleFlag(c, 'includeInUpdate')"
-                />
-                Updates
-              </label>
-              <label class="flag" :title="downloadsTitle">
-                <input
-                  type="checkbox"
-                  :checked="flagOn(c.includeInDownload)"
-                  data-testid="category-downloads"
-                  @change="toggleFlag(c, 'includeInDownload')"
-                />
-                Downloads
-              </label>
-              <button
-                type="button"
-                class="btn icon"
-                :aria-label="`Move ${c.name} up`"
-                data-action="move-up"
-                :disabled="i === 0"
-                @click="moveBy(c, -1)"
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                class="btn icon"
-                :aria-label="`Move ${c.name} down`"
-                data-action="move-down"
-                :disabled="i === list.length - 1"
-                @click="moveBy(c, 1)"
-              >
-                ↓
-              </button>
-              <button
-                v-if="editing !== c.id"
-                type="button"
-                class="btn"
-                data-action="rename"
-                @click="startRename(c)"
-              >
-                Rename
-              </button>
-              <button
-                type="button"
-                class="btn"
-                data-action="delete"
-                @click="
-                  confirmingDelete = c.id;
-                  editing = null;
-                "
-              >
-                Delete
-              </button>
-            </template>
-          </li>
-        </ol>
+                <button
+                  type="button"
+                  class="btn btn-small"
+                  data-action="keep"
+                  @click="confirmingDelete = null"
+                >
+                  Keep
+                </button>
+              </template>
+              <template v-else>
+                <form v-if="editing === c.id" class="grow rename" @submit.prevent="saveRename(c)">
+                  <input
+                    :ref="(el) => (rowInputs[c.id] = el as HTMLInputElement | null)"
+                    v-model="editName"
+                    class="field"
+                    type="text"
+                    maxlength="64"
+                    :aria-label="`Rename ${c.name}`"
+                    data-testid="rename-field"
+                    @keydown.esc.stop.prevent="editing = null"
+                  />
+                  <button
+                    type="submit"
+                    class="btn btn-small"
+                    data-action="save-rename"
+                    :disabled="!!editError || update.isPending.value"
+                  >
+                    Save
+                  </button>
+                  <span v-if="editError" class="field-error" data-testid="rename-error">{{
+                    editError
+                  }}</span>
+                </form>
+                <span v-else class="grow name">
+                  <span data-testid="category-name">{{ c.name }}</span>
+                  <span class="muted count">{{ countIn(c).toLocaleString("en-US") }}</span>
+                </span>
+                <label class="flag" :title="'New library entries go into it'">
+                  <input
+                    type="checkbox"
+                    :checked="c.default"
+                    data-testid="category-default"
+                    @change="toggleNewEntries(c)"
+                  />
+                  New entries
+                </label>
+                <label class="flag" title="Update library and the schedule check its entries">
+                  <input
+                    type="checkbox"
+                    :checked="flagOn(c.includeInUpdate)"
+                    data-testid="category-updates"
+                    @change="toggleFlag(c, 'includeInUpdate')"
+                  />
+                  Updates
+                </label>
+                <label class="flag" :title="downloadsTitle">
+                  <input
+                    type="checkbox"
+                    :checked="flagOn(c.includeInDownload)"
+                    data-testid="category-downloads"
+                    @change="toggleFlag(c, 'includeInDownload')"
+                  />
+                  Downloads
+                </label>
+                <button
+                  type="button"
+                  class="btn btn-small btn-plain btn-icon"
+                  :aria-label="`Move ${c.name} up`"
+                  title="Move up"
+                  data-action="move-up"
+                  :disabled="i === 0"
+                  @click="moveBy(c, -1)"
+                >
+                  <AppIcon name="up" :size="16" />
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-small btn-plain btn-icon"
+                  :aria-label="`Move ${c.name} down`"
+                  title="Move down"
+                  data-action="move-down"
+                  :disabled="i === list.length - 1"
+                  @click="moveBy(c, 1)"
+                >
+                  <AppIcon name="down" :size="16" />
+                </button>
+                <button
+                  v-if="editing !== c.id"
+                  type="button"
+                  class="btn btn-small btn-plain btn-icon"
+                  :aria-label="`Rename ${c.name}`"
+                  title="Rename"
+                  data-action="rename"
+                  @click="startRename(c)"
+                >
+                  <AppIcon name="edit" :size="16" />
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-small btn-plain btn-icon"
+                  :aria-label="`Delete ${c.name}`"
+                  title="Delete"
+                  data-action="delete"
+                  @click="
+                    confirmingDelete = c.id;
+                    editing = null;
+                  "
+                >
+                  <AppIcon name="trash" :size="16" />
+                </button>
+              </template>
+            </li>
+          </ol>
 
-        <div v-if="defaultCategory" class="row" data-testid="default-category-row">
-          <span class="grow name">
-            <span>{{ defaultCategory.name }}</span>
-            <span class="muted count">entries in no category</span>
-          </span>
-          <label class="flag" title="Update library and the schedule check its entries">
-            <input
-              type="checkbox"
-              :checked="flagOn(defaultCategory.includeInUpdate)"
-              data-testid="default-updates"
-              @change="toggleFlag(defaultCategory, 'includeInUpdate')"
-            />
-            Updates
-          </label>
-          <label class="flag" :title="downloadsTitle">
-            <input
-              type="checkbox"
-              :checked="flagOn(defaultCategory.includeInDownload)"
-              data-testid="default-downloads"
-              @change="toggleFlag(defaultCategory, 'includeInDownload')"
-            />
-            Downloads
-          </label>
+          <div v-if="defaultCategory" class="row" data-testid="default-category-row">
+            <span class="grow name">
+              <span>{{ defaultCategory.name }}</span>
+              <span class="muted count">entries in no category</span>
+            </span>
+            <label class="flag" title="Update library and the schedule check its entries">
+              <input
+                type="checkbox"
+                :checked="flagOn(defaultCategory.includeInUpdate)"
+                data-testid="default-updates"
+                @change="toggleFlag(defaultCategory, 'includeInUpdate')"
+              />
+              Updates
+            </label>
+            <label class="flag" :title="downloadsTitle">
+              <input
+                type="checkbox"
+                :checked="flagOn(defaultCategory.includeInDownload)"
+                data-testid="default-downloads"
+                @change="toggleFlag(defaultCategory, 'includeInDownload')"
+              />
+              Downloads
+            </label>
+          </div>
         </div>
 
         <ErrorNotice v-if="error" title="Couldn't save the change" :error="error" />
-
-        <div class="dialog-actions">
-          <DialogClose class="btn" data-action="close-categories">Close</DialogClose>
-        </div>
       </DialogContent>
     </DialogPortal>
   </DialogRoot>
@@ -365,7 +385,7 @@ async function confirmDelete(c: LibraryCategory) {
 
 <style scoped>
 .wide {
-  width: min(640px, calc(100vw - 2 * var(--space-6)));
+  width: min(660px, calc(100vw - 2 * var(--space-3)));
 }
 
 .new,
@@ -384,11 +404,9 @@ async function confirmDelete(c: LibraryCategory) {
 
 .rows {
   display: grid;
-  gap: var(--space-1);
-  max-height: 50vh;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
 }
 
@@ -396,16 +414,11 @@ async function confirmDelete(c: LibraryCategory) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
+  gap: 6px;
+  min-height: 56px;
+  padding: 8px 10px 8px 18px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-
-.grow {
-  flex: 1;
-  min-width: 0;
 }
 
 .name {
@@ -419,23 +432,23 @@ async function confirmDelete(c: LibraryCategory) {
   font-size: var(--font-size-caption);
 }
 
+.grow {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.row .btn-icon {
+  margin-left: -4px;
+}
+
 .flag {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: 6px;
+  margin-right: 6px;
   color: var(--color-text-secondary);
   font-size: var(--font-size-caption);
   white-space: nowrap;
-}
-
-.danger {
-  border-color: var(--color-danger);
-  color: var(--color-danger);
-}
-
-.icon {
-  min-width: 2rem;
-  padding-inline: var(--space-2);
 }
 
 .field-error {
@@ -447,5 +460,11 @@ async function confirmDelete(c: LibraryCategory) {
 .muted {
   margin: 0;
   color: var(--color-text-tertiary);
+}
+
+.body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
 }
 </style>

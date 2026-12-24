@@ -843,6 +843,11 @@ watch(
   gap: var(--space-3);
   max-width: 560px;
   padding: var(--space-5);
+
+  /* Buttons that read on the reader's own background, whatever the app's mode */
+  --color-text: var(--reader-fg, #fff);
+  --color-fill: color-mix(in srgb, var(--reader-fg, #fff) 10%, transparent);
+  --color-fill-hover: color-mix(in srgb, var(--reader-fg, #fff) 16%, transparent);
 }
 
 .muted {

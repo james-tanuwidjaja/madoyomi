@@ -1,6 +1,6 @@
 /*
- * The colour themes of Settings -> General (stores/theme.ts lists them), on top of tokens.css: each sets the accent and
- * a slight tint of the surfaces, for the light and the dark mode. Everything else (text, borders, danger, warning,
+ * The colour themes of Settings -> General (stores/theme.ts lists them), on top of tokens.css: each sets the accent
+ * (its fill, its text and its soft fill) and a slight tint of the surfaces, for the light and the dark mode. Everything else (text, borders, danger, warning,
  * success, focus) stays tokens.css's. They have their own file because the user guide site imports tokens.css and keeps
  * its own look.
  *
@@ -12,13 +12,15 @@
 
 /* The picker's preview of the default theme: tokens.css's own values (the app itself has no attribute for it). */
 .theme-preview[data-color-theme="default"] {
-  --color-bg: light-dark(#f3f3f3, #202020);
-  --color-surface: light-dark(#fbfbfb, #2b2b2b);
-  --color-surface-raised: light-dark(#ffffff, #323232);
-  --color-surface-sunken: light-dark(#ebebeb, #1c1c1c);
-  --color-accent: light-dark(#005fb8, #60cdff);
-  --color-accent-hover: light-dark(#196ebf, #5ab8e6);
-  --color-on-accent: light-dark(#ffffff, #000000);
+  --color-bg: light-dark(#f8f8f9, #18181b);
+  --color-surface: light-dark(#ffffff, #18181b);
+  --color-surface-raised: light-dark(#ffffff, #232327);
+  --color-surface-sunken: light-dark(#f1f1f3, #2a2a2f);
+  --color-accent: light-dark(#0a6cff, #0a6cff);
+  --color-accent-hover: light-dark(#0060ec, #0060ec);
+  --color-on-accent: light-dark(#ffffff, #ffffff);
+  --color-accent-text: light-dark(#0759d6, #80b8ff);
+  --color-accent-soft: light-dark(#e0ecff, #1c2f4c);
 }
 
 /*
@@ -27,66 +29,78 @@
  */
 :root[data-color-theme="midnight"],
 .theme-preview[data-color-theme="midnight"] {
-  --color-bg: light-dark(#f3f3f3, #000000);
-  --color-surface: light-dark(#fbfbfb, #000000);
-  --color-surface-raised: light-dark(#ffffff, #161616);
-  --color-surface-sunken: light-dark(#ebebeb, #0a0a0a);
-  --color-accent: light-dark(#005fb8, #60cdff);
-  --color-accent-hover: light-dark(#196ebf, #5ab8e6);
-  --color-on-accent: light-dark(#ffffff, #000000);
+  --color-bg: light-dark(#f8f8f9, #000000);
+  --color-surface: light-dark(#ffffff, #000000);
+  --color-surface-raised: light-dark(#ffffff, #17171a);
+  --color-surface-sunken: light-dark(#f1f1f3, #1c1c20);
+  --color-accent: light-dark(#0a6cff, #0a6cff);
+  --color-accent-hover: light-dark(#0060ec, #0060ec);
+  --color-on-accent: light-dark(#ffffff, #ffffff);
+  --color-accent-text: light-dark(#0759d6, #80b8ff);
+  --color-accent-soft: light-dark(#e0ecff, #12243f);
 }
 
 :root[data-color-theme="plum"],
 .theme-preview[data-color-theme="plum"] {
-  --color-bg: light-dark(#f5f2fa, #221e27);
-  --color-surface: light-dark(#fcfafe, #2d2933);
-  --color-surface-raised: light-dark(#ffffff, #343039);
-  --color-surface-sunken: light-dark(#ede9f2, #1e1a23);
+  --color-bg: light-dark(#f5f2fa, #1a1623);
+  --color-surface: light-dark(#fcfafe, #1a1623);
+  --color-surface-raised: light-dark(#ffffff, #25212e);
+  --color-surface-sunken: light-dark(#ede9f2, #2c2836);
   --color-accent: light-dark(#7238a5, #cfabf9);
   --color-accent-hover: light-dark(#7e49b0, #bb99e2);
   --color-on-accent: light-dark(#ffffff, #000000);
+  --color-accent-text: light-dark(#7238a5, #cfabf9);
+  --color-accent-soft: light-dark(#ede5f3, #3e344e);
 }
 
 :root[data-color-theme="lagoon"],
 .theme-preview[data-color-theme="lagoon"] {
-  --color-bg: light-dark(#ecf6f5, #172322);
-  --color-surface: light-dark(#f8fcfc, #222e2e);
-  --color-surface-raised: light-dark(#ffffff, #283434);
-  --color-surface-sunken: light-dark(#e4eded, #131f1e);
+  --color-bg: light-dark(#ecf6f5, #0f1b1e);
+  --color-surface: light-dark(#f8fcfc, #0f1b1e);
+  --color-surface-raised: light-dark(#ffffff, #192529);
+  --color-surface-sunken: light-dark(#e4eded, #202c31);
   --color-accent: light-dark(#016869, #6adacd);
   --color-accent-hover: light-dark(#247575, #5cc6b9);
   --color-on-accent: light-dark(#ffffff, #000000);
+  --color-accent-text: light-dark(#016869, #6adacd);
+  --color-accent-soft: light-dark(#deebec, #214141);
 }
 
 :root[data-color-theme="camellia"],
 .theme-preview[data-color-theme="camellia"] {
-  --color-bg: light-dark(#f9f1f4, #271d20);
-  --color-surface: light-dark(#fefafb, #32282c);
-  --color-surface-raised: light-dark(#ffffff, #392e32);
-  --color-surface-sunken: light-dark(#f1e8eb, #22191c);
+  --color-bg: light-dark(#f9f1f4, #1f151c);
+  --color-surface: light-dark(#fefafb, #1f151c);
+  --color-surface-raised: light-dark(#ffffff, #2a1f27);
+  --color-surface-sunken: light-dark(#f1e8eb, #31262f);
   --color-accent: light-dark(#a72a68, #f79ec5);
   --color-accent-hover: light-dark(#b43e75, #e08db2);
   --color-on-accent: light-dark(#ffffff, #000000);
+  --color-accent-text: light-dark(#a72a68, #f79ec5);
+  --color-accent-soft: light-dark(#f4e3eb, #4a303e);
 }
 
 :root[data-color-theme="indigo"],
 .theme-preview[data-color-theme="indigo"] {
-  --color-bg: light-dark(#f0f3fc, #1c202b);
-  --color-surface: light-dark(#fafbff, #272b36);
-  --color-surface-raised: light-dark(#ffffff, #2d313d);
-  --color-surface-sunken: light-dark(#e8ebf4, #181c27);
+  --color-bg: light-dark(#f0f3fc, #141826);
+  --color-surface: light-dark(#fafbff, #141826);
+  --color-surface-raised: light-dark(#ffffff, #1e2232);
+  --color-surface-sunken: light-dark(#e8ebf4, #25293a);
   --color-accent: light-dark(#3845bf, #9cb0fb);
   --color-accent-hover: light-dark(#4455ca, #8b9de3);
   --color-on-accent: light-dark(#ffffff, #000000);
+  --color-accent-text: light-dark(#3845bf, #9cb0fb);
+  --color-accent-soft: light-dark(#e5e7f7, #2f3651);
 }
 
 :root[data-color-theme="graphite"],
 .theme-preview[data-color-theme="graphite"] {
-  --color-bg: light-dark(#f2f3f5, #1f2022);
-  --color-surface: light-dark(#fafbfc, #2a2b2d);
-  --color-surface-raised: light-dark(#ffffff, #303234);
-  --color-surface-sunken: light-dark(#eaebed, #1b1c1e);
+  --color-bg: light-dark(#f2f3f5, #17181d);
+  --color-surface: light-dark(#fafbfc, #17181d);
+  --color-surface-raised: light-dark(#ffffff, #212329);
+  --color-surface-sunken: light-dark(#eaebed, #282a31);
   --color-accent: light-dark(#404952, #c1ccd7);
   --color-accent-hover: light-dark(#4c555e, #afb9c3);
   --color-on-accent: light-dark(#ffffff, #000000);
+  --color-accent-text: light-dark(#404952, #c1ccd7);
+  --color-accent-soft: light-dark(#e6e7e9, #393c42);
 }

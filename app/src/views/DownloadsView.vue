@@ -21,6 +21,7 @@ import {
   sizeText,
   stateText,
 } from "../utils/downloads";
+import AppIcon from "../components/AppIcon.vue";
 import ErrorNotice from "../components/ErrorNotice.vue";
 import PageLayout from "../components/PageLayout.vue";
 import VirtualList from "../components/VirtualList.vue";
@@ -154,7 +155,7 @@ function finishedText(item: DownloadItem) {
       data-testid="queue-held"
     >
       Waiting: {{ queue.data.value.heldBecause }}.
-      <RouterLink to="/settings">Settings → Downloads</RouterLink>
+      <RouterLink to="/settings#settings-downloads">Settings &rarr; Downloads</RouterLink>
     </p>
     <ErrorNotice
       v-if="queue.isError.value"
@@ -177,7 +178,7 @@ function finishedText(item: DownloadItem) {
         class="rows"
         :items="items"
         :item-key="(i) => i.id"
-        :estimate-size="64"
+        :estimate-size="70"
         label="Download queue"
       >
         <template #default="{ item, index }">
@@ -225,40 +226,40 @@ function finishedText(item: DownloadItem) {
               <button
                 v-if="index > 0"
                 type="button"
-                class="btn icon"
+                class="btn btn-small btn-plain btn-icon"
                 data-action="move-top"
                 :aria-label="`Move ${item.itemName} to the top`"
                 title="Move to the top"
                 @click="move(item, 0)"
               >
-                ⤒
+                <AppIcon name="top" :size="16" />
               </button>
               <button
                 v-if="index > 0"
                 type="button"
-                class="btn icon"
+                class="btn btn-small btn-plain btn-icon"
                 data-action="move-up"
                 :aria-label="`Move ${item.itemName} up`"
                 title="Move up"
                 @click="move(item, index - 1)"
               >
-                ↑
+                <AppIcon name="up" :size="16" />
               </button>
               <button
                 v-if="index < items.length - 1"
                 type="button"
-                class="btn icon"
+                class="btn btn-small btn-plain btn-icon"
                 data-action="move-down"
                 :aria-label="`Move ${item.itemName} down`"
                 title="Move down"
                 @click="move(item, index + 1)"
               >
-                ↓
+                <AppIcon name="down" :size="16" />
               </button>
               <button
                 v-if="item.state === 'QUEUED' || item.state === 'DOWNLOADING'"
                 type="button"
-                class="btn"
+                class="btn btn-small"
                 data-action="pause"
                 @click="change.mutate({ action: 'pause', ids: [item.id] })"
               >
@@ -267,7 +268,7 @@ function finishedText(item: DownloadItem) {
               <button
                 v-else-if="item.state === 'PAUSED'"
                 type="button"
-                class="btn"
+                class="btn btn-small"
                 data-action="resume"
                 @click="change.mutate({ action: 'resume', ids: [item.id] })"
               >
@@ -276,7 +277,7 @@ function finishedText(item: DownloadItem) {
               <button
                 v-else-if="item.state === 'FAILED'"
                 type="button"
-                class="btn"
+                class="btn btn-small"
                 data-action="retry"
                 @click="change.mutate({ action: 'retry', ids: [item.id] })"
               >
@@ -284,7 +285,7 @@ function finishedText(item: DownloadItem) {
               </button>
               <button
                 type="button"
-                class="btn"
+                class="btn btn-small"
                 data-action="cancel"
                 :aria-label="`Cancel ${item.itemName}`"
                 @click="change.mutate({ action: 'cancel', ids: [item.id] })"
@@ -313,7 +314,7 @@ function finishedText(item: DownloadItem) {
         <button
           v-if="completed.items.value.length"
           type="button"
-          class="btn"
+          class="btn btn-small"
           data-action="clear-completed"
           title="Empty this list; the files stay"
           :disabled="clear.isPending.value"
@@ -358,14 +359,14 @@ function finishedText(item: DownloadItem) {
             <RouterLink
               v-if="item.kind === 'manga'"
               :to="readerLink(item)"
-              class="btn"
+              class="btn btn-small"
               data-action="read-download"
               >Read</RouterLink
             >
             <button
               v-else
               type="button"
-              class="btn"
+              class="btn btn-small"
               data-action="play-download"
               :aria-label="`Play ${item.itemName}`"
               :disabled="playLocal.isPending.value"
@@ -375,7 +376,7 @@ function finishedText(item: DownloadItem) {
             </button>
             <button
               type="button"
-              class="btn"
+              class="btn btn-small"
               data-action="delete-download"
               :aria-label="`Delete the download of ${item.itemName}`"
               :disabled="remove.isPending.value"
@@ -405,7 +406,7 @@ function finishedText(item: DownloadItem) {
 <style scoped>
 .section {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
 .queue {
@@ -424,14 +425,13 @@ function finishedText(item: DownloadItem) {
 
 .section-title {
   margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-body);
+  font-size: var(--font-size-body-large);
   font-weight: var(--font-weight-semibold);
 }
 
 .done-rows {
   display: grid;
-  gap: var(--space-1);
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -442,11 +442,10 @@ function finishedText(item: DownloadItem) {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  min-height: 52px;
-  padding: var(--space-2) var(--space-3);
+  min-height: 64px;
+  padding: 10px 14px 10px 18px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-surface);
 }
 
 .row.failed {
@@ -475,6 +474,7 @@ function finishedText(item: DownloadItem) {
   overflow: hidden;
   color: var(--color-text);
   font-weight: var(--font-weight-semibold);
+  text-decoration: none;
   text-overflow: ellipsis;
 }
 
@@ -499,9 +499,9 @@ function finishedText(item: DownloadItem) {
   display: block;
   width: 100%;
   max-width: 320px;
-  height: 3px;
+  height: 4px;
   overflow: hidden;
-  border-radius: 2px;
+  border-radius: var(--radius-pill);
   background: var(--color-border-strong);
 }
 
@@ -518,19 +518,12 @@ function finishedText(item: DownloadItem) {
   gap: var(--space-1);
 }
 
-.icon {
-  min-width: 2rem;
-  padding-inline: var(--space-1);
-}
-
 .held {
   margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-raised);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-fill);
   color: var(--color-text-secondary);
-  font-size: var(--font-size-caption);
 }
 
 .muted {
@@ -540,5 +533,9 @@ function finishedText(item: DownloadItem) {
 
 .more {
   justify-self: start;
+}
+
+.entry:hover {
+  text-decoration: underline;
 }
 </style>
