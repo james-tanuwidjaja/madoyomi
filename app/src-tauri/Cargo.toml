@@ -35,17 +35,19 @@ flate2 = "1"
 # The app's own updates (src/updater.rs), driven from Rust; `time` formats the release date.
 tauri-plugin-updater = "2"
 time = { version = "0.3", features = ["formatting"] }
-# The video window's handle (src/video_host.rs).
+# The window handles of the video window and the site check's (src/video_host.rs, src/site_check.rs).
 raw-window-handle = "0.6"
 
 [target.'cfg(windows)'.dependencies]
+# The site check's web view (src/site_check.rs), without what Tauri adds to its own. The version Tauri uses.
+wry = { version = "0.57", default-features = false }
 # Job object so the JVM sidecar dies with the app, even on a crash (src/sidecar.rs).
 windows-sys = { version = "0.61", features = [
   "Win32_Foundation",
   "Win32_Security",
   "Win32_System_JobObjects",
   "Win32_System_Threading",
-  # The video window mpv draws into (src/video_host.rs).
+  # The video window mpv draws into and the site check's window (src/video_host.rs, src/site_check.rs).
   "Win32_System_LibraryLoader",
   "Win32_UI_WindowsAndMessaging",
 ] }

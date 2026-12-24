@@ -7,6 +7,7 @@ package madoyomi.core.extension
 
 import madoyomi.core.anime.RealAnimeSources
 import madoyomi.exthost.Dex2jarRepair
+import madoyomi.exthost.InterfaceCallRepair
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.io.TempDir
 import suwayomi.tachidesk.manga.impl.util.PackageTools
@@ -42,6 +43,27 @@ class Dex2jarRepairCompatTest {
     ) {
         assertEquals(emptyList(), report.skipped, "nothing left unrepaired")
         assertEquals(emptyList(), TestApks.verifyErrors(jar), "every class verifies")
+        assertEquals(0, InterfaceCallRepair.repair(jar), "no interface call left to repair")
+    }
+
+    /**
+     * Every sample APK: how many calls to interfaces' static methods each has (`Job.cancel$default`, for example), which
+     * dex2jar writes as calls to a class's method. None is left after the conversion, and the classes still verify.
+     */
+    @Test
+    fun `no sample extension keeps an interface call the JVM refuses`() {
+        val dir = RealAnimeSources.compatApks
+        val apks = if (dir.isDirectory()) dir.listDirectoryEntries("*.apk").sorted() else emptyList()
+        assumeTrue(apks.isNotEmpty(), "No APKs in ${dir.toAbsolutePath().normalize()}: run tools/compat-test/scan.ps1")
+        val calls =
+            apks.associate { apk ->
+                val name = apk.fileName.toString()
+                val (report, jar) = convert(name)
+                assertVerifies(report, jar)
+                name to report.interfaceCalls
+            }
+        println("Interface calls repaired: $calls")
+        assertTrue(calls.values.any { it > 0 }, "the sample has such calls: $calls")
     }
 
     /**

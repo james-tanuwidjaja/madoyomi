@@ -19,6 +19,7 @@ import io.github.reactivecircus.cache4k.Cache
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import madoyomi.core.extension.ExtensionLoadGate
+import madoyomi.exthost.InterfaceCallRepair
 import net.dongliu.apk.parser.ApkFile
 import net.dongliu.apk.parser.ApkParsers
 import org.w3c.dom.Element
@@ -193,6 +194,11 @@ object PackageTools {
 
         // Madoyomi: the loader is created outside the try, so a failure can close one it created but didn't keep
         val cachedLoader = jarLoaderMap[jarPath]
+        // Madoyomi: a jar converted by 1.0.0 or older can have calls the JVM refuses (IncompatibleClassChangeError);
+        // it is repaired before its first load, so the extension needn't be reinstalled. A later jar has none
+        if (cachedLoader == null) {
+            runCatching { InterfaceCallRepair.repair(jar) }.onFailure { logger.warn(it) { "Could not repair $jarPath" } }
+        }
         val classLoader = cachedLoader ?: ChildFirstURLClassLoader(arrayOf<URL>(jar.toUri().toURL()))
         try {
             logger.debug { "loading jar with path: $jarPath" }

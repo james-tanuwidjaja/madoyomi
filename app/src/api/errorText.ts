@@ -25,6 +25,8 @@ const HINTS: Record<string, string> = {
   INSTALL_FAILED: "The extension couldn't be installed, updated or removed.",
   LOAD_FAILED: "The extension was installed but couldn't be loaded.",
   EXTENSION_INCOMPATIBLE: "The extension needs an extension API this version of Madoyomi lacks.",
+  BROWSER_NEEDED:
+    "This source loads its pages in a hidden browser, which Madoyomi downloads only when you ask. It's also in Settings, Sources.",
   SOURCE_FAILED: "The source's website failed or couldn't be reached.",
   PLAYER_NOT_FOUND:
     "mpv wasn't found. Install mpv and put it on PATH, or set its path in Settings → Player.",
@@ -43,11 +45,22 @@ const HINTS: Record<string, string> = {
   BAD_RESPONSE: "The backend gave an answer the app doesn't understand.",
 };
 
+/** For a `SOURCE_FAILED` that the site's Cloudflare check caused. */
+const CLOUDFLARE_HINT =
+  "The source's website uses Cloudflare to check its visitors, and it didn't let Madoyomi in.";
+
 export function describeCode(code: string | null | undefined): string | null {
   return code ? (HINTS[code] ?? null) : null;
 }
 
 export function describeError(e: unknown): ErrorDescription {
-  if (isApiError(e)) return { code: e.code, hint: describeCode(e.code), message: e.message };
+  if (isApiError(e)) {
+    const reason = (e.details as { reason?: unknown } | null)?.reason;
+    const hint =
+      e.code === "SOURCE_FAILED" && reason === "CLOUDFLARE"
+        ? CLOUDFLARE_HINT
+        : describeCode(e.code);
+    return { code: e.code, hint, message: e.message };
+  }
   return { code: null, hint: null, message: e instanceof Error ? e.message : String(e) };
 }

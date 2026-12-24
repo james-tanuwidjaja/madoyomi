@@ -61,6 +61,8 @@ const ops = vi.hoisted(() => ({
   fetchDiagnostics: vi.fn(),
   fetchLocalVideoFolders: vi.fn(),
   changeLocalVideoFolders: vi.fn(),
+  fetchSourceBrowser: vi.fn(),
+  setSourceBrowser: vi.fn(),
 }));
 vi.mock("../../api/operations", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -177,6 +179,7 @@ beforeEach(() => {
       (updateSettings = { ...updateSettings, ...patch }),
   );
   ops.fetchLibraryCheck.mockResolvedValue(makeLibraryCheck());
+  ops.fetchSourceBrowser.mockResolvedValue({ state: "OFF", percent: null, error: null });
   downloadSettings = {
     maxParallel: 3,
     perSource: 1,

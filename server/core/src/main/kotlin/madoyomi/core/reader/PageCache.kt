@@ -166,9 +166,7 @@ object PageCache {
         val e = ErrorClassifier.unwrap(error)
         if (e is HttpException) return e.code == 408 || e.code == 425 || e.code == 429 || e.code >= 500
         if (e is MadoyomiException) return false
-        val cloudflare =
-            generateSequence(e) { it.cause }.take(16).any { it is IOException && it.message == ErrorClassifier.CLOUDFLARE_BLOCKED }
-        return e is IOException && !cloudflare
+        return e is IOException && ErrorClassifier.cloudflareBlock(e) == null
     }
 
     /** The HTTP status of [error], if it is one. */

@@ -8,6 +8,7 @@ package madoyomi.core.error
 import eu.kanade.tachiyomi.network.HttpException
 import madoyomi.core.extension.ExtensionIncompatibility
 import madoyomi.core.extension.SourceAccess
+import madoyomi.exthost.CloudflareCheckException
 import suwayomi.tachidesk.manga.impl.util.network.isHostUnreachable
 import suwayomi.tachidesk.manga.impl.util.source.StubSource
 import suwayomi.tachidesk.server.user.ForbiddenException
@@ -59,9 +60,16 @@ object ErrorClassifier {
             }
 
             // upstream's CloudflareInterceptor: the site answered with a Cloudflare challenge and no solver is set up
-            // (or FlareSolverr failed). The site's doing, not a server fault (it was INTERNAL)
+            // (or FlareSolverr failed). The site's doing, not a server fault (it was INTERNAL). With `details.url`, a
+            // person can pass the check in a window
             cloudflareBlock(e) != null -> {
-                expected(ErrorCode.SOURCE_FAILED, cloudflareBlock(e)!!.message ?: CLOUDFLARE_BLOCKED, mapOf("reason" to REASON_CLOUDFLARE))
+                val block = cloudflareBlock(e)!!
+                val url = (block as? CloudflareCheckException)?.url
+                expected(
+                    ErrorCode.SOURCE_FAILED,
+                    block.message ?: CLOUDFLARE_BLOCKED,
+                    mapOf("reason" to REASON_CLOUDFLARE) + (url?.let { mapOf("url" to it) } ?: emptyMap()),
+                )
             }
 
             e is HttpException -> {
@@ -109,12 +117,14 @@ object ErrorClassifier {
     }
 
     /**
-     * The `IOException` upstream's `CloudflareInterceptor` throws for a Cloudflare challenge it can't pass: its
-     * "bypass disabled" message, or its private `CloudflareBypassException` (FlareSolverr failed) as the cause.
+     * The `IOException` `CloudflareInterceptor` throws for a Cloudflare challenge it can't pass: ours for a check a
+     * person can pass, upstream's "bypass disabled" message, or its private `CloudflareBypassException` (FlareSolverr
+     * failed) as the cause.
      */
-    private fun cloudflareBlock(error: Throwable): Throwable? =
+    fun cloudflareBlock(error: Throwable): Throwable? =
         generateSequence(error) { it.cause }.take(MAX_CAUSE_DEPTH).firstOrNull {
-            (it is IOException && it.message == CLOUDFLARE_BLOCKED) || it.javaClass.simpleName == "CloudflareBypassException"
+            it is CloudflareCheckException || (it is IOException && it.message == CLOUDFLARE_BLOCKED) ||
+                it.javaClass.simpleName == "CloudflareBypassException"
         }
 
     private fun madoyomiCause(error: Throwable): MadoyomiException? =

@@ -43,6 +43,8 @@ import org.junit.jupiter.api.Assumptions
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.io.TempDir
+import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.Opcodes
 import suwayomi.tachidesk.graphql.types.DatabaseType
 import suwayomi.tachidesk.manga.impl.Search
 import suwayomi.tachidesk.manga.impl.Source
@@ -62,6 +64,8 @@ import java.net.JarURLConnection
 import java.net.URI
 import java.nio.file.Path
 import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.Path
 import kotlin.io.path.absolutePathString
@@ -72,6 +76,7 @@ import kotlin.io.path.exists
 import kotlin.io.path.isDirectory
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.moveTo
+import kotlin.io.path.outputStream
 import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -892,6 +897,37 @@ class ExtensionLifecycleTest {
         assertEquals(ErrorCode.UNTRUSTED, untrusted.code)
         assertEquals(OTHER_KEY, untrusted.details["signatureHash"])
         assertFalse(loaded(jar))
+    }
+
+    @Test
+    fun `an extension converted by an older version is repaired when it is loaded`() {
+        // t.Old's constructor calls Comparator.naturalOrder() the way dex2jar writes it (see InterfaceCallRepair)
+        val cw = ClassWriter(ClassWriter.COMPUTE_MAXS)
+        cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, "t/Old", null, "java/lang/Object", null)
+        cw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "()V", null, null).apply {
+            visitCode()
+            visitVarInsn(Opcodes.ALOAD, 0)
+            visitMethodInsn(Opcodes.INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false)
+            visitMethodInsn(Opcodes.INVOKESTATIC, "java/util/Comparator", "naturalOrder", "()Ljava/util/Comparator;", false)
+            visitInsn(Opcodes.POP)
+            visitInsn(Opcodes.RETURN)
+            visitMaxs(0, 0)
+            visitEnd()
+        }
+        cw.visitEnd()
+        val jar = tmp / "old.jar"
+        ZipOutputStream(jar.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("t/Old.class"))
+            zip.write(cw.toByteArray())
+            zip.closeEntry()
+        }
+        SignatureTrust.trust(OTHER_KEY, clock)
+        ExtensionLoadGate.permit(jar, OTHER_KEY)
+
+        assertEquals("t.Old", run { PackageTools.loadExtensionSources(jar, "t.Old") }.javaClass.name)
+        // a second load uses the open class loader and leaves the jar alone
+        run { PackageTools.loadExtensionSources(jar, "t.Old") }
+        PackageTools.jarLoaderMap.remove(jar.absolutePathString())!!.close()
     }
 
     @Test

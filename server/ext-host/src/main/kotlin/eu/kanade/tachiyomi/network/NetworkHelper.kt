@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import madoyomi.exthost.SiteClearances
 import madoyomi.exthost.SourceRegistry
 import okhttp3.Cache
 import okhttp3.OkHttpClient
@@ -40,6 +41,9 @@ class NetworkHelper(
 
     // Tachidesk -->
     val cookieStore = PersistentCookieStore(context)
+
+    // Madoyomi: the Cloudflare checks passed in a window of the app
+    val siteClearances = SiteClearances(context, cookieStore)
 
     init {
         CookieHandler.setDefault(
@@ -99,6 +103,7 @@ class NetworkHelper(
                 }
             builder.addNetworkInterceptor(httpLoggingInterceptor)
             // }
+            builder.addNetworkInterceptor(siteClearances) // Madoyomi
 
             builder.addInterceptor(
                 CloudflareInterceptor(setUserAgent = { userAgent.value = it }),

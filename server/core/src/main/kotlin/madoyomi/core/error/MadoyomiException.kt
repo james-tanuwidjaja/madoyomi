@@ -57,6 +57,12 @@ enum class ErrorCode(
      */
     EXTENSION_INCOMPATIBLE(501),
 
+    /**
+     * A source needs the hidden browser (`madoyomi.core.webview.SourceBrowser`), which is off or couldn't be set up:
+     * the app offers to download it.
+     */
+    BROWSER_NEEDED(503),
+
     /** mpv was not found (`details.path` and `details.origin` for a configured path that isn't there). */
     PLAYER_NOT_FOUND(503),
 
