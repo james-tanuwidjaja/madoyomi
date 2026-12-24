@@ -45,11 +45,22 @@ const HINTS: Record<string, string> = {
   BAD_RESPONSE: "The backend gave an answer the app doesn't understand.",
 };
 
+/** For a `SOURCE_FAILED` that the site's Cloudflare check caused. */
+const CLOUDFLARE_HINT =
+  "The source's website uses Cloudflare to check its visitors, and it didn't let Madoyomi in.";
+
 export function describeCode(code: string | null | undefined): string | null {
   return code ? (HINTS[code] ?? null) : null;
 }
 
 export function describeError(e: unknown): ErrorDescription {
-  if (isApiError(e)) return { code: e.code, hint: describeCode(e.code), message: e.message };
+  if (isApiError(e)) {
+    const reason = (e.details as { reason?: unknown } | null)?.reason;
+    const hint =
+      e.code === "SOURCE_FAILED" && reason === "CLOUDFLARE"
+        ? CLOUDFLARE_HINT
+        : describeCode(e.code);
+    return { code: e.code, hint, message: e.message };
+  }
   return { code: null, hint: null, message: e instanceof Error ? e.message : String(e) };
 }

@@ -140,10 +140,10 @@ Upstream code that would have referenced a higher module, or an `internal` symbo
 
 | File | Change |
 |---|---|
-| `ext-host/.../eu/kanade/tachiyomi/network/NetworkHelper.kt` | calls `madoyomi.exthost.SourceRegistry.unregisterAllSources()` when the default User-Agent changes (upstream: `GetSource.unregisterAllSources()`, which is in `core`) |
+| `ext-host/.../eu/kanade/tachiyomi/network/NetworkHelper.kt` | calls `madoyomi.exthost.SourceRegistry.unregisterAllSources()` when the default User-Agent changes (upstream: `GetSource.unregisterAllSources()`, which is in `core`); `siteClearances`, a network interceptor of every client (see "Cloudflare checks") |
 | `core/.../manga/impl/util/source/GetSource.kt` | registers `unregisterAllSources` with `SourceRegistry` in its `init` block (the source cache only exists once `GetSource` is initialised) |
 | `ext-host/.../suwayomi/tachidesk/server/util/SocksUtils.kt` | `buildSocksProxyUrl()` is public (upstream: `internal`), because `core`'s `CEFManager` and `SocksProxyTest` call it across the module boundary |
-| `ext-host/.../eu/kanade/tachiyomi/network/interceptor/CloudflareInterceptor.kt` | `CFClearance.withRequestProxy` is public (upstream: `internal`), for `SocksProxyTest` in `core` |
+| `ext-host/.../eu/kanade/tachiyomi/network/interceptor/CloudflareInterceptor.kt` | `CFClearance.withRequestProxy` is public (upstream: `internal`), for `SocksProxyTest` in `core`; without FlareSolverr, a 403/503 with `cf-mitigated: challenge` throws `CloudflareCheckException(url)` (upstream: the "bypass currently disabled" `IOException`, still thrown for a plain block) |
 
 `awaitSingle` (`RxCoroutineBridge.kt`), `JsonObject.EMPTY` (`JsonObject.kt`) and `SocksUtils.kt` moved down to `ext-host` with their packages unchanged, so their callers in `ext-manga` and `core` did not change.
 
@@ -330,7 +330,7 @@ How it behaves:
   - REST `GET /api/v1/anime/{animeId}/thumbnail` (`madoyomi.api.AnimeHttp`, registered in `Main`'s `javalinSetup` hook): `AnimeThumbnails`, upstream's manga thumbnail flow for anime (the source's client and headers, a details refresh when the URL is gone, upstream's thumbnail cache as `anime-<id>.<ext>`).
 - **Compat harness fixes.** Madoyomi code only; no upstream file changed. The harness's results are in [tools/compat-test/reports/](../tools/compat-test/reports/).
   - `AnimeSourceCalls.call` runs every suspend source call on its own dispatcher: up to 64 daemon threads with 128 MB stacks (`anime-source-N`). `java.util.regex` recurses once per repetition of a group, but Android's ICU regex doesn't, so anizone's `(?:[^'\\]|\\.)*` over a 41K-character page overflowed a default 1 MB stack. The blocking variant (filters, preferences, headers) still runs on the caller's thread.
-  - `ErrorClassifier` maps upstream `CloudflareInterceptor`'s `IOException("Cloudflare bypass currently disabled")`, and its private `CloudflareBypassException`, anywhere in the cause chain, to `SOURCE_FAILED` with `details.reason = "CLOUDFLARE"`. It was `INTERNAL` before. The message is matched as a constant (`ErrorClassifier.CLOUDFLARE_BLOCKED`), so the upstream file stays untouched.
+  - `ErrorClassifier` maps upstream `CloudflareInterceptor`'s `IOException("Cloudflare bypass currently disabled")`, and its private `CloudflareBypassException`, anywhere in the cause chain, to `SOURCE_FAILED` with `details.reason = "CLOUDFLARE"`. It was `INTERNAL` before. The message is matched as a constant (`ErrorClassifier.CLOUDFLARE_BLOCKED`), so upstream's message stays as it is. A check a person can pass is our own `CloudflareCheckException` (see "Cloudflare checks").
   - When `AnimeGetSource` drops sources (uninstall, update, preference change, User-Agent change), `AnimeVideos.dropStale()` now forgets the last fetches of the dropped instances. A kept fetch held its source, and so the uninstalled extension's class loader.
 - **Fix round.** The class loaders kept after uninstall, found with a heap dump (`tools/compat-test/lib/HprofLoaderRoots.java`), and the two R8 patterns of the manga sample.
   - `ExtensionThreads` (core): on unload, before the class loader is closed, `ExtensionUnloader` stops the threads the extension left running. A thread belongs to it when any of these comes from the extension's loader: its class, its `Runnable`, its context class loader, one of its stack frames (by the loader's name), or, for a JDK pool worker, the pool's thread factory.
@@ -721,6 +721,17 @@ Some extensions load a site in Android's `WebView` (mangafire, for its requests)
 - `sourceBrowser { state percent error }` (`OFF`, `DOWNLOADING`, `READY`, `FAILED`) and `setSourceBrowser(input: {enabled})`, in `madoyomi.api.graphql.SourceBrowserGraphQL`. The choice is upstream's `server.kcefEnabled`.
 - The download is upstream's: JetBrains' runtime with JCEF from its GitHub release (`BuildConfig.JCEF_JBR_RELEASE`), over HTTPS. It is about 268 MB, 560 MB unpacked.
 
+### Cloudflare checks
+
+A site can answer with a Cloudflare check that only a browser passes. The app shows the site in a window ("Open the site"), the user passes the check there, and the extensions' requests then carry its cookie.
+
+- The error is `SOURCE_FAILED` with `details.reason = "CLOUDFLARE"` and, when it is a check and not a block, `details.url`.
+- `passSiteCheck(input: {url, value, domain, path, expiresAt, userAgent})` (`madoyomi.api.graphql.SiteCheckMutation`, `madoyomi.core.webview.SiteCheck`) takes only the `cf_clearance` cookie, and only for a domain of `url`'s host.
+- `SiteClearances` (ext-host) puts the cookie in upstream's `PersistentCookieStore`, in place of an older one. Cloudflare ties it to the browser's user agent, so a request that carries exactly that cookie goes out with the window's user agent. Every other request keeps its own: upstream's FlareSolverr path changes the default user agent for all sources instead. It is a network interceptor, so it sees the cookies OkHttp adds and comes after an extension's own headers. The user agents are in the `site_clearances` preferences. A renewed cookie keeps its user agent.
+- FlareSolverr, when it is on, works as upstream.
+
+Tests: `api/src/test/kotlin/madoyomi/api/SiteCheckApiTest.kt` (4, a loopback site that answers as Cloudflare does: the URL to open, the requests let in, after a restart too, a renewed and a replaced cookie, a block, and what is refused).
+
 ### New Madoyomi code
 
 | Path | What |
@@ -802,6 +813,7 @@ Some extensions load a site in Android's `WebView` (mangafire, for its requests)
 | `core/src/main/kotlin/madoyomi/core/reader/{ReaderSettings,PageCache,PageImages}.kt`, `api/src/main/kotlin/madoyomi/api/graphql/ReaderGraphQL.kt` | the reader settings and their file, the chapter-page cache (single-flight, retry, errors, cap and eviction), the page fetch with the expired-URL retry and the prefetch, and their GraphQL (see "Manga reader") |
 | `core/src/test/kotlin/madoyomi/core/reader/{PageCacheTest,ReaderSettingsTest}.kt`, `api/src/test/kotlin/madoyomi/api/PageImagesApiTest.kt` | their tests |
 | `core/src/main/kotlin/madoyomi/core/webview/SourceBrowser.kt`, `api/src/main/kotlin/madoyomi/api/graphql/SourceBrowserGraphQL.kt`, `api/src/test/kotlin/madoyomi/api/SourceBrowserApiTest.kt` | the hidden browser's state, turning it on and off, and their test (see "Hidden browser") |
+| `ext-host/src/main/kotlin/madoyomi/exthost/SiteClearances.kt`, `core/src/main/kotlin/madoyomi/core/webview/SiteCheck.kt`, `api/src/main/kotlin/madoyomi/api/graphql/SiteCheckMutation.kt`, `api/src/test/kotlin/madoyomi/api/SiteCheckApiTest.kt` | the Cloudflare checks the user passed in a window, and their test (see "Cloudflare checks") |
 | `core/src/test/kotlin/madoyomi/core/storage/IdKeyedCacheDirsTest.kt` | the thumbnail and chapter-page caches are in the data dir, and two data dirs share neither (see "Id-keyed caches in the data dir") |
 | `core/src/test/kotlin/madoyomi/core/anime/*` | `AnimeBrowseTest`, `AnimeDetailsTest`, `AnimeVideosTest` (scripted fake sources and a scratch H2 per class, `AnimeTestSources.kt`), `AnimeFiltersTest` (every filter of kickassanime, aniwave and hanime from `tools/compat-test/apks/`), `AnimeSourcePreferencesTest` (AnimePahe), and `AnimeServicesLiveTest` (real sites, only with `MADOYOMI_LIVE_SOURCE_TESTS=1`). Tests skip when their APK is missing. Every madoyomi scratch-database test set its database as the explicit default and restore the previous explicit one (an order dependency) |
 | `ext-host/src/test/kotlin/madoyomi/exthost/*`, `core/src/test/kotlin/madoyomi/core/extension/*` | `ApkInspectorTest`, `Dex2jarRepairTest`, `InterfaceCallRepairTest` (on made-up classes, no APK), `ExtensionLifecycleTest`, `SignatureTrustTest` on the real APKs in the gitignored `tools/apks/` (fetched by `tools/fetch-test-apks.ps1`; tests skip without them). `ExtensionLifecycleLiveTest` installs from the real repos and only runs with `MADOYOMI_LIVE_REPO_TESTS=1` |

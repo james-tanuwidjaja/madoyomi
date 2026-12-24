@@ -45,6 +45,7 @@ class MadoyomiSchema : GraphQLSchemaContribution {
             DownloadQueueMutation(),
             LocalVideosMutation(),
             MadoyomiBackupMutation(),
+            SiteCheckMutation(),
             SourceBrowserMutation(),
         )
     override val subscriptions: List<Any> =

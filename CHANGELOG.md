@@ -8,6 +8,7 @@ While pull requests come in, each change a user would notice gets a line under *
 
 - Some extensions no longer fail with "IncompatibleClassChangeError". Extensions you already have are repaired by themselves the next time they load, so you don't need to reinstall them.
 - Sources that need a real browser can now work. Their error offers to download one that Madoyomi runs out of sight (268 MB, about 560 MB on disk). Turn it off again in Settings → Sources.
+- Sources behind a Cloudflare check can now work. Their error has an "Open the site" button: pass the check in the window that opens (it may pass by itself), and the source loads again. Madoyomi remembers it, but the site can ask again later.
 
 ## 1.0.0
 

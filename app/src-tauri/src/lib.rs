@@ -1,5 +1,6 @@
 mod diagnostics;
 mod sidecar;
+mod site_check;
 mod updater;
 mod video_host;
 
@@ -54,6 +55,7 @@ pub fn run() {
             sidecar::log_from_ui,
             diagnostics::export_logs,
             diagnostics::pick_folder,
+            site_check::open_site_check,
             updater::get_app_update_settings,
             updater::set_app_update_check,
             updater::skip_app_update,

@@ -14,8 +14,11 @@
   </p>
   <Heading id="which-extensions-work">Which extensions work?</Heading>
   <p>
-    Existing Aniyomi (anime) and Mihon (manga) extensions, unchanged. Most popular ones work.
-    Sources behind a Cloudflare check may not work yet. A few need
+    Existing Aniyomi (anime) and Mihon (manga) extensions, unchanged. Most popular ones work. For a
+    source behind a Cloudflare check,
+    <RouterLink to="/guide/troubleshooting#a-source-is-behind-a-cloudflare-check"
+      >open the site once</RouterLink
+    >. A few need
     <RouterLink to="/guide/troubleshooting#a-source-needs-the-hidden-browser"
       >the hidden browser</RouterLink
     >, which Madoyomi downloads when you ask.

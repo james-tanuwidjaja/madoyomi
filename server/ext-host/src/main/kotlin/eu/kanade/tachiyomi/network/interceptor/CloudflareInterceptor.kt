@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import madoyomi.exthost.CloudflareCheckException
 import okhttp3.Cookie
 import okhttp3.Headers
 import okhttp3.HttpUrl
@@ -54,6 +55,11 @@ class CloudflareInterceptor(
         }
 
         if (!serverConfig.flareSolverrEnabled.value) {
+            // Madoyomi: a check a person can pass (not a plain block) says so, with its URL, and the app offers a window
+            if (originalResponse.header("cf-mitigated") == "challenge") {
+                originalResponse.close()
+                throw CloudflareCheckException(originalRequest.url.toString())
+            }
             throw IOException("Cloudflare bypass currently disabled")
         }
 
