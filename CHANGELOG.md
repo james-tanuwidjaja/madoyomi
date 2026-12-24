@@ -13,6 +13,11 @@ While pull requests come in, each change a user would notice gets a line under *
 - Settings shows one section at a time, with a button for each at the top. Madoyomi's version and its backend's status moved from the sidebar to the foot of Settings.
 - Help, at the bottom left, opens the user guide in your browser at the page about what you're looking at. The user guide has the new look too.
 - Make your own colour themes (Settings → General → New theme). Simple needs two colours, and Advanced lets you pick every part, also separately for dark and light. The whole app shows the colours while you pick, and text stays readable whatever you choose. Rename, change or delete your themes, and share one as a code others can import.
+- The player in the Madoyomi window answers every click and key at once, and no longer misses any when you press quickly. Clicking the picture pauses without a delay, and holding a volume key keeps changing the volume.
+- Jumps in the player are exact: 5, 10 and 85 seconds are really that long. On a slow connection the time and the seek bar move right away, with a loading sign until the video follows.
+- Two looks for the player: the controls over the picture, or Classic, with a bar of clearly visible controls below it. Choose in the player's new settings button or in Settings → Player.
+- Change the player's keyboard shortcuts in the new Settings → Shortcuts, with two keys for an action if you like. It tells you when a key is already used, and you can go back to the defaults.
+- The player has a list of the episodes, to play another one without leaving it.
 
 ## 0.6.0
 

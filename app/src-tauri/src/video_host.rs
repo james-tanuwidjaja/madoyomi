@@ -11,8 +11,11 @@
 //! (found in the embedding spike). It is also disabled, so it never takes the keyboard or the mouse: the page above it
 //! gets them, and draws the controls.
 //!
-//! It always covers the whole client area (kept in step on every resize, maximize, fullscreen and DPI change by
-//! [`VideoHost::fit`]), and is shown only while the player view is open. mpv letterboxes inside it.
+//! It covers the client area (kept in step on every resize, maximize, fullscreen and DPI change by
+//! [`VideoHost::fit`]), without the strips the player view keeps for its controls above and below the picture
+//! ([`set_video_insets`]), and is shown only while that view is open. mpv letterboxes inside it.
+
+use std::sync::Mutex;
 
 /// The window class of the video window.
 pub const CLASS: &str = "MadoyomiVideoHost";
@@ -21,6 +24,8 @@ pub const CLASS: &str = "MadoyomiVideoHost";
 pub struct VideoHost {
     /// The HWND, 0 when there is none (not Windows, or it couldn't be created).
     hwnd: isize,
+    /// The strips above and below the picture (physical pixels), 0 unless the player view sets them.
+    insets: Mutex<(u32, u32)>,
 }
 
 impl VideoHost {
@@ -28,13 +33,20 @@ impl VideoHost {
     /// there is none).
     pub fn create(window: &tauri::WebviewWindow) -> Self {
         if disabled(std::env::var_os("MADOYOMI_NO_VIDEO_WINDOW").as_deref()) {
-            return Self { hwnd: 0 };
+            return Self::of(0);
         }
         let hwnd = platform::create(window).unwrap_or_else(|e| {
             eprintln!("video window: {e}");
             0
         });
-        Self { hwnd }
+        Self::of(hwnd)
+    }
+
+    fn of(hwnd: isize) -> Self {
+        Self {
+            hwnd,
+            insets: Mutex::new((0, 0)),
+        }
     }
 
     /// What the backend gets as `MADOYOMI_VIDEO_WID`; `None` without a window.
@@ -47,12 +59,17 @@ impl VideoHost {
         self.hwnd
     }
 
-    /// Keeps the window at the client area's size (`width`×`height`, physical pixels).
+    /// Keeps the window at the client area's size (`width`x`height`, physical pixels), between the insets.
     pub fn fit(&self, width: u32, height: u32) {
         if self.hwnd != 0 {
-            let (w, h) = host_size(width, height);
-            platform::fit(self.hwnd, w, h);
+            let (top, bottom) = *self.insets.lock().unwrap_or_else(|e| e.into_inner());
+            let (y, w, h) = host_area(width, height, top, bottom);
+            platform::fit(self.hwnd, y, w, h);
         }
+    }
+
+    fn set_insets(&self, top: u32, bottom: u32) {
+        *self.insets.lock().unwrap_or_else(|e| e.into_inner()) = (top, bottom);
     }
 
     fn show(&self, window: &tauri::WebviewWindow, visible: bool) -> Result<(), String> {
@@ -64,6 +81,9 @@ impl VideoHost {
             self.fit(size.width, size.height);
         }
         platform::show(self.hwnd, visible);
+        if !visible {
+            self.set_insets(0, 0);
+        }
         Ok(())
     }
 }
@@ -84,6 +104,29 @@ pub fn env_value(hwnd: isize) -> Option<String> {
 pub fn host_size(width: u32, height: u32) -> (i32, i32) {
     let clamp = |v: u32| i32::try_from(v).unwrap_or(i32::MAX).max(1);
     (clamp(width), clamp(height))
+}
+
+/// The video window's top, width and height in a client area of `width`x`height`, between strips of `top` and `bottom`
+/// pixels. In a window too low for both (mid-resize, minimized) it keeps at least a pixel.
+pub fn host_area(width: u32, height: u32, top: u32, bottom: u32) -> (i32, i32, i32) {
+    let top = top.min(height);
+    let (w, h) = host_size(width, (height - top).saturating_sub(bottom));
+    (i32::try_from(top).unwrap_or(0), w, h)
+}
+
+/// Keeps strips of `top` and `bottom` physical pixels free of the video, for the player view's controls (its classic
+/// look), until the next call or until the video window is hidden.
+#[tauri::command]
+pub fn set_video_insets(
+    window: tauri::WebviewWindow,
+    host: tauri::State<'_, VideoHost>,
+    top: u32,
+    bottom: u32,
+) -> Result<(), String> {
+    host.set_insets(top, bottom);
+    let size = window.inner_size().map_err(|e| e.to_string())?;
+    host.fit(size.width, size.height);
+    Ok(())
 }
 
 /// Shows the video window under the page (and makes the webview's background transparent, so the page's empty areas
@@ -203,14 +246,14 @@ mod platform {
         }
     }
 
-    pub fn fit(hwnd: isize, width: i32, height: i32) {
+    pub fn fit(hwnd: isize, y: i32, width: i32, height: i32) {
         // SAFETY: hwnd is the video window, alive as long as the main window.
         unsafe {
             SetWindowPos(
                 hwnd as HWND,
                 HWND_BOTTOM,
                 0,
-                0,
+                y,
                 width,
                 height,
                 SWP_NOACTIVATE,
@@ -231,7 +274,7 @@ mod platform {
     pub fn create(_window: &tauri::WebviewWindow) -> Result<isize, String> {
         Err("episodes play in the Madoyomi window only on Windows".into())
     }
-    pub fn fit(_hwnd: isize, _width: i32, _height: i32) {}
+    pub fn fit(_hwnd: isize, _y: i32, _width: i32, _height: i32) {}
     pub fn show(_hwnd: isize, _visible: bool) {}
 }
 
@@ -262,6 +305,15 @@ mod tests {
         // minimized: the client area is 0x0
         assert_eq!(host_size(0, 0), (1, 1));
         assert_eq!(host_size(u32::MAX, 5), (i32::MAX, 5));
+    }
+
+    #[test]
+    fn the_window_leaves_room_for_the_controls_above_and_below_it() {
+        assert_eq!(host_area(1280, 800, 0, 0), (0, 1280, 800));
+        assert_eq!(host_area(1280, 800, 50, 110), (50, 1280, 640));
+        // too low for them: still a pixel, and never past the client area
+        assert_eq!(host_area(1280, 100, 50, 110), (50, 1280, 1));
+        assert_eq!(host_area(0, 0, 50, 110), (0, 1, 1));
     }
 
     #[cfg(windows)]
@@ -327,7 +379,7 @@ mod tests {
             let shown = |h: HWND| GetWindowLongPtrW(h, GWL_STYLE) as u32 & WS_VISIBLE != 0;
             platform::show(host as isize, true);
             assert!(shown(host));
-            platform::fit(host as isize, 320, 200);
+            platform::fit(host as isize, 40, 320, 200);
             assert_eq!(
                 GetWindow(sibling, GW_HWNDLAST),
                 host,

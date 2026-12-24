@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** The player's control icons (24×24, drawn with the current colour). */
+/** The player's control icons (24x24, drawn with the current colour). */
 export type PlayerIconName =
   | "back"
   | "play"
@@ -7,13 +7,15 @@ export type PlayerIconName =
   | "replay10"
   | "forward10"
   | "previous"
+  | "stop"
   | "next"
   | "volume"
   | "muted"
   | "subtitles"
   | "audio"
-  | "speed"
   | "chapters"
+  | "episodes"
+  | "settings"
   | "popout"
   | "fullscreen"
   | "fullscreenExit";
@@ -21,22 +23,28 @@ export type PlayerIconName =
 defineProps<{ name: PlayerIconName }>();
 
 const PATHS: Record<PlayerIconName, string> = {
-  back: "M15 5l-7 7 7 7",
-  play: "M8 5v14l11-7z",
-  pause: "M7 5h4v14H7zM13 5h4v14h-4z",
-  replay10: "M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4M10 10v5M13 10h2v5h-2z",
-  forward10: "M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4M10 10v5M13 10h2v5h-2z",
-  previous: "M6 5v14M18 5L9 12l9 7z",
-  next: "M18 5v14M6 5l9 7-9 7z",
-  volume: "M4 9v6h4l5 4V5L8 9zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12",
-  muted: "M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6",
-  subtitles: "M3 5h18v14H3zM6 11h4M12 11h6M6 15h8M16 15h2",
-  audio: "M9 18V6l11-2v12M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3zM20 16a3 3 0 1 1-3-3 3 3 0 0 1 3 3z",
-  speed: "M12 13l4-4M5.6 18.4a9 9 0 1 1 12.8 0",
-  chapters: "M4 6h16M4 12h16M4 18h10",
-  popout: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
-  fullscreen: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
-  fullscreenExit: "M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5",
+  back: "M20 12H4M10.5 5.5L4 12l6.5 6.5",
+  play: "M8 5.5l11 6.5-11 6.5z",
+  pause: "M8 6v12M15.8 6v12",
+  replay10: "M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4",
+  forward10: "M20 12a8 8 0 1 1-2.5-5.8M20 4v4h-4",
+  previous: "M6 5.5v13M18 6l-8.5 6 8.5 6z",
+  stop: "M7 7h10v10H7z",
+  next: "M18 5.5v13M6 6l8.5 6L6 18z",
+  volume: "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11",
+  muted: "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5",
+  subtitles:
+    "M5 5.5h14A1.5 1.5 0 0 1 20.5 7v10a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 17V7A1.5 1.5 0 0 1 5 5.5zM7 11.5h3M13 11.5h4M7 15h6M16 15h1",
+  audio:
+    "M9 17.5v-11l10-2v11M9 17.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0M19 15.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0",
+  chapters: "M7 4.5h10V20l-5-3.8L7 20z",
+  episodes: "M4 6.5h16M4 12h16M4 17.5h9M16.5 15v5l4-2.5z",
+  settings:
+    "M4 7h8.8M17.2 7H20M4 17h2.8M11.2 17H20M12.8 7a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0M6.8 17a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0",
+  popout:
+    "M13.5 4.5h6v6M19.5 4.5L11 13M10 5.5H6A1.5 1.5 0 0 0 4.5 7v11A1.5 1.5 0 0 0 6 19.5h11a1.5 1.5 0 0 0 1.5-1.5v-4",
+  fullscreen: "M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15",
+  fullscreenExit: "M9 4.5V9H4.5M19.5 9H15V4.5M15 19.5V15h4.5M4.5 15H9v4.5",
 };
 </script>
 
@@ -48,12 +56,13 @@ const PATHS: Record<PlayerIconName, string> = {
     height="22"
     fill="none"
     stroke="currentColor"
-    stroke-width="2"
+    :stroke-width="name === 'pause' ? 3.6 : 1.8"
     stroke-linecap="round"
     stroke-linejoin="round"
     aria-hidden="true"
   >
-    <path :d="PATHS[name]" :fill="name === 'play' || name === 'pause' ? 'currentColor' : 'none'" />
+    <path :d="PATHS[name]" :fill="name === 'play' || name === 'stop' ? 'currentColor' : 'none'" />
+    <text v-if="name === 'replay10' || name === 'forward10'" x="12" y="15.2">10</text>
   </svg>
 </template>
 
@@ -61,5 +70,13 @@ const PATHS: Record<PlayerIconName, string> = {
 .icon {
   display: block;
   flex: none;
+}
+
+text {
+  fill: currentColor;
+  font-size: 8.5px;
+  font-weight: var(--font-weight-bold);
+  stroke: none;
+  text-anchor: middle;
 }
 </style>

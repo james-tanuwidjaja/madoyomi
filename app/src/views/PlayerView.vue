@@ -1,37 +1,40 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { movePlayback, playbackControl, stopPlayback } from "../api/operations";
-import type { PlaybackControl, PlaybackSession } from "../api/types";
+import { movePlayback, stopPlayback } from "../api/operations";
+import type { PlaybackSession } from "../api/types";
+import { useAutoHide } from "../composables/useAutoHide";
 import { useBack } from "../composables/useBack";
 import { useEpisodes } from "../composables/useEntries";
 import { useFullscreen } from "../composables/useFullscreen";
+import { usePlayerControls } from "../composables/usePlayerControls";
 import { useInAppPlayerStore } from "../stores/inAppPlayer";
 import { usePlaybackStore } from "../stores/playback";
+import { usePlayerPrefsStore } from "../stores/playerPrefs";
+import { useShortcutsStore } from "../stores/shortcuts";
 import {
   adjacentEpisodes,
   CONTROLS_HIDE_MS,
-  formatClock,
-  formatDelay,
-  playerKeyAction,
-  SEEK_LARGE,
-  SKIP_SECONDS,
-  SPEEDS,
+  fixedKeyAction,
+  shortcutAction,
   stepSpeed,
   stepVolume,
-  SUB_DELAY_STEP,
-  trackLabel,
-  MAX_VOLUME,
+  VOLUME_STEP,
   type PlayerAction,
 } from "../utils/player";
 import PlayerIcon from "../components/PlayerIcon.vue";
+import PlayerControls from "../components/player/PlayerControls.vue";
 
 /*
  * The player view: episodes in the Madoyomi window (`/anime/:id/watch`, a child of the anime's details page, which
  * stays mounted under it with its next-episode offer and video picker). mpv draws into the shell's video window
  * (src-tauri/src/video_host.rs), under the page: this view shows that window, makes the page transparent, and draws
- * the controls over the picture, which reach mpv through the backend (`playbackControl`, typed changes only). The
+ * the controls, which reach mpv through the backend (composables/usePlayerControls.ts, typed changes only). The
  * backend owns the session as before: progress, the watched mark, retries and the next episode don't change.
+ *
+ * Two looks (stores/playerPrefs.ts): the controls over the picture, always dark; or the classic one, in the app's
+ * colours, with a strip above the picture and a bar below it. The picture's element says where the video window goes.
+ * In fullscreen the classic strip and bar slide over the picture's edges.
  *
  * It shows the anime's session that plays in the app's window. It goes back (to the details page, or where the
  * episode was played from) when that session is over, unless the details page offers the next episode or the
@@ -39,14 +42,17 @@ import PlayerIcon from "../components/PlayerIcon.vue";
  * separate window ("Pop out"). Leaving it (back, the mouse's back button, Alt+←, another page, the app closing)
  * stops its session.
  *
- * Keys (utils/player.ts): Space/K, ←/→, J/L, S (skip 85 s), ↑/↓, M, F, Esc, Shift+N/P, Page Up/Down, Z/X, [ ],
- * Backspace, the media keys. A click on the picture pauses, a double-click toggles fullscreen, the wheel sets the
- * volume. The controls and the cursor hide after 3 s without the mouse or a key while it plays.
+ * Keys: the player's shortcuts (utils/player.ts, changed in Settings), Esc and the media keys. A click on the picture
+ * pauses at once, a double-click toggles fullscreen (its two clicks pause and play again), the wheel sets the volume.
+ * The controls and the cursor hide after 3 s without the mouse or a key while it plays; the classic look's, out of
+ * fullscreen, always show.
  */
 const props = defineProps<{ id: number }>();
 
 const playback = usePlaybackStore();
 const inAppPlayer = useInAppPlayerStore();
+const prefs = usePlayerPrefsStore();
+const shortcuts = useShortcutsStore();
 const fullscreen = useFullscreen();
 const { back } = useBack();
 const episodes = useEpisodes(() => props.id);
@@ -117,7 +123,9 @@ onMounted(() => {
   if (isTauri()) {
     invoke("set_video_host", { visible: true }).catch((e) => console.warn("video window:", e));
   }
+  placeVideo();
   window.addEventListener("keydown", onKey);
+  window.addEventListener("resize", placeVideo);
   if (!current.value) {
     emptyTimer = setTimeout(() => {
       if (!current.value && !inAppPlayer.upNext) leave();
@@ -134,93 +142,28 @@ onBeforeUnmount(() => {
     invoke("set_video_host", { visible: false }).catch((e) => console.warn("video window:", e));
   }
   window.removeEventListener("keydown", onKey);
-  for (const t of [moveTimer, emptyTimer, hideTimer, volumeTimer]) if (t) clearTimeout(t);
-  clearInterval(ticker);
+  window.removeEventListener("resize", placeVideo);
+  resizes?.disconnect();
+  document.documentElement.style.removeProperty("--player-bottom");
+  for (const t of [moveTimer, emptyTimer]) if (t) clearTimeout(t);
   // leaving stops this view's session (never one that replaced it, nor one moved to a separate window)
   const id = shownId.value;
   if (id && current.value?.id === id) void stopPlayback(id).catch(() => null);
 });
 
 // ---------------------------------------------------------------------------------------------------------------
-// The position: mpv reports it about once a second; between reports it moves with the clock while playing.
-
-const now = ref(Date.now());
-const ticker = setInterval(() => (now.value = Date.now()), 250);
-let reportedAt = Date.now();
-watch(
-  () => [shown.value?.positionSeconds, shown.value?.paused] as const,
-  () => (reportedAt = Date.now()),
-);
-
-const duration = computed(() => shown.value?.durationSeconds ?? null);
-const position = computed(() => {
-  const s = shown.value;
-  if (!s || s.positionSeconds == null) return null;
-  if (s.paused || s.buffering || !current.value) return s.positionSeconds;
-  const moved = ((now.value - reportedAt) / 1000) * s.speed;
-  const at = s.positionSeconds + Math.min(Math.max(moved, 0), 2);
-  return duration.value ? Math.min(at, duration.value) : at;
-});
-
-// ---------------------------------------------------------------------------------------------------------------
 // The controls
 
-const error = ref<string | null>(null);
+const controls = usePlayerControls(
+  () => current.value,
+  () => shown.value,
+);
+const popError = ref<string | null>(null);
+const error = computed(() => popError.value ?? controls.error.value);
 
-async function send(control: PlaybackControl) {
-  const id = current.value?.id;
-  if (!id) return;
-  try {
-    error.value = null;
-    const session = await playbackControl(id, control);
-    playback.apply({
-      type: "STATE",
-      session,
-      nextEpisodeId: null,
-      reason: null,
-      message: null,
-      httpStatus: null,
-      retried: false,
-      failedVideo: null,
-      nextVideo: null,
-    });
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
-  }
-}
-
-const paused = computed(() => shown.value?.paused ?? false);
-const togglePause = () => send({ pause: !paused.value });
-const seekBy = (seconds: number) => send({ seekBy: seconds });
-const seekTo = (seconds: number) => send({ seekTo: Math.max(0, seconds) });
-
-// The volume: the slider shows what it is set to at once, and sends at most every 100 ms.
-const volumeDraft = ref<number | null>(null);
-const volume = computed(() => volumeDraft.value ?? shown.value?.volume ?? 100);
-const muted = computed(() => shown.value?.muted ?? false);
-let volumeTimer: ReturnType<typeof setTimeout> | null = null;
-function setVolume(value: number) {
-  volumeDraft.value = Math.min(MAX_VOLUME, Math.max(0, Math.round(value)));
-  if (volumeTimer) return;
-  volumeTimer = setTimeout(async () => {
-    volumeTimer = null;
-    const v = volumeDraft.value;
-    if (v === null) return;
-    await send({ volume: v, ...(muted.value && v > 0 ? { mute: false } : {}) });
-    if (volumeDraft.value === v) volumeDraft.value = null;
-  }, 100);
-}
-const toggleMute = () => send({ mute: !muted.value });
-
-const speed = computed(() => shown.value?.speed ?? 1);
-const setSpeed = (s: number) => send({ speed: s });
-const subtitleDelay = computed(() => shown.value?.subtitleDelay ?? 0);
-const setSubtitleDelay = (s: number) => send({ subtitleDelay: Math.round(s * 10) / 10 });
-
-const subtitleTracks = computed(() => (shown.value?.tracks ?? []).filter((t) => t.type === "sub"));
-const audioTracks = computed(() => (shown.value?.tracks ?? []).filter((t) => t.type === "audio"));
-const chapters = computed(() => shown.value?.chapters ?? []);
-
+const inOrder = computed(() =>
+  [...(episodes.data.value ?? [])].sort((a, b) => a.sourceOrder - b.sourceOrder),
+);
 const adjacent = computed(() => {
   const s = shown.value;
   return s
@@ -237,82 +180,73 @@ async function popOut() {
   const id = current.value?.id;
   if (!id || popping.value) return;
   popping.value = true;
+  popError.value = null;
   try {
     const session = await movePlayback(id, "SEPARATE");
     playback.started(session);
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    popError.value = e instanceof Error ? e.message : String(e);
   } finally {
     popping.value = false;
   }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// The seek bar: a drag previews, the release seeks.
+// The video window goes where the picture's element is (whole pixels of the screen, not of the page).
 
-const bar = ref<HTMLElement | null>(null);
-const dragAt = ref<number | null>(null);
-const hoverAt = ref<number | null>(null);
-
-function fractionOf(e: PointerEvent): number {
-  const r = bar.value?.getBoundingClientRect();
-  if (!r || r.width === 0) return 0;
-  return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+const picture = ref<HTMLElement | null>(null);
+const footer = ref<HTMLElement | null>(null);
+let placed = "";
+function placeVideo() {
+  if (!picture.value || !footer.value) return;
+  // the next-episode offer goes above the controls
+  document.documentElement.style.setProperty("--player-bottom", `${footer.value.offsetHeight}px`);
+  const r = picture.value.getBoundingClientRect();
+  const px = (v: number) => Math.max(0, Math.round(v * window.devicePixelRatio));
+  const insets = { top: px(r.top), bottom: px(window.innerHeight - r.bottom) };
+  const key = `${insets.top} ${insets.bottom}`;
+  if (key === placed || !isTauri()) return;
+  placed = key;
+  invoke("set_video_insets", insets).catch((e) => console.warn("video window:", e));
 }
-function onBarDown(e: PointerEvent) {
-  if (!duration.value) return;
-  (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-  dragAt.value = fractionOf(e) * duration.value;
-}
-function onBarMove(e: PointerEvent) {
-  if (!duration.value) return;
-  const at = fractionOf(e) * duration.value;
-  hoverAt.value = at;
-  if (dragAt.value !== null) dragAt.value = at;
-}
-function onBarUp() {
-  const at = dragAt.value;
-  dragAt.value = null;
-  if (at !== null) void seekTo(at);
-}
-const shownPosition = computed(() => dragAt.value ?? position.value);
-const percent = (seconds: number | null) =>
-  seconds != null && duration.value ? `${Math.min(100, (seconds / duration.value) * 100)}%` : "0%";
+const resizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(placeVideo);
+onMounted(() => {
+  if (picture.value) resizes?.observe(picture.value);
+  if (footer.value) resizes?.observe(footer.value);
+});
+// the picture can move without another size
+watch([() => prefs.look, fullscreen.active], placeVideo, { flush: "post" });
 
 // ---------------------------------------------------------------------------------------------------------------
 // Menus, auto-hide, keys and the mouse
 
-type Menu = "speed" | "subtitles" | "audio" | "chapters";
-const menu = ref<Menu | null>(null);
-const toggleMenu = (m: Menu) => (menu.value = menu.value === m ? null : m);
+const menu = ref<InstanceType<typeof PlayerControls>["$props"]["menu"]>(null);
+const dragAt = ref<number | null>(null);
 
-const idle = ref(false);
-let hideTimer: ReturnType<typeof setTimeout> | null = null;
-function wake() {
-  idle.value = false;
-  if (hideTimer) clearTimeout(hideTimer);
-  hideTimer = setTimeout(() => (idle.value = true), CONTROLS_HIDE_MS);
-}
-const controlsHidden = computed(
+const { idle, wake, onMove, onEnter, onLeave } = useAutoHide(CONTROLS_HIDE_MS);
+const resting = computed(
   () =>
     idle.value &&
-    !paused.value &&
-    menu.value === null &&
+    !controls.paused.value &&
+    !menu.value &&
     dragAt.value === null &&
     current.value !== null &&
     error.value === null,
+);
+const controlsHidden = computed(
+  () => resting.value && (prefs.look === "over" || fullscreen.active.value),
 );
 
 function run(action: PlayerAction) {
   switch (action.type) {
     case "togglePause":
-      return void togglePause();
+      return controls.togglePause();
     case "seekBy":
-      return void seekBy(action.seconds);
+      return controls.seekBy(action.seconds);
     case "volumeBy":
-      return setVolume(stepVolume(volume.value, action.step));
+      return controls.setVolume(stepVolume(controls.volume.value, action.step));
     case "toggleMute":
-      return void toggleMute();
+      return controls.toggleMute();
     case "toggleFullscreen":
       return void fullscreen.toggle();
     case "escape":
@@ -322,55 +256,45 @@ function run(action: PlayerAction) {
     case "episode":
       return playEpisode(action.step);
     case "chapter":
-      return void send({ chapterStep: action.step });
+      return controls.stepChapter(action.step);
     case "subtitleDelayBy":
-      return void setSubtitleDelay(subtitleDelay.value + action.seconds);
+      return controls.setSubtitleDelay(controls.subtitleDelay.value + action.seconds);
     case "speedStep":
-      return void setSpeed(stepSpeed(speed.value, action.step));
+      return controls.setSpeed(stepSpeed(controls.speed.value, action.step));
     case "speedReset":
-      return void setSpeed(1);
+      return controls.setSpeed(1);
   }
+}
+
+/** The keys a focused control needs for itself: a slider's, a check box's. */
+function keptByControl(e: KeyboardEvent): boolean {
+  const target = e.target;
+  if (!(target instanceof HTMLElement) || e.key === "Escape") return false;
+  if (target instanceof HTMLInputElement && target.type === "range")
+    return /^(Arrow|Page|Home|End)/.test(e.key);
+  if (target instanceof HTMLInputElement && target.type === "checkbox") return e.key === " ";
+  return target.matches("input, select, textarea");
 }
 
 function onKey(e: KeyboardEvent) {
-  // held keys repeat only for seeking
-  if (e.defaultPrevented || (e.repeat && e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
-  const target = e.target as HTMLElement | null;
-  if (
-    target &&
-    (target.tagName === "INPUT" || target.tagName === "SELECT" || target.tagName === "TEXTAREA")
-  ) {
-    if (e.key !== "Escape") return;
-  }
-  const action = playerKeyAction(e);
+  if (e.defaultPrevented || keptByControl(e)) return;
+  const fixed = fixedKeyAction(e);
+  const id = fixed ? null : shortcuts.find("player", e)?.id;
+  const action = fixed ?? (id ? shortcutAction(id) : null);
   if (!action) return;
   e.preventDefault();
   wake();
-  run(action);
+  if (!fixed || !e.repeat) run(action);
 }
 
-let clickTimer: ReturnType<typeof setTimeout> | null = null;
 function onPictureClick() {
-  if (menu.value) {
-    menu.value = null;
-    return;
-  }
-  // a double-click is fullscreen, not two pauses
-  if (clickTimer) return;
-  clickTimer = setTimeout(() => {
-    clickTimer = null;
-    void togglePause();
-  }, 220);
-}
-function onPictureDoubleClick() {
-  if (clickTimer) clearTimeout(clickTimer);
-  clickTimer = null;
-  void fullscreen.toggle();
+  if (menu.value) menu.value = null;
+  else controls.togglePause();
 }
 function onWheel(e: WheelEvent) {
   if (e.deltaY === 0) return;
   e.preventDefault();
-  setVolume(stepVolume(volume.value, e.deltaY < 0 ? 5 : -5));
+  controls.setVolume(stepVolume(controls.volume.value, e.deltaY < 0 ? VOLUME_STEP : -VOLUME_STEP));
 }
 
 const title = computed(() => shown.value?.title ?? "");
@@ -380,33 +304,19 @@ const title = computed(() => shown.value?.title ?? "");
   <Teleport to="body">
     <div
       class="player-layer"
-      :class="{ 'hide-controls': controlsHidden }"
+      :class="[
+        prefs.look,
+        { full: fullscreen.active.value, resting, 'hide-controls': controlsHidden },
+      ]"
       data-testid="player"
-      @pointermove="wake"
+      @pointermove="onMove"
       @pointerdown="wake"
+      @focusin="wake"
     >
-      <div
-        class="picture"
-        data-testid="player-picture"
-        @click="onPictureClick"
-        @dblclick="onPictureDoubleClick"
-        @wheel="onWheel"
-      >
-        <div
-          v-if="shown?.buffering || (current && shown?.positionSeconds == null)"
-          class="spinner"
-          data-testid="player-buffering"
-          aria-label="Loading"
-        />
-        <p v-if="!current && playback.retrying" class="status" data-testid="player-retrying">
-          Fetching the video again…
-        </p>
-      </div>
-
-      <header class="top controls">
+      <header class="top controls" @pointerenter="onEnter" @pointerleave="onLeave">
         <button
           type="button"
-          class="icon-btn"
+          class="btn btn-icon btn-plain"
           title="Back"
           aria-label="Back"
           data-action="player-back"
@@ -418,7 +328,7 @@ const title = computed(() => shown.value?.title ?? "");
         <button
           v-if="current"
           type="button"
-          class="icon-btn"
+          class="btn btn-icon btn-plain"
           title="Pop out to a separate mpv window"
           aria-label="Pop out to a separate mpv window"
           data-action="player-pop-out"
@@ -429,301 +339,48 @@ const title = computed(() => shown.value?.title ?? "");
         </button>
       </header>
 
-      <p v-if="error" class="error" role="alert" data-testid="player-error">{{ error }}</p>
-
-      <footer class="bottom controls">
+      <div
+        ref="picture"
+        class="picture"
+        data-testid="player-picture"
+        @click="onPictureClick"
+        @dblclick="fullscreen.toggle()"
+        @wheel="onWheel"
+      >
         <div
-          ref="bar"
-          class="seek"
-          role="slider"
-          aria-label="Position"
-          :aria-valuemin="0"
-          :aria-valuemax="duration ?? 0"
-          :aria-valuenow="Math.floor(shownPosition ?? 0)"
-          :aria-valuetext="`${formatClock(shownPosition)} of ${formatClock(duration)}`"
-          data-testid="player-seek"
-          @pointerdown="onBarDown"
-          @pointermove="onBarMove"
-          @pointerup="onBarUp"
-          @pointerleave="hoverAt = null"
-        >
-          <div class="track"><div class="fill" :style="{ width: percent(shownPosition) }" /></div>
-          <span
-            v-for="(c, i) in chapters"
-            :key="i"
-            class="mark"
-            :style="{ left: percent(c.timeSeconds) }"
-            :title="c.title"
-          />
-          <span v-if="hoverAt !== null" class="hover" :style="{ left: percent(hoverAt) }">{{
-            formatClock(hoverAt)
-          }}</span>
-        </div>
+          v-if="
+            shown?.buffering ||
+            controls.seeking.value ||
+            (current && shown?.positionSeconds == null)
+          "
+          class="spinner"
+          data-testid="player-buffering"
+          aria-label="Loading"
+        />
+        <p v-if="!current && playback.retrying" class="status" data-testid="player-retrying">
+          Fetching the video again&hellip;
+        </p>
+        <p v-if="error" class="error" role="alert" data-testid="player-error">{{ error }}</p>
+      </div>
 
-        <div class="row">
-          <button
-            type="button"
-            class="icon-btn"
-            title="Previous episode (Shift+P)"
-            aria-label="Previous episode"
-            data-action="player-previous"
-            :disabled="!adjacent.previous"
-            @click="playEpisode(-1)"
-          >
-            <PlayerIcon name="previous" />
-          </button>
-          <button
-            type="button"
-            class="icon-btn"
-            :title="paused ? 'Play (Space)' : 'Pause (Space)'"
-            :aria-label="paused ? 'Play' : 'Pause'"
-            data-action="player-pause"
-            :disabled="!current"
-            @click="togglePause()"
-          >
-            <PlayerIcon :name="paused ? 'play' : 'pause'" />
-          </button>
-          <button
-            type="button"
-            class="icon-btn"
-            :title="`Back ${SEEK_LARGE} s (J)`"
-            :aria-label="`Back ${SEEK_LARGE} seconds`"
-            data-action="player-replay"
-            :disabled="!current"
-            @click="seekBy(-SEEK_LARGE)"
-          >
-            <PlayerIcon name="replay10" />
-          </button>
-          <button
-            type="button"
-            class="icon-btn"
-            :title="`Forward ${SEEK_LARGE} s (L)`"
-            :aria-label="`Forward ${SEEK_LARGE} seconds`"
-            data-action="player-forward"
-            :disabled="!current"
-            @click="seekBy(SEEK_LARGE)"
-          >
-            <PlayerIcon name="forward10" />
-          </button>
-          <button
-            type="button"
-            class="icon-btn"
-            title="Next episode (Shift+N)"
-            aria-label="Next episode"
-            data-action="player-next"
-            :disabled="!adjacent.next"
-            @click="playEpisode(1)"
-          >
-            <PlayerIcon name="next" />
-          </button>
-          <span class="time" data-testid="player-time"
-            >{{ formatClock(shownPosition) }} / {{ formatClock(duration) }}</span
-          >
-          <button
-            type="button"
-            class="text-btn"
-            :title="`Skip ${SKIP_SECONDS} s (S)`"
-            data-action="player-skip"
-            :disabled="!current"
-            @click="seekBy(SKIP_SECONDS)"
-          >
-            +{{ SKIP_SECONDS }} s
-          </button>
-
-          <span class="spacer" />
-
-          <button
-            type="button"
-            class="icon-btn"
-            :title="muted ? 'Unmute (M)' : 'Mute (M)'"
-            :aria-label="muted ? 'Unmute' : 'Mute'"
-            data-action="player-mute"
-            :disabled="!current"
-            @click="toggleMute()"
-          >
-            <PlayerIcon :name="muted || volume === 0 ? 'muted' : 'volume'" />
-          </button>
-          <input
-            class="volume"
-            type="range"
-            min="0"
-            :max="MAX_VOLUME"
-            step="1"
-            :value="volume"
-            aria-label="Volume"
-            data-testid="player-volume"
-            :disabled="!current"
-            @input="setVolume(Number(($event.target as HTMLInputElement).value))"
-          />
-          <span class="volume-value">{{ Math.round(volume) }}</span>
-
-          <div class="menu-anchor">
-            <button
-              type="button"
-              class="text-btn"
-              title="Speed ([ and ])"
-              data-action="player-speed"
-              :disabled="!current"
-              @click="toggleMenu('speed')"
-            >
-              {{ speed }}×
-            </button>
-            <div v-if="menu === 'speed'" class="menu" role="menu" data-testid="player-speed-menu">
-              <button
-                v-for="s in SPEEDS"
-                :key="s"
-                type="button"
-                role="menuitemradio"
-                :aria-checked="s === speed"
-                :class="{ on: s === speed }"
-                @click="
-                  setSpeed(s);
-                  menu = null;
-                "
-              >
-                {{ s }}×
-              </button>
-            </div>
-          </div>
-
-          <div class="menu-anchor">
-            <button
-              type="button"
-              class="icon-btn"
-              title="Subtitles"
-              aria-label="Subtitles"
-              data-action="player-subtitles"
-              :disabled="!current"
-              @click="toggleMenu('subtitles')"
-            >
-              <PlayerIcon name="subtitles" />
-            </button>
-            <div
-              v-if="menu === 'subtitles'"
-              class="menu"
-              role="menu"
-              data-testid="player-subtitles-menu"
-            >
-              <button
-                type="button"
-                role="menuitemradio"
-                :aria-checked="shown?.subtitleTrackId == null"
-                :class="{ on: shown?.subtitleTrackId == null }"
-                @click="send({ subtitlesOff: true })"
-              >
-                Off
-              </button>
-              <button
-                v-for="t in subtitleTracks"
-                :key="t.id"
-                type="button"
-                role="menuitemradio"
-                :aria-checked="t.id === shown?.subtitleTrackId"
-                :class="{ on: t.id === shown?.subtitleTrackId }"
-                @click="send({ subtitleTrack: t.id })"
-              >
-                {{ trackLabel(t) }}
-              </button>
-              <div class="delay" data-testid="player-subtitle-delay">
-                <span>Delay {{ formatDelay(subtitleDelay) }}</span>
-                <button
-                  type="button"
-                  title="Earlier (Z)"
-                  @click="setSubtitleDelay(subtitleDelay - SUB_DELAY_STEP)"
-                >
-                  −
-                </button>
-                <button
-                  type="button"
-                  title="Later (X)"
-                  @click="setSubtitleDelay(subtitleDelay + SUB_DELAY_STEP)"
-                >
-                  +
-                </button>
-                <button type="button" :disabled="subtitleDelay === 0" @click="setSubtitleDelay(0)">
-                  Reset
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div class="menu-anchor">
-            <button
-              type="button"
-              class="icon-btn"
-              title="Audio"
-              aria-label="Audio"
-              data-action="player-audio"
-              :disabled="!current || audioTracks.length < 2"
-              @click="toggleMenu('audio')"
-            >
-              <PlayerIcon name="audio" />
-            </button>
-            <div v-if="menu === 'audio'" class="menu" role="menu" data-testid="player-audio-menu">
-              <button
-                v-for="t in audioTracks"
-                :key="t.id"
-                type="button"
-                role="menuitemradio"
-                :aria-checked="t.id === shown?.audioTrackId"
-                :class="{ on: t.id === shown?.audioTrackId }"
-                @click="
-                  send({ audioTrack: t.id });
-                  menu = null;
-                "
-              >
-                {{ trackLabel(t) }}
-              </button>
-            </div>
-          </div>
-
-          <div v-if="chapters.length > 0" class="menu-anchor">
-            <button
-              type="button"
-              class="icon-btn"
-              title="Chapters (Page Up and Page Down)"
-              aria-label="Chapters"
-              data-action="player-chapters"
-              :disabled="!current"
-              @click="toggleMenu('chapters')"
-            >
-              <PlayerIcon name="chapters" />
-            </button>
-            <div
-              v-if="menu === 'chapters'"
-              class="menu"
-              role="menu"
-              data-testid="player-chapters-menu"
-            >
-              <button
-                v-for="(c, i) in chapters"
-                :key="i"
-                type="button"
-                role="menuitemradio"
-                :aria-checked="i === shown?.chapter"
-                :class="{ on: i === shown?.chapter }"
-                @click="
-                  send({ chapter: i });
-                  menu = null;
-                "
-              >
-                <span class="chapter-time">{{ formatClock(c.timeSeconds) }}</span>
-                {{ c.title || `Chapter ${i + 1}` }}
-              </button>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            class="icon-btn"
-            :title="fullscreen.active.value ? 'Exit fullscreen (F)' : 'Fullscreen (F)'"
-            :aria-label="fullscreen.active.value ? 'Exit fullscreen' : 'Fullscreen'"
-            data-action="player-fullscreen"
-            @click="fullscreen.toggle()"
-          >
-            <PlayerIcon :name="fullscreen.active.value ? 'fullscreenExit' : 'fullscreen'" />
-          </button>
-        </div>
+      <footer ref="footer" class="bottom controls" @pointerenter="onEnter" @pointerleave="onLeave">
+        <PlayerControls
+          v-model:menu="menu"
+          v-model:drag-at="dragAt"
+          :controls="controls"
+          :look="prefs.look"
+          :enabled="current !== null"
+          :tracks="shown?.tracks ?? []"
+          :episodes="inOrder"
+          :episode-id="shown?.episodeId ?? null"
+          :has-previous="adjacent.previous !== null"
+          :has-next="adjacent.next !== null"
+          :fullscreen="fullscreen.active.value"
+          @episode="playEpisode"
+          @play-episode="inAppPlayer.play($event)"
+          @stop="leave()"
+          @toggle-fullscreen="fullscreen.toggle()"
+        />
       </footer>
     </div>
   </Teleport>
@@ -735,41 +392,86 @@ const title = computed(() => shown.value?.title ?? "");
   inset: 0;
   z-index: 60;
   display: grid;
-  grid-template-rows: auto 1fr auto;
-  color: #fff;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  color: var(--color-text);
   background: transparent;
   user-select: none;
 }
 
-.player-layer.hide-controls {
+/* Over the picture the controls are dark in every theme (tokens.css); the accent stays the theme's */
+.player-layer.over {
+  --color-surface-raised: #232327;
+  --color-surface-hover: rgb(255 255 255 / 14%);
+  --color-surface-pressed: rgb(255 255 255 / 9%);
+  --color-fill: rgb(255 255 255 / 8%);
+  --color-fill-hover: rgb(255 255 255 / 13%);
+  --color-selected: rgb(255 255 255 / 12%);
+  --color-border: rgb(255 255 255 / 10%);
+  --color-border-strong: rgb(255 255 255 / 30%);
+  --color-control-border: rgb(255 255 255 / 45%);
+  --color-text: #fafafa;
+  --color-text-secondary: rgb(255 255 255 / 76%);
+  --color-text-tertiary: rgb(255 255 255 / 61%);
+  --color-focus: #ffffff;
+  --shadow-flyout: 0 12px 32px -8px rgb(0 0 0 / 50%), 0 2px 6px rgb(0 0 0 / 25%);
+
+  color-scheme: dark;
+}
+
+.player-layer.resting {
   cursor: none;
 }
 
 .picture {
-  position: absolute;
-  inset: 0;
+  position: relative;
   display: grid;
+  grid-row: 2;
   place-items: center;
+  color: #ffffff;
+}
+
+.over .picture,
+.full .picture {
+  position: absolute;
+  /* the whole window, not its row */
+  grid-row: auto;
+  inset: 0;
 }
 
 .controls {
   position: relative;
   z-index: 1;
-  transition: opacity 0.2s ease;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
 }
 
-.hide-controls .controls,
-.hide-controls .error {
+.hide-controls .controls {
   opacity: 0;
   pointer-events: none;
 }
 
+.classic.hide-controls .controls {
+  opacity: 1;
+}
+
+.classic.hide-controls .top {
+  transform: translateY(-100%);
+}
+
+.classic.hide-controls .bottom {
+  transform: translateY(100%);
+}
+
 .top {
   display: flex;
+  grid-row: 1;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  background: linear-gradient(rgb(0 0 0 / 0.65), transparent);
+}
+
+.top .btn {
+  color: var(--color-text);
 }
 
 .title {
@@ -777,196 +479,65 @@ const title = computed(() => shown.value?.title ?? "");
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  font-size: var(--font-size-body);
+  font-family: inherit;
+  font-size: 15px;
   font-weight: var(--font-weight-semibold);
+  letter-spacing: normal;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.8);
 }
 
 .bottom {
+  display: grid;
   grid-row: 3;
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-6) var(--space-4) var(--space-3);
-  background: linear-gradient(transparent, rgb(0 0 0 / 0.75));
-}
-
-.row {
-  display: flex;
-  align-items: center;
   gap: var(--space-2);
 }
 
-.spacer {
-  flex: 1;
-}
-
-.icon-btn,
-.text-btn {
-  display: grid;
-  place-items: center;
-  min-width: 36px;
-  height: 36px;
-  padding: 0 var(--space-2);
-  border: 0;
-  border-radius: var(--radius-md);
-  color: inherit;
-  background: transparent;
-  font: inherit;
-  cursor: pointer;
-}
-
-.icon-btn:hover:not(:disabled),
-.text-btn:hover:not(:disabled) {
-  background: rgb(255 255 255 / 0.15);
-}
-
-.icon-btn:disabled,
-.text-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.icon-btn:focus-visible,
-.text-btn:focus-visible {
-  outline: 2px solid var(--color-accent, #fff);
-}
-
-.time,
-.volume-value {
-  font-variant-numeric: tabular-nums;
-  font-size: var(--font-size-caption);
-  white-space: nowrap;
-}
-
-.volume-value {
-  min-width: 2.5em;
-}
-
-.volume {
-  width: 96px;
-  accent-color: var(--color-accent, #fff);
-}
-
-.seek {
-  position: relative;
-  height: 18px;
-  cursor: pointer;
-  touch-action: none;
-}
-
-.track {
-  position: absolute;
-  top: 7px;
-  right: 0;
-  left: 0;
-  height: 4px;
-  border-radius: 2px;
-  background: rgb(255 255 255 / 0.3);
-}
-
-.seek:hover .track {
-  top: 6px;
-  height: 6px;
-}
-
-.fill {
-  height: 100%;
-  border-radius: inherit;
-  background: var(--color-accent, #e44);
-}
-
-.mark {
-  position: absolute;
-  top: 5px;
-  width: 2px;
-  height: 8px;
-  background: rgb(255 255 255 / 0.8);
-}
-
-.hover {
-  position: absolute;
-  bottom: 20px;
-  padding: 2px 6px;
-  border-radius: var(--radius-sm, 4px);
-  background: rgb(0 0 0 / 0.8);
-  font-size: var(--font-size-caption);
-  transform: translateX(-50%);
+.over .top {
+  padding: 14px 20px 40px;
+  background: linear-gradient(rgb(0 0 0 / 70%), transparent);
   pointer-events: none;
 }
 
-.menu-anchor {
-  position: relative;
+.over .top > * {
+  pointer-events: auto;
 }
 
-.menu {
-  position: absolute;
-  right: 0;
-  bottom: 44px;
-  display: grid;
-  min-width: 180px;
-  max-height: 50vh;
-  overflow-y: auto;
-  padding: var(--space-1);
-  border-radius: var(--radius-md);
-  background: rgb(20 20 24 / 0.95);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.5);
+.over.hide-controls .top > * {
+  pointer-events: none;
 }
 
-.menu > button {
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-radius: var(--radius-sm, 4px);
-  color: inherit;
-  background: transparent;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+.over .title {
+  text-shadow: 0 1px 3px rgb(0 0 0 / 80%);
 }
 
-.menu > button:hover {
-  background: rgb(255 255 255 / 0.12);
+.over .bottom {
+  padding: 56px 20px 16px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 82%));
 }
 
-.menu > button.on {
-  font-weight: var(--font-weight-semibold);
-  background: rgb(255 255 255 / 0.18);
+.classic .top {
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
 }
 
-.chapter-time {
-  font-variant-numeric: tabular-nums;
-  opacity: 0.7;
+.classic .title {
+  font-size: var(--font-size-body);
 }
 
-.delay {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-top: 1px solid rgb(255 255 255 / 0.15);
-  font-size: var(--font-size-caption);
-}
-
-.delay span {
-  flex: 1;
-}
-
-.delay button {
-  min-width: 28px;
-  padding: 2px 6px;
-  border: 1px solid rgb(255 255 255 / 0.3);
-  border-radius: var(--radius-sm, 4px);
-  color: inherit;
-  background: transparent;
-  cursor: pointer;
+.classic .bottom {
+  gap: 6px;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg);
 }
 
 .spinner {
   width: 48px;
   height: 48px;
-  border: 4px solid rgb(255 255 255 / 0.25);
-  border-top-color: #fff;
+  border: 4px solid rgb(255 255 255 / 25%);
+  border-top-color: #ffffff;
   border-radius: 50%;
   animation: spin 0.9s linear infinite;
 }
@@ -979,20 +550,23 @@ const title = computed(() => shown.value?.title ?? "");
 
 .status {
   margin: 0;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.8);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
 }
 
 .error {
   position: absolute;
-  bottom: 110px;
-  left: 50%;
-  z-index: 2;
-  max-width: min(640px, 90vw);
+  bottom: var(--space-4);
+  max-width: min(640px, 90%);
   margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  background: rgb(160 30 30 / 0.9);
-  transform: translateX(-50%);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-surface);
+  color: var(--color-danger);
+}
+
+.over .error,
+.full .error {
+  bottom: calc(var(--player-bottom, 0px) + var(--space-2));
 }
 
 @media (prefers-reduced-motion: reduce) {

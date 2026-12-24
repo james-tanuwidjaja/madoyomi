@@ -50,6 +50,7 @@ import { useMediaKindStore } from "../stores/mediaKind";
 import { NEXT_EPISODE_COUNTDOWN_SECONDS, usePlayerPrefsStore } from "../stores/playerPrefs";
 import { THEME_CHOICES, useThemeStore, type ThemeChoice } from "../stores/theme";
 import { formatLang } from "../utils/format";
+import { LOOK_LABELS, PLAYER_LOOKS } from "../utils/player";
 import { canBrowse, sourceAccess } from "../utils/sources";
 import ColorThemePicker from "../components/ColorThemePicker.vue";
 import ReaderPrefsFields from "../components/reader/ReaderPrefsFields.vue";
@@ -70,6 +71,7 @@ import LocalVideosSettings from "../components/LocalVideosSettings.vue";
 import ExportLogs from "../components/ExportLogs.vue";
 import PageLayout from "../components/PageLayout.vue";
 import ShellFooter from "../components/ShellFooter.vue";
+import ShortcutSettings from "../components/ShortcutSettings.vue";
 
 /*
  * Settings: the theme, the colour theme and language, where the backend keeps its data and logs, and the current
@@ -201,6 +203,7 @@ const SECTIONS = [
   { id: "backup", label: "Backup" },
   { id: "player", label: "Player" },
   { id: "reader", label: "Reader" },
+  { id: "shortcuts", label: "Shortcuts" },
   { id: "backend", label: "Backend" },
   { id: "sources", label: "Sources" },
 ] as const;
@@ -1143,6 +1146,27 @@ const unknown = computed(
             <SwitchThumb class="switch-thumb" />
           </SwitchRoot>
         </div>
+        <div class="row">
+          <div class="text">
+            <span id="settings-player-look">Look of the player</span>
+            <span class="summary">
+              For episodes in the Madoyomi window. Over the picture: the controls lie on the video
+              and hide while you watch. Classic: a bar below the picture, always there except in
+              fullscreen. You can also change it while an episode plays. Kept on this device.
+            </span>
+          </div>
+          <div
+            class="window-choice"
+            role="radiogroup"
+            aria-labelledby="settings-player-look"
+            data-testid="player-look"
+          >
+            <label v-for="l in PLAYER_LOOKS" :key="l" class="radio">
+              <input v-model="playerPrefs.look" type="radio" name="player-look" :value="l" />
+              {{ LOOK_LABELS[l] }}
+            </label>
+          </div>
+        </div>
         <template v-if="player">
           <div class="row">
             <div class="text">
@@ -1420,6 +1444,14 @@ const unknown = computed(
         :error="clearCache.error.value"
         data-testid="cache-clear-error"
       />
+    </section>
+
+    <section v-show="section === 'shortcuts'" class="group" aria-labelledby="settings-shortcuts">
+      <h2 id="settings-shortcuts" class="sr-only">Shortcuts</h2>
+      <ShortcutSettings scope="player">
+        The shortcuts work while an episode plays in the Madoyomi window; a separate mpv window
+        keeps mpv's own keys. Esc and the media keys always do the same. Kept on this device.
+      </ShortcutSettings>
     </section>
 
     <section v-show="section === 'backend'" class="group" aria-labelledby="settings-backend">

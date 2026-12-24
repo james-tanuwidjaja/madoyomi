@@ -60,6 +60,7 @@ pub fn run() {
             updater::install_app_update,
             updater::restart_app,
             video_host::set_video_host,
+            video_host::set_video_insets,
             video_host::video_host_available,
         ])
         .build(tauri::generate_context!())

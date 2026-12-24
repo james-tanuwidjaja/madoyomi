@@ -70,7 +70,7 @@ export const groups: readonly PageGroup[] = [
       guide(
         "watching-anime",
         "Watching anime",
-        "Play episodes in the Madoyomi window or in mpv, the video picker and the player's keys.",
+        "Play episodes in the Madoyomi window or in mpv, the video picker, the player's two looks and its shortcuts.",
       ),
       guide("downloads", "Downloads", "Download chapters and episodes to read and watch offline."),
       guide(

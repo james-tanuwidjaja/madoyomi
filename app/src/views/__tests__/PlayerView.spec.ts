@@ -10,6 +10,8 @@ import type { PlaybackSession } from "../../api/types";
 import { makeEpisodes, makePlaybackEvent, makePlaybackSession } from "../../test/fixtures";
 import { useInAppPlayerStore } from "../../stores/inAppPlayer";
 import { usePlaybackStore } from "../../stores/playback";
+import { usePlayerPrefsStore } from "../../stores/playerPrefs";
+import { useShortcutsStore } from "../../stores/shortcuts";
 import { mountView, setBackendReady } from "../../test/mountView";
 
 const shell = vi.hoisted(() => ({ invoke: vi.fn() }));
@@ -92,6 +94,7 @@ async function press(key: string, mods: KeyboardEventInit = {}) {
 }
 
 beforeEach(() => {
+  localStorage.clear();
   pinia = createPinia();
   setActivePinia(pinia);
   queryClient = createQueryClient();
@@ -131,39 +134,149 @@ describe("PlayerView", () => {
     await mountPlayer();
     await click('[data-action="player-pause"]');
     expect(ops.playbackControl).toHaveBeenLastCalledWith("s1", { pause: true });
+    // the next ones go on from what was asked, whatever mpv has reported
     await click('[data-action="player-forward"]');
-    expect(ops.playbackControl).toHaveBeenLastCalledWith("s1", { seekBy: 10 });
+    expect(ops.playbackControl).toHaveBeenLastCalledWith("s1", { seekTo: 93 });
     await click('[data-action="player-skip"]');
-    expect(ops.playbackControl).toHaveBeenLastCalledWith("s1", { seekBy: 85 });
+    expect(ops.playbackControl).toHaveBeenLastCalledWith("s1", { seekTo: 178 });
     await click('[data-action="player-mute"]');
     expect(ops.playbackControl).toHaveBeenLastCalledWith("s1", { mute: true });
 
     await press(" ");
-    expect(ops.playbackControl).toHaveBeenLastCalledWith("s1", { pause: true });
+    expect(ops.playbackControl).toHaveBeenLastCalledWith("s1", { pause: false });
     await press("ArrowLeft");
-    expect(ops.playbackControl).toHaveBeenLastCalledWith("s1", { seekBy: -5 });
-    await press("PageDown");
-    expect(ops.playbackControl).toHaveBeenLastCalledWith("s1", { chapterStep: 1 });
+    expect(ops.playbackControl).toHaveBeenLastCalledWith("s1", { seekTo: 173 });
+    await press("PageUp");
+    expect(ops.playbackControl).toHaveBeenLastCalledWith("s1", { seekTo: 90 });
     await press("x");
     expect(ops.playbackControl).toHaveBeenLastCalledWith("s1", { subtitleDelay: 0.1 });
     await press("]");
     expect(ops.playbackControl).toHaveBeenLastCalledWith("s1", { speed: 1.25 });
+    await press("ArrowUp");
+    await press("ArrowUp");
+    expect(ops.playbackControl).toHaveBeenLastCalledWith("s1", { volume: 110 });
 
-    // Alt+← is the app's back gesture, not a seek
+    // Alt+Left is the app's back gesture, not a seek
     ops.playbackControl.mockClear();
     await press("ArrowLeft", { altKey: true });
     expect(ops.playbackControl).not.toHaveBeenCalled();
   });
 
-  it("sends the volume at most every 100 ms, the last value set", async () => {
+  it("uses the keys set in Settings, and names them on the buttons", async () => {
+    await mountPlayer();
+    const pause = () => find('[data-action="player-pause"]')!;
+    expect(pause().title).toBe("Pause (Space or K)");
+    useShortcutsStore().setKeys("player", "pause", ["Q"]);
+    await flushPromises();
+    expect(pause().title).toBe("Pause (Q)");
+    await press(" ");
+    expect(ops.playbackControl).not.toHaveBeenCalled();
+    await press("q");
+    expect(ops.playbackControl).toHaveBeenLastCalledWith("s1", { pause: true });
+    // the media key stays what it is
+    await press("MediaPlayPause");
+    expect(ops.playbackControl).toHaveBeenLastCalledWith("s1", { pause: false });
+  });
+
+  it("pauses with a click on the picture at once; one with a menu open only closes it", async () => {
+    await mountPlayer();
+    const picture = '[data-testid="player-picture"]';
+    await click('[data-action="player-speed"]');
+    await click(picture);
+    expect(find('[data-testid="player-speed-menu"]')).toBeNull();
+    expect(ops.playbackControl).not.toHaveBeenCalled();
+    find(picture)!.click();
+    expect(ops.playbackControl).toHaveBeenCalledWith("s1", { pause: true });
+  });
+
+  it("leaves a focused slider its arrows, and takes the other keys", async () => {
+    await mountPlayer();
+    const slider = find('[data-testid="player-volume"]')!;
+    const key = async (k: string) => {
+      slider.dispatchEvent(
+        new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }),
+      );
+      await flushPromises();
+    };
+    await key("ArrowLeft");
+    expect(ops.playbackControl).not.toHaveBeenCalled();
+    await key(" ");
+    expect(ops.playbackControl).toHaveBeenLastCalledWith("s1", { pause: true });
+  });
+
+  it("hides the controls over the picture at rest, and never the classic bar", async () => {
     vi.useFakeTimers();
     await mountPlayer();
-    await press("ArrowUp");
-    await press("ArrowUp");
-    expect(ops.playbackControl).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(150);
-    expect(ops.playbackControl).toHaveBeenCalledTimes(1);
-    expect(ops.playbackControl).toHaveBeenLastCalledWith("s1", { volume: 110 });
+    const layer = () => find('[data-testid="player"]')!.classList;
+    expect(layer().contains("over")).toBe(true);
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(layer().contains("hide-controls")).toBe(true);
+    await press("m");
+    expect(layer().contains("hide-controls")).toBe(false);
+
+    // paused: they stay
+    const report = (paused: boolean) =>
+      usePlaybackStore().apply(
+        makePlaybackEvent("STATE", { session: appSession({ paused, positionSeconds: 90 }) }),
+      );
+    await press(" ");
+    report(true);
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(layer().contains("hide-controls")).toBe(false);
+    await press(" ");
+    report(false);
+
+    usePlayerPrefsStore().look = "classic";
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(layer().contains("classic")).toBe(true);
+    expect(layer().contains("hide-controls")).toBe(false);
+  });
+
+  it("has the classic look: the times beside the seek bar, and Stop, which goes back", async () => {
+    usePlayerPrefsStore().look = "classic";
+    await mountPlayer();
+    expect(find('[data-testid="player-time"]')!.textContent).toBe("1:23");
+    expect(find('[data-testid="player-duration"]')!.textContent).toBe("24:00");
+    expect(find('[data-testid="player-volume-value"]')!.textContent).toBe("100%");
+    await click('[data-action="player-stop"]');
+    expect(router.currentRoute.value.path).toBe("/anime/12");
+  });
+
+  it("changes the look and auto-play from its settings menu", async () => {
+    await mountPlayer();
+    expect(find('[data-action="player-stop"]')).toBeNull();
+    await click('[data-action="player-settings"]');
+    const menu = '[data-testid="player-settings-menu"]';
+    await click(`${menu} input[type="checkbox"]`);
+    expect(usePlayerPrefsStore().autoPlayNext).toBe(false);
+    await click(`${menu} [data-look="classic"]`);
+    expect(find(menu)).toBeNull();
+    expect(usePlayerPrefsStore().look).toBe("classic");
+    expect(find('[data-action="player-stop"]')).not.toBeNull();
+  });
+
+  it("opens the shortcuts from its settings menu, and Back skips the player", async () => {
+    await mountPlayer();
+    await click('[data-action="player-settings"]');
+    await click('[data-testid="player-settings-menu"] a[href="/settings#settings-shortcuts"]');
+    expect(router.currentRoute.value.fullPath).toBe("/settings#settings-shortcuts");
+    router.back();
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/anime/12");
+  });
+
+  it("plays another episode from its list, in the source's order", async () => {
+    await mountPlayer();
+    await click('[data-action="player-episodes"]');
+    const items = [
+      ...document.body.querySelectorAll<HTMLElement>('[data-testid="player-episodes-menu"] button'),
+    ];
+    const order = [...episodes].sort((a, b) => a.sourceOrder - b.sourceOrder);
+    expect(items.map((b) => b.textContent?.trim())).toEqual(order.map((e) => e.name));
+    const on = items.findIndex((b) => b.getAttribute("aria-checked") === "true");
+    expect(order[on].id).toBe(session.episodeId);
+    items[order.findIndex((e) => e.id === episodes[2].id)].click();
+    expect(useInAppPlayerStore().request).toEqual({ episodeId: episodes[2].id });
   });
 
   it("chooses tracks, the speed and a chapter from its menus", async () => {
@@ -188,7 +301,7 @@ describe("PlayerView", () => {
 
     await click('[data-action="player-speed"]');
     const speeds = [...document.body.querySelectorAll('[data-testid="player-speed-menu"] button')];
-    (speeds.find((b) => b.textContent?.trim() === "1.5×") as HTMLElement).click();
+    (speeds.find((b) => b.textContent?.trim() === "1.5\u00d7") as HTMLElement).click();
     await flushPromises();
     expect(ops.playbackControl).toHaveBeenLastCalledWith("s1", { speed: 1.5 });
 
@@ -198,7 +311,7 @@ describe("PlayerView", () => {
     ];
     (chapters[1] as HTMLElement).click();
     await flushPromises();
-    expect(ops.playbackControl).toHaveBeenLastCalledWith("s1", { chapter: 1 });
+    expect(ops.playbackControl).toHaveBeenLastCalledWith("s1", { seekTo: 90 });
   });
 
   it("asks the details page for the previous and next episode", async () => {
