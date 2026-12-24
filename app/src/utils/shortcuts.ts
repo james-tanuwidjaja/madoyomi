@@ -70,6 +70,16 @@ export function reservedReason(combo: string): string | null {
   return null;
 }
 
+/** Whether a key press belongs to the control that has the focus: a slider's keys, a check box's, a text field's. */
+export function keptByControl(e: KeyboardEvent): boolean {
+  const target = e.target;
+  if (!(target instanceof HTMLElement) || e.key === "Escape") return false;
+  if (target instanceof HTMLInputElement && target.type === "range")
+    return /^(Arrow|Page|Home|End)/.test(e.key);
+  if (target instanceof HTMLInputElement && target.type === "checkbox") return e.key === " ";
+  return target.matches("input, select, textarea");
+}
+
 const KEY_NAMES: Record<string, string> = {
   ArrowLeft: "Left",
   ArrowRight: "Right",

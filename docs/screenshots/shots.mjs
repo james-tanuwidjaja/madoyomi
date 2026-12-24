@@ -11,7 +11,15 @@ import { PLACEHOLDER_URL, videoFrameUrl } from "./shot-helpers.mjs";
 
 const anime = { "madoyomi.kind": "anime" };
 const manga = { "madoyomi.kind": "manga" };
-const reader = (mode) => ({ ...manga, "madoyomi.reader": JSON.stringify({ mode }) });
+const reader = (mode, look = "over") => ({
+  ...manga,
+  "madoyomi.reader": JSON.stringify({ mode, look }),
+});
+/** The reader's controls show while the mouse moves. */
+const showControls = async (page) => {
+  await page.mouse.move(640, 300);
+  await page.mouse.move(660, 330);
+};
 
 /** Two colour themes of the user's own (app/src/utils/customTheme.ts). */
 const ownThemes = {
@@ -251,13 +259,33 @@ export const shots = [
 
   // Reading manga
   { name: "manga-details", path: "/manga/101", storage: manga },
-  { name: "reader-single", path: "/manga/101/read/10110", storage: reader("paged"), ready: "img" },
-  { name: "reader-double", path: "/manga/101/read/10110", storage: reader("double"), ready: "img" },
+  {
+    name: "reader-single",
+    path: "/manga/101/read/10110",
+    storage: reader("paged"),
+    ready: "img",
+    setup: showControls,
+  },
+  {
+    name: "reader-classic",
+    path: "/manga/101/read/10110",
+    storage: reader("paged", "classic"),
+    ready: "img",
+    setup: showControls,
+  },
+  {
+    name: "reader-double",
+    path: "/manga/101/read/10110",
+    storage: reader("double"),
+    ready: "img",
+    setup: showControls,
+  },
   {
     name: "reader-webtoon",
     path: "/manga/101/read/10110",
     storage: reader("webtoon"),
     ready: "img",
+    setup: showControls,
   },
   {
     name: "reader-chapter-end",
@@ -277,7 +305,7 @@ export const shots = [
     storage: reader("paged"),
     ready: "img",
     setup: async (page) => {
-      await clickText(page, "Settings");
+      await page.locator("[data-action=settings]").click();
       await page.getByRole("dialog").waitFor();
     },
   },

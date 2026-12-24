@@ -189,7 +189,10 @@
     <Ui>Reset</Ui> next to a shortcut brings back its own keys, <Ui>Reset all</Ui> those of the
     whole list. A few keys can't be used because they always do the same: <kbd>Esc</kbd>,
     <kbd>Tab</kbd>, <kbd>Enter</kbd>, <kbd>Alt</kbd>+<kbd>&larr;</kbd> and the media keys. Your
-    shortcuts work in the Madoyomi window; the separate mpv window has mpv's own keys.
+    shortcuts work in the Madoyomi window; the separate mpv window has mpv's own keys. The manga
+    reader has
+    <RouterLink to="/guide/reading-manga#keyboard-shortcuts">a list of its own</RouterLink>
+    on the same page.
   </p>
   <Heading id="the-separate-mpv-window">The separate mpv window</Heading>
   <p>

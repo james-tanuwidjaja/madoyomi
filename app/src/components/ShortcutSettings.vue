@@ -10,8 +10,8 @@ import {
 } from "../utils/shortcuts";
 
 /**
- * The shortcuts of one place (`scope`: the player), each with its keys. A click on a key waits for the new one; a key
- * another shortcut has moves here only after a yes. The slot says where these shortcuts work.
+ * The shortcuts of one place (`scope`: the player, the reader), each with its keys. A click on a key waits for the new
+ * one; a key another shortcut has moves here only after a yes. The slot says where these shortcuts work.
  */
 const props = defineProps<{ scope: ShortcutScope }>();
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** The player's control icons (24x24, drawn with the current colour). */
+/** The icons of the player's and the reader's controls (24x24, drawn with the current colour). */
 export type PlayerIconName =
   | "back"
   | "play"
@@ -18,7 +18,15 @@ export type PlayerIconName =
   | "settings"
   | "popout"
   | "fullscreen"
-  | "fullscreenExit";
+  | "fullscreenExit"
+  | "single"
+  | "double"
+  | "strip"
+  | "stripGap"
+  | "rtl"
+  | "ltr"
+  | "shift"
+  | "list";
 
 defineProps<{ name: PlayerIconName }>();
 
@@ -45,6 +53,14 @@ const PATHS: Record<PlayerIconName, string> = {
     "M13.5 4.5h6v6M19.5 4.5L11 13M10 5.5H6A1.5 1.5 0 0 0 4.5 7v11A1.5 1.5 0 0 0 6 19.5h11a1.5 1.5 0 0 0 1.5-1.5v-4",
   fullscreen: "M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15",
   fullscreenExit: "M9 4.5V9H4.5M19.5 9H15V4.5M15 19.5V15h4.5M4.5 15H9v4.5",
+  single: "M7 4h10v16H7z",
+  double: "M3.5 5H11v14H3.5zM13 5h7.5v14H13z",
+  strip: "M7 3v18M17 3v18M7 9h10M7 15h10",
+  stripGap: "M7 3h10v4.5H7zM7 9.75h10v4.5H7zM7 16.5h10V21H7z",
+  rtl: "M19 9H5M9.5 4.5L5 9l4.5 4.5M5 19h14",
+  ltr: "M5 9h14M14.5 4.5L19 9l-4.5 4.5M5 19h14",
+  shift: "M8.5 5h7v14h-7zM4 7.5v9M20 7.5v9",
+  list: "M4 6.5h16M4 12h16M4 17.5h10",
 };
 </script>
 

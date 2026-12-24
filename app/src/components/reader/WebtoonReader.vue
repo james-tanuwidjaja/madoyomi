@@ -34,7 +34,7 @@ import PageFailure from "./PageFailure.vue";
  * It reports the page at the viewport's top (`position`) and the pages to load around the viewport (`window`), and
  * follows a `position` that it didn't report (the slider, Home/End, a mode switch) by scrolling that page's top to
  * the viewport's top. Above the first page is the "Previous: …" panel (when there is a previous chapter), below the
- * last one the end panel, a viewport tall. A click toggles the toolbar; a failed page's click fetches it again.
+ * last one the end panel, a viewport tall. A click shows or hides the controls; a failed page's click fetches it again.
  *
  * `edges()` says whether it is at its top or bottom, for the reader's wheel past the ends (the seamless
  * next chapter); the reader keys the strip by chapter, so each chapter gets a new one.
@@ -44,8 +44,8 @@ import PageFailure from "./PageFailure.vue";
  * of the same strip and keeps the place.
  *
  * `autoScroll(px)` is one frame of the reader's auto-scroll. Its scroll is a third kind: it moves the anchor as the
- * user's does (else the strip would jump back when a page's size arrives), but isn't reported as `scrolled` (the toolbar
- * can stay open meanwhile). It waits for a page that isn't loaded, and while the user scrolls, then goes on from there.
+ * user's does (else the strip would jump back when a page's size arrives), but isn't reported as `scrolled` (the
+ * controls can stay open meanwhile). It waits for a page that isn't loaded, and while the user scrolls, then goes on from there.
  *
  * The width (`maxWidth`) and the load window (`preload`) are settings. A new width is a new layout, so the
  * anchor holds the point at the viewport's centre as it does for a resize. The colours follow the reader's background

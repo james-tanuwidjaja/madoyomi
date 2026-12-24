@@ -108,4 +108,14 @@ describe("ShortcutSettings", () => {
     await wrapper.find('[data-action="confirm-reset-shortcuts"]').trigger("click");
     expect(keys("skip")).toEqual(["S"]);
   });
+
+  it("keeps the reader's shortcuts apart: the same key can work in both places", async () => {
+    await wrapper.setProps({ scope: "reader" });
+    expect(keys("autoScroll")).toEqual(["Space"]);
+    expect(keys("next")).toEqual(["Page Down", "S"]);
+    await row("fullscreen").find(".key").trigger("click");
+    await press("k");
+    expect(keys("fullscreen")).toEqual(["K"]);
+    expect(useShortcutsStore().keys("player", "pause")).toEqual(["Space", "K"]);
+  });
 });

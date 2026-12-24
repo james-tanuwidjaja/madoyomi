@@ -47,6 +47,7 @@ import {
 import { revealFolder } from "../utils/folders";
 import { useBackendStore } from "../stores/backend";
 import { useMediaKindStore } from "../stores/mediaKind";
+import type { ShortcutScope } from "../stores/shortcuts";
 import { NEXT_EPISODE_COUNTDOWN_SECONDS, usePlayerPrefsStore } from "../stores/playerPrefs";
 import { THEME_CHOICES, useThemeStore, type ThemeChoice } from "../stores/theme";
 import { formatLang } from "../utils/format";
@@ -510,6 +511,17 @@ const managed = computed(() => backend.mode === "tauri");
 
 const kind = computed(() => mediaKind.kind);
 const sources = useSources(kind);
+
+/** The current kind's shortcuts first: the reader's own link leads here. */
+const shortcutScopes = computed<ShortcutScope[]>(() =>
+  kind.value === "manga" ? ["reader", "player"] : ["player", "reader"],
+);
+const SHORTCUT_NOTES: Record<ShortcutScope, string> = {
+  player:
+    "The shortcuts work while an episode plays in the Madoyomi window; a separate mpv window keeps mpv's own keys. Esc and the media keys always do the same. Kept on this device.",
+  reader:
+    "The shortcuts work in the manga reader, in every reading mode. Esc always goes a step back: it closes a menu, ends the zoom, leaves fullscreen, then the reader. Kept on this device.",
+};
 const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 const configurable = computed(() =>
   (sources.data.value ?? [])
@@ -1448,9 +1460,8 @@ const unknown = computed(
 
     <section v-show="section === 'shortcuts'" class="group" aria-labelledby="settings-shortcuts">
       <h2 id="settings-shortcuts" class="sr-only">Shortcuts</h2>
-      <ShortcutSettings scope="player">
-        The shortcuts work while an episode plays in the Madoyomi window; a separate mpv window
-        keeps mpv's own keys. Esc and the media keys always do the same. Kept on this device.
+      <ShortcutSettings v-for="s in shortcutScopes" :key="s" :scope="s">
+        {{ SHORTCUT_NOTES[s] }}
       </ShortcutSettings>
     </section>
 

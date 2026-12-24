@@ -293,7 +293,7 @@ watch(menu, async (m) => {
 
             <div
               v-if="menu === item"
-              class="flyout menu player-menu"
+              class="flyout menu controls-menu player-menu"
               data-state="open"
               role="menu"
               :aria-label="buttons[item].label"
@@ -456,18 +456,7 @@ watch(menu, async (m) => {
 </template>
 
 <style scoped>
-.line {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
+/* What the reader's controls share is in styles/controls.css */
 .buttons {
   display: flex;
   flex: none;
@@ -477,64 +466,6 @@ watch(menu, async (m) => {
 
 .classic .buttons + .buttons {
   margin-left: 10px;
-}
-
-.spacer {
-  flex: 1;
-}
-
-.anchor {
-  position: relative;
-  flex: none;
-}
-
-.btn {
-  color: var(--color-text);
-}
-
-.btn.btn-icon.play {
-  width: 46px;
-  height: 46px;
-  margin: 0 4px;
-}
-
-.over .play {
-  background: #ffffff;
-  color: #18181b;
-}
-
-.over .play:hover:not(:disabled) {
-  background: #e4e4e7;
-}
-
-.classic .play {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-}
-
-.classic .play:hover:not(:disabled) {
-  background: var(--color-accent-hover);
-}
-
-.btn:active:not(:disabled) {
-  transform: scale(0.94);
-}
-
-.btn.open {
-  background: var(--color-selected);
-}
-
-.btn.wide {
-  width: auto;
-  min-width: var(--control-height);
-  padding: 0 10px;
-}
-
-.time {
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--font-weight-semibold);
-  white-space: nowrap;
 }
 
 .buttons .time {
@@ -560,13 +491,6 @@ watch(menu, async (m) => {
   }
 }
 
-.player-menu {
-  position: absolute;
-  bottom: calc(100% + 10px);
-  z-index: 2;
-  max-height: min(440px, 60vh);
-}
-
 .left .player-menu {
   left: -40px;
 }
@@ -588,13 +512,6 @@ watch(menu, async (m) => {
   overflow: hidden;
   max-width: 340px;
   text-overflow: ellipsis;
-}
-
-.menu-label {
-  margin: 0;
-  padding: 6px var(--space-3);
-  color: var(--color-text-tertiary);
-  font-size: var(--font-size-caption);
 }
 
 hr {

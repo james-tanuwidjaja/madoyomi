@@ -60,7 +60,7 @@ export function isPage(position: number, pageCount: number): boolean {
 export type ZoneAction = "previous" | "next" | "menu";
 
 /**
- * The click zones: the left and right thirds turn the page, the middle one toggles the toolbar. Reading right to
+ * The click zones: the left and right thirds turn the page, the middle one shows or hides the controls. Reading right to
  * left, the left side goes forward (the next page lies to the left), as in Mihon.
  */
 export function zoneAt(x: number, width: number, direction: ReadingDirection): ZoneAction {
@@ -69,72 +69,6 @@ export function zoneAt(x: number, width: number, direction: ReadingDirection): Z
   if (third >= 1 / 3 && third <= 2 / 3) return "menu";
   const left = third < 1 / 3;
   return left === (direction === "rtl") ? "next" : "previous";
-}
-
-export type KeyAction =
-  | "next"
-  | "previous"
-  | "first"
-  | "last"
-  | "menu"
-  | "fullscreen"
-  | "escape"
-  | "nextChapter"
-  | "previousChapter"
-  | "autoScroll";
-
-export interface KeyLike {
-  key: string;
-  shiftKey?: boolean;
-  ctrlKey?: boolean;
-  altKey?: boolean;
-  metaKey?: boolean;
-}
-
-/**
- * The keys: the arrows follow the reading direction (→ is forward left to right, ← right to left); ↓, Page Down and
- * S always go forward, Up, Page Up and Shift+S back; Home and End the first and last page; [ and ] the previous and
- * next chapter; Space starts and pauses the page timer (auto-scroll in the strip); M the toolbar, F fullscreen, Esc
- * out. With Ctrl, Alt or the Windows key: nothing (the webview's own shortcuts, and zoom later).
- */
-export function keyAction(e: KeyLike, direction: ReadingDirection): KeyAction | null {
-  if (e.ctrlKey || e.altKey || e.metaKey) return null;
-  const forward = direction === "ltr" ? "ArrowRight" : "ArrowLeft";
-  const backward = direction === "ltr" ? "ArrowLeft" : "ArrowRight";
-  switch (e.key) {
-    case forward:
-    case "ArrowDown":
-    case "PageDown":
-      return "next";
-    case backward:
-    case "ArrowUp":
-    case "PageUp":
-      return "previous";
-    case "s":
-    case "S":
-      return e.shiftKey ? "previous" : "next";
-    case " ":
-    case "Spacebar":
-      return e.shiftKey ? null : "autoScroll";
-    case "Home":
-      return "first";
-    case "End":
-      return "last";
-    case "]":
-      return "nextChapter";
-    case "[":
-      return "previousChapter";
-    case "m":
-    case "M":
-      return "menu";
-    case "f":
-    case "F":
-      return "fullscreen";
-    case "Escape":
-      return "escape";
-    default:
-      return null;
-  }
 }
 
 /**

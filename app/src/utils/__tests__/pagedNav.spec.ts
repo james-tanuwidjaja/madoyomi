@@ -4,7 +4,6 @@ import {
   BEFORE,
   clampPosition,
   createWheelGate,
-  keyAction,
   nearEnd,
   pagesToLoad,
   parsePageQuery,
@@ -76,48 +75,6 @@ describe("click zones", () => {
     expect(zoneAt(600, 900, "ltr")).toBe("menu");
     expect(zoneAt(299, 900, "ltr")).toBe("previous");
     expect(zoneAt(0, 0, "ltr")).toBe("menu");
-  });
-});
-
-describe("keys", () => {
-  it("follows the reading direction with the arrows", () => {
-    expect(keyAction({ key: "ArrowRight" }, "ltr")).toBe("next");
-    expect(keyAction({ key: "ArrowLeft" }, "ltr")).toBe("previous");
-    expect(keyAction({ key: "ArrowLeft" }, "rtl")).toBe("next");
-    expect(keyAction({ key: "ArrowRight" }, "rtl")).toBe("previous");
-  });
-
-  it.each(["ltr", "rtl"] as const)(
-    "keeps S, Space, the page keys, Up and Down the same (%s)",
-    (d) => {
-      expect(keyAction({ key: "s" }, d)).toBe("next");
-      expect(keyAction({ key: "S", shiftKey: true }, d)).toBe("previous");
-      expect(keyAction({ key: "S" }, d)).toBe("next"); // Caps Lock
-      expect(keyAction({ key: " " }, d)).toBe("autoScroll");
-      expect(keyAction({ key: " ", shiftKey: true }, d)).toBeNull();
-      expect(keyAction({ key: "PageDown" }, d)).toBe("next");
-      expect(keyAction({ key: "PageUp" }, d)).toBe("previous");
-      expect(keyAction({ key: "ArrowDown" }, d)).toBe("next");
-      expect(keyAction({ key: "ArrowUp" }, d)).toBe("previous");
-      expect(keyAction({ key: "Home" }, d)).toBe("first");
-      expect(keyAction({ key: "End" }, d)).toBe("last");
-    },
-  );
-
-  it("has the chapter, toolbar, fullscreen and leave keys", () => {
-    expect(keyAction({ key: "]" }, "rtl")).toBe("nextChapter");
-    expect(keyAction({ key: "[" }, "rtl")).toBe("previousChapter");
-    expect(keyAction({ key: "m" }, "rtl")).toBe("menu");
-    expect(keyAction({ key: "F" }, "rtl")).toBe("fullscreen");
-    expect(keyAction({ key: "Escape" }, "rtl")).toBe("escape");
-  });
-
-  it("leaves keys with a modifier and other keys alone", () => {
-    expect(keyAction({ key: "ArrowRight", ctrlKey: true }, "ltr")).toBeNull();
-    expect(keyAction({ key: "ArrowRight", altKey: true }, "ltr")).toBeNull();
-    expect(keyAction({ key: "f", metaKey: true }, "ltr")).toBeNull();
-    expect(keyAction({ key: "a" }, "ltr")).toBeNull();
-    expect(keyAction({ key: "Tab" }, "ltr")).toBeNull();
   });
 });
 

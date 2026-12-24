@@ -5,6 +5,7 @@ import {
   END_PAUSE_MS,
   MAX_FRAME_MS,
   parseInRange,
+  stepInRange,
   type AutoScrollStep,
 } from "../autoScroll";
 
@@ -42,6 +43,16 @@ const scrolled = () => scroll.mock.calls.reduce((sum, [px]) => sum + px, 0);
 beforeEach(() => {
   vi.clearAllMocks();
   Object.assign(state, { strip: true, step: "moved", page: "shown", goesOn: true });
+});
+
+describe("a step of the pace", () => {
+  it("stays in the range", () => {
+    expect(stepInRange(100, 20, AUTO_SCROLL_SPEED)).toBe(120);
+    expect(stepInRange(AUTO_SCROLL_SPEED.max - 5, 20, AUTO_SCROLL_SPEED)).toBe(
+      AUTO_SCROLL_SPEED.max,
+    );
+    expect(stepInRange(AUTO_SCROLL_SPEED.min, -20, AUTO_SCROLL_SPEED)).toBe(AUTO_SCROLL_SPEED.min);
+  });
 });
 
 describe("in the strip", () => {

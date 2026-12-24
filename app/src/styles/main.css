@@ -1,5 +1,6 @@
 @import "./tokens.css";
 @import "./themes.css";
+@import "./controls.css";
 
 :root {
   font-family: var(--font-family);
