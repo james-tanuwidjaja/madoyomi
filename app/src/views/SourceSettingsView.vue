@@ -47,13 +47,13 @@ const visibleCount = computed(() => preferences.data.value?.filter((p) => p.visi
     :title="source?.name ?? 'Source settings'"
     :subtitle="subtitle"
     narrow
-    back="/settings"
+    back="/settings#settings-sources"
   >
     <template #actions>
       <RouterLink v-if="usable" :to="`/browse/${id}`" class="btn" data-action="browse-source">
         Browse this source
       </RouterLink>
-      <RouterLink to="/settings" class="btn">All settings</RouterLink>
+      <RouterLink to="/settings#settings-sources" class="btn">All settings</RouterLink>
     </template>
 
     <ErrorNotice
@@ -66,7 +66,9 @@ const visibleCount = computed(() => preferences.data.value?.filter((p) => p.visi
     </p>
     <div v-else-if="!source" class="notice" data-testid="source-missing">
       <p>This {{ kind }} source isn't installed.</p>
-      <RouterLink to="/settings">See the {{ kind }} sources with settings</RouterLink>
+      <RouterLink to="/settings#settings-sources"
+        >See the {{ kind }} sources with settings</RouterLink
+      >
     </div>
     <div v-else-if="!usable" class="notice" data-testid="source-unusable">
       <p v-if="access === 'untrusted'">

@@ -12,29 +12,18 @@ const anime = { "madoyomi.kind": "anime" };
 const manga = { "madoyomi.kind": "manga" };
 const reader = (mode) => ({ ...manga, "madoyomi.reader": JSON.stringify({ mode }) });
 
-/** A Settings section, from its heading down to the end of its rows (or to the row titled `until`). */
-const settingsSection = (id, until) => async (page) => {
-  return page.evaluate(
-    ({ id, until }) => {
-      const section = document.querySelector(`section[aria-labelledby="settings-${id}"]`);
-      section.scrollIntoView({ block: "start" });
-      window.scrollBy(0, -16);
-      const box = section.getBoundingClientRect();
-      let bottom = box.bottom;
-      if (until) {
-        const row = [...section.querySelectorAll("*")].find(
-          (el) => el.children.length === 0 && el.textContent.trim() === until,
-        );
-        // stop above the row's own box (and its divider), not just above its label
-        bottom =
-          (row.closest(".row") ?? row.closest("li, label, div")).getBoundingClientRect().top - 2;
-      } else bottom += 12;
-      const top = Math.max(0, box.top - 12);
-      return { x: Math.max(0, box.left - 16), y: top, width: box.width + 32, height: bottom - top };
-    },
-    { id, until },
-  );
-};
+/** Settings from its section buttons down to the end of the open section, whose page fits TALL. */
+const settingsSection = (id) => (page) =>
+  page.evaluate((id) => {
+    const tabs = document.querySelector("[data-testid=settings-sections]").getBoundingClientRect();
+    const box = document
+      .querySelector(`section[aria-labelledby="settings-${id}"]`)
+      .getBoundingClientRect();
+    const left = box.left - 20;
+    const top = tabs.top - 20;
+    return { x: left, y: top, width: box.width + 40, height: box.bottom + 20 - top };
+  }, id);
+const TALL = { width: 1280, height: 1800 };
 
 const clickText = (page, text, role = "button") =>
   page.getByRole(role, { name: text, exact: true }).first().click();
@@ -55,6 +44,10 @@ export const shots = [
       "madoyomi.libraryFilters": JSON.stringify({
         anime: { unread: true, downloaded: false, started: true },
       }),
+    },
+    setup: async (page) => {
+      await page.click("[data-action=library-filters]");
+      await page.waitForSelector("[data-testid=library-filters]");
     },
   },
   {
@@ -167,6 +160,7 @@ export const shots = [
     path: "/library",
     storage: anime,
     setup: async (page) => {
+      await page.click("[data-action=library-more]");
       await page.click("[data-action=manage-categories]");
       await page.getByRole("dialog").waitFor();
     },
@@ -267,7 +261,8 @@ export const shots = [
   // Watching anime
   {
     name: "settings-player",
-    path: "/settings",
+    path: "/settings#settings-player",
+    viewport: TALL,
     storage: anime,
     ready: "section[aria-labelledby=settings-player]",
     clip: settingsSection("player"),
@@ -307,7 +302,8 @@ export const shots = [
   },
   {
     name: "settings-local-videos",
-    path: "/settings",
+    path: "/settings#settings-local-videos",
+    viewport: TALL,
     storage: anime,
     ready: "[data-testid=video-folder]",
     clip: settingsSection("local-videos"),
@@ -328,7 +324,8 @@ export const shots = [
   { name: "downloads", path: "/downloads", storage: anime },
   {
     name: "settings-downloads",
-    path: "/settings",
+    path: "/settings#settings-downloads",
+    viewport: TALL,
     storage: anime,
     ready: "section[aria-labelledby=settings-downloads]",
     clip: settingsSection("downloads"),
@@ -338,7 +335,8 @@ export const shots = [
   { name: "library-update", path: "/library", storage: anime, state: { updating: true } },
   {
     name: "settings-updates",
-    path: "/settings",
+    path: "/settings#settings-updates",
+    viewport: TALL,
     storage: anime,
     ready: "section[aria-labelledby=settings-updates]",
     clip: settingsSection("updates"),
@@ -349,14 +347,15 @@ export const shots = [
   // Backups
   {
     name: "settings-backup",
-    path: "/settings",
+    path: "/settings#settings-backup",
+    viewport: TALL,
     storage: anime,
     ready: "section[aria-labelledby=settings-backup]",
     clip: settingsSection("backup"),
   },
   {
     name: "backup-restore",
-    path: "/settings",
+    path: "/settings#settings-backup",
     storage: anime,
     ready: "section[aria-labelledby=settings-backup]",
     setup: async (page) => {
@@ -371,7 +370,7 @@ export const shots = [
 
   {
     name: "backup-extensions",
-    path: "/settings",
+    path: "/settings#settings-backup",
     storage: anime,
     state: { tachibk: true },
     viewport: { width: 1280, height: 1240 },
@@ -388,7 +387,8 @@ export const shots = [
   // App updates and data
   {
     name: "settings-general",
-    path: "/settings",
+    path: "/settings#settings-general",
+    viewport: TALL,
     storage: anime,
     ready: "section[aria-labelledby=settings-general]",
     clip: settingsSection("general"),
@@ -412,7 +412,8 @@ export const shots = [
   },
   {
     name: "settings-backend",
-    path: "/settings",
+    path: "/settings#settings-backend",
+    viewport: TALL,
     storage: anime,
     ready: "section[aria-labelledby=settings-backend]",
     clip: settingsSection("backend"),

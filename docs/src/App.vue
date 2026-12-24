@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
+import GroupTabs from "./components/GroupTabs.vue";
+import GuideSearch from "./components/GuideSearch.vue";
 import SideNav from "./components/SideNav.vue";
 import PrevNext from "./components/PrevNext.vue";
 import OnThisPage from "./components/OnThisPage.vue";
@@ -17,14 +19,12 @@ watch(
   () => (menuOpen.value = false),
 );
 
-/** The landing page has no sidebar (it opens from the menu button in narrow windows). */
+/** The landing page has its own banner and no "On this page". */
 const isHome = computed(() => route.meta.layout === "home");
 const page = computed(() => pageAt(route.path));
-const group = computed(() => groupOf(route.path)?.title);
-/** Guide pages (Vue SFCs) get their <h1> here, from pages.ts; markdown pages have their own. */
-const title = computed(() =>
-  route.meta.kind === "guide" ? (page.value?.title ?? notFound.title) : null,
-);
+const group = computed(() => groupOf(route.path));
+/** Every page's <h1>, in its banner, comes from pages.ts. */
+const title = computed(() => page.value?.title ?? notFound.title);
 
 /** The top bar's section of the page: Get started's group, the FAQ, the Roadmap, the Changelog, or the rest of the guide. */
 const section = computed(() => {
@@ -32,7 +32,7 @@ const section = computed(() => {
   if (path === "/guide/faq") return "faq";
   if (path === "/roadmap") return "roadmap";
   if (path === "/changelog") return "changelog";
-  if (group.value === "Get started") return "start";
+  if (group.value?.title === "Get started") return "start";
   return path === "/guide" || path.startsWith("/guide/") ? "guide" : null;
 });
 
@@ -79,8 +79,10 @@ function onContentClick(e: MouseEvent) {
         >Changelog</RouterLink
       >
     </nav>
-    <span class="spacer" />
-    <a class="download-btn" :href="LATEST_RELEASE" target="_blank" rel="noopener">Download</a>
+    <GuideSearch class="top-search" />
+    <a class="btn primary download-btn" :href="LATEST_RELEASE" target="_blank" rel="noopener"
+      >Download</a
+    >
     <button
       type="button"
       class="icon-btn"
@@ -129,20 +131,25 @@ function onContentClick(e: MouseEvent) {
     </a>
   </header>
 
-  <div class="layout" :class="{ home: isHome }">
-    <aside id="sidebar" class="sidebar" :class="{ open: menuOpen }">
-      <SideNav />
-    </aside>
-    <div v-if="menuOpen" class="scrim" @click="menuOpen = false" />
+  <!-- The guide's pages in narrow windows, where the top bar has no room for its links -->
+  <aside id="sidebar" class="sidebar" :class="{ open: menuOpen }">
+    <SideNav />
+  </aside>
+  <div v-if="menuOpen" class="scrim" @click="menuOpen = false" />
 
-    <main v-if="isHome" id="content" class="home-main">
-      <RouterView />
-    </main>
-    <main v-else id="content" class="content" @click="onContentClick">
+  <main v-if="isHome" id="content" class="home-main">
+    <RouterView />
+  </main>
+  <main v-else id="content" class="page">
+    <header class="banner">
+      <p v-if="group" class="eyebrow">{{ group.title }}</p>
+      <h1>{{ title }}</h1>
+      <p v-if="page" class="banner-text">{{ page.description }}</p>
+    </header>
+    <GroupTabs v-if="group" :group="group" />
+    <div class="content" @click="onContentClick">
       <div class="doc">
         <article class="prose">
-          <p v-if="group && title" class="eyebrow">{{ group }}</p>
-          <h1 v-if="title">{{ title }}</h1>
           <RouterView :key="route.path" />
         </article>
         <p v-if="page" class="edit-link">
@@ -151,7 +158,7 @@ function onContentClick(e: MouseEvent) {
         <PrevNext />
       </div>
       <OnThisPage />
-    </main>
-  </div>
+    </div>
+  </main>
   <SiteFooter />
 </template>

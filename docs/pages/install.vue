@@ -99,5 +99,10 @@
   <p>Then the Library opens, empty: Madoyomi comes with no repos and no extensions.</p>
   <Shot src="/screenshots/first-launch.png" alt="The empty library on the first launch" />
 
+  <p>
+    Lost at any point? <Ui>Help</Ui>, at the bottom left of the app, opens this guide in your
+    browser at the page about what you're looking at.
+  </p>
+
   <NextStep to="/guide/add-a-repo">So there is something to install.</NextStep>
 </template>

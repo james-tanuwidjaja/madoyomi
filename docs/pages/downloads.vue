@@ -6,10 +6,10 @@
   <Heading id="download-from-a-titles-page">Download from a title's page</Heading>
   <p>On an anime's or a manga's page:</p>
   <ul>
-    <li>Click <Ui>Download</Ui> next to one episode or chapter.</li>
+    <li>Click the download button (the arrow) next to one episode or chapter.</li>
     <li>
-      Or use the <Ui>Download&hellip;</Ui> list above the list: <Ui>Next unwatched episode</Ui> (or
-      chapter), the next 5, 10 or 25, or <Ui>All unwatched</Ui> / <Ui>All unread</Ui>.
+      Or pick from <Ui>Download</Ui> above the list: <Ui>Next unwatched episode</Ui> (or chapter),
+      the next 5, 10 or 25, or <Ui>All unwatched</Ui> / <Ui>All unread</Ui>.
     </li>
     <li>
       Or tick several with their checkboxes and click <Ui>Download</Ui> in the bar that appears.
@@ -30,16 +30,14 @@
   </p>
   <Heading id="the-downloads-page">The Downloads page</Heading>
   <p>
-    <Ui>Downloads</Ui> in the sidebar (its badge counts what's downloading or queued) shows the
-    queue for the kind chosen in the sidebar:
+    <Ui>Downloads</Ui>, on the left (its badge counts what's downloading or queued), shows the queue
+    for the kind chosen at the top:
   </p>
   <ul>
     <li>
       <Ui>Pause</Ui> and <Ui>Resume</Ui> one download, or <Ui>Pause all</Ui> / <Ui>Resume all</Ui>.
     </li>
-    <li>
-      Reorder the queue with <Ui>&#10514;</Ui> (to the top), <Ui>&uarr;</Ui> and <Ui>&darr;</Ui>.
-    </li>
+    <li>Reorder the queue with the arrows: to the top, up and down.</li>
     <li><Ui>Cancel</Ui> removes one from the queue; <Ui>Cancel all</Ui> asks first.</li>
     <li><Ui>Retry failed</Ui> tries every failed download again.</li>
   </ul>
@@ -58,7 +56,7 @@
     </li>
     <li>
       <Ui>Download new episodes and chapters</Ui>: when a library update finds new ones in a
-      category whose <Ui>Downloads</Ui> switch is on (in the Library's <Ui>Categories</Ui> dialog),
+      category whose <Ui>Downloads</Ui> box is ticked (in the Library's <Ui>Categories</Ui> panel),
       they're queued on their own.
     </li>
     <li>

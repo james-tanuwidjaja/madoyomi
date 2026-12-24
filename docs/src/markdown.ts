@@ -8,7 +8,8 @@ export type SizeOf = (src: string) => { width: number; height: number } | null;
 /**
  * Renders a repo markdown file the site shows (ROADMAP.md, CHANGELOG.md; see repo-docs.ts) as a Vue SFC. Site-relative
  * links (`/guide/...`) get the site's base; external links open in a new tab; images get their size (`sizeOf`). The
- * HTML sits under `v-pre`, so `{{ }}` in the text stays text. The guide's own pages are Vue SFCs (docs/pages/).
+ * HTML sits under `v-pre`, so `{{ }}` in the text stays text. Its title (`# ...`) is left out: the page's
+ * banner shows it. The guide's own pages are Vue SFCs (docs/pages/).
  */
 export function renderMarkdown(source: string, base: string, sizeOf: SizeOf = () => null): string {
   const root = base.replace(/\/$/, "");
@@ -42,6 +43,8 @@ export function renderMarkdown(source: string, base: string, sizeOf: SizeOf = ()
 
   // Site-relative links (markdown and raw HTML alike) under the base. Images (`/screenshots/...`) are left to Vite,
   // which serves them from public/ with the base, and fails the build when one is missing.
-  const html = md.render(source).replace(/\bhref="\/(?!\/)/g, `href="${root}/`);
+  const html = md
+    .render(source.replace(/^# .*$/m, ""))
+    .replace(/\bhref="\/(?!\/)/g, `href="${root}/`);
   return `<template><div class="md" v-pre>${html}</div></template>\n`;
 }

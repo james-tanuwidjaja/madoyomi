@@ -68,6 +68,23 @@ async function mountLibrary() {
   await flushPromises();
 }
 
+/** Opens a menu of the page's icon buttons; its items are in <body>. */
+async function openMenu(action: "library-filters" | "library-more") {
+  await wrapper.find(`[data-action="${action}"]`).trigger("click");
+  await flushPromises();
+}
+
+/** Clicks an item of the open menu, or a filter's checkbox. */
+async function pick(selector: string) {
+  document.body.querySelector<HTMLElement>(selector)!.click();
+  await flushPromises();
+}
+
+async function startSelecting() {
+  await openMenu("library-more");
+  await pick('[data-action="select"]');
+}
+
 /** The cards' titles: their tooltip's first line (a second one is the release date). */
 const titles = () =>
   wrapper.findAll('[data-testid="media-card"]').map((c) => c.attributes("title")?.split("\n")[0]);
@@ -249,14 +266,16 @@ describe("LibraryView", () => {
     expect(wrapper.find('[data-testid="library-shown"]').text()).toBe("2 titles shown");
     await search.setValue("");
 
-    await wrapper.find('[data-testid="library-filter-unread"]').setValue(true);
+    await openMenu("library-filters");
+    await pick('[data-testid="library-filter-unread"]');
     expect(titles()).toEqual(["Harbor Lights", "Paper Moon"]);
     expect(
-      wrapper.find('[data-testid="library-filter-unread"]').element.parentElement!.textContent,
+      document.body.querySelector('[data-testid="library-filter-unread"]')!.parentElement!
+        .textContent,
     ).toContain("Unwatched");
-    await wrapper.find('[data-testid="library-filter-started"]').setValue(true);
+    await pick('[data-testid="library-filter-started"]');
     expect(titles()).toEqual(["Paper Moon"]);
-    await wrapper.find('[data-testid="library-filter-downloaded"]').setValue(true);
+    await pick('[data-testid="library-filter-downloaded"]');
     expect(titles()).toEqual([]);
     expect(wrapper.find('[data-testid="library-no-match"]').exists()).toBe(true);
     expect(JSON.parse(localStorage.getItem(LIBRARY_FILTERS_KEY)!).anime).toEqual({
@@ -448,7 +467,7 @@ describe("LibraryView", () => {
       // Watching, newest first: Bocchi (300), Cowboy (200), akira (100)
       expect(titles()).toEqual(["Bocchi the Rock!", "Cowboy Bebop", "akira"]);
 
-      await wrapper.find('[data-action="select"]').trigger("click");
+      await startSelecting();
       const cards = () => wrapper.findAll('[data-testid="media-card"]');
       expect(cards()[0]!.element.tagName).toBe("BUTTON");
       await cards()[0]!.trigger("click");
@@ -480,7 +499,7 @@ describe("LibraryView", () => {
     it("removes the selected entries from the library after a second click", async () => {
       await mountLibrary();
       await wrapper.findAll('[data-testid="category-tab"]')[1]!.trigger("click");
-      await wrapper.find('[data-action="select"]').trigger("click");
+      await startSelecting();
       await wrapper.find('[data-action="select-all"]').trigger("click");
       expect(wrapper.find('[data-testid="selected-count"]').text()).toBe("2 selected");
 
@@ -496,7 +515,7 @@ describe("LibraryView", () => {
 
     it("ends the selection with Esc, and cards link to the details again", async () => {
       await mountLibrary();
-      await wrapper.find('[data-action="select"]').trigger("click");
+      await startSelecting();
       await wrapper.find('[data-testid="media-card"]').trigger("click");
       await wrapper.find(".body").trigger("keydown", { key: "Escape" });
 
@@ -511,7 +530,9 @@ describe("LibraryView", () => {
         makeLibraryCheck({ running: true, total: 3, done: 1 }),
       );
       await mountLibrary();
-      expect(wrapper.find('[data-action="update-category"]').exists()).toBe(false);
+      await openMenu("library-more");
+      expect(document.body.querySelector('[data-action="select"]')).not.toBeNull();
+      expect(document.body.querySelector('[data-action="update-category"]')).toBeNull();
 
       await wrapper.find('[data-action="update-library"]').trigger("click");
       await flushPromises();
@@ -531,10 +552,10 @@ describe("LibraryView", () => {
       ops.startLibraryUpdate.mockResolvedValue(makeLibraryCheck({ running: true, total: 1 }));
       await mountLibrary();
 
-      const button = wrapper.find('[data-action="update-category"]');
-      expect(button.text()).toBe("Update Watching");
-      await button.trigger("click");
-      await flushPromises();
+      await openMenu("library-more");
+      const item = document.body.querySelector('[data-action="update-category"]')!;
+      expect(item.textContent!.trim()).toBe("Update Watching");
+      await pick('[data-action="update-category"]');
       expect(ops.startLibraryUpdate).toHaveBeenCalledWith("anime", 1);
     });
 

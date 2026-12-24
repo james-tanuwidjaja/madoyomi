@@ -456,7 +456,7 @@ const runLabel: Record<RunState, string> = {
 
 .panel-head h2 {
   margin: 0;
-  font-size: var(--font-size-body);
+  font-size: var(--font-size-body-large);
   font-weight: var(--font-weight-semibold);
 }
 
@@ -503,7 +503,7 @@ const runLabel: Record<RunState, string> = {
 
 .review {
   display: grid;
-  gap: var(--space-1);
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -514,10 +514,9 @@ const runLabel: Record<RunState, string> = {
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr) auto auto;
   align-items: center;
   gap: var(--space-2) var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  padding: 10px 14px 10px 18px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
 }
 
 .review-row.skipped .from,

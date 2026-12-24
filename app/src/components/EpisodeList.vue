@@ -14,8 +14,9 @@ import { useWatchedThreshold } from "../composables/usePlayerSettings";
 import { useInAppPlayerStore } from "../stores/inAppPlayer";
 import { usePlaybackStore } from "../stores/playback";
 import { NEXT_UNREAD_COUNTS, nextUnwatched, percentOf, stateText } from "../utils/downloads";
-import { fromEpisode } from "../utils/entryItems";
+import { fromEpisode, type ListItem } from "../utils/entryItems";
 import { episodeProgress, resumePoint } from "../utils/progress";
+import AppIcon from "./AppIcon.vue";
 import EntryItemList from "./EntryItemList.vue";
 import ErrorNotice from "./ErrorNotice.vue";
 import NextEpisodeToast from "./NextEpisodeToast.vue";
@@ -257,6 +258,13 @@ function play(id: number) {
   playLocal.mutate({ episodeId: id, startSeconds });
 }
 
+defineExpose({ play });
+
+/** Stopped partway: its Play stands out. */
+function begun(item: ListItem): boolean {
+  return !item.done && (item.progress?.positionMs ?? 0) > 0;
+}
+
 /** "Download…": the select resets to its title after each pick. */
 const nextChoice = ref("");
 const nextOptions = computed(() => [
@@ -296,26 +304,21 @@ function onNext() {
     selectable
   >
     <template #tools>
-      <label v-if="!isLocal" class="control">
-        <span class="sr-only">Download unwatched episodes</span>
-        <select
-          v-model="nextChoice"
-          class="field"
-          data-testid="download-next"
-          :disabled="enqueue.isPending.value"
-          @change="onNext"
-        >
-          <option value="" disabled>Download…</option>
-          <option
-            v-for="o in nextOptions"
-            :key="o.value"
-            :value="o.value"
-            :disabled="o.count === 0"
-          >
-            {{ o.label }}{{ o.count === 0 ? " (none left)" : "" }}
-          </option>
-        </select>
-      </label>
+      <select
+        v-if="!isLocal"
+        v-model="nextChoice"
+        class="field pill"
+        aria-label="Download unwatched episodes"
+        title="Download unwatched episodes"
+        data-testid="download-next"
+        :disabled="enqueue.isPending.value"
+        @change="onNext"
+      >
+        <option value="" disabled>Download</option>
+        <option v-for="o in nextOptions" :key="o.value" :value="o.value" :disabled="o.count === 0">
+          {{ o.label }}{{ o.count === 0 ? " (none left)" : "" }}
+        </option>
+      </select>
     </template>
     <template #notice>
       <ErrorNotice
@@ -423,7 +426,7 @@ function onNext() {
         <button
           v-if="downloadOf(item.id)!.state === 'FAILED'"
           type="button"
-          class="btn"
+          class="btn btn-small"
           data-action="retry-download"
           :aria-label="`Retry downloading ${item.name}`"
           @click="retry(downloadOf(item.id)!)"
@@ -432,7 +435,7 @@ function onNext() {
         </button>
         <button
           type="button"
-          class="btn"
+          class="btn btn-small"
           data-action="cancel-download"
           :aria-label="`Cancel downloading ${item.name}`"
           @click="cancel(downloadOf(item.id)!)"
@@ -443,18 +446,19 @@ function onNext() {
       <button
         v-else-if="!item.downloaded && !isLocal"
         type="button"
-        class="btn"
+        class="btn btn-small btn-plain btn-icon"
         data-action="download"
+        title="Download"
         :aria-label="`Download ${item.name}`"
         :disabled="enqueue.isPending.value"
         @click="queue([item.id])"
       >
-        Download
+        <AppIcon name="downloads" :size="18" />
       </button>
       <button
         v-else-if="!isLocal"
         type="button"
-        class="btn"
+        class="btn btn-small"
         data-action="stream"
         :aria-label="`Stream ${item.name}`"
         title="Choose a video from the source instead of the download"
@@ -464,7 +468,8 @@ function onNext() {
       </button>
       <button
         type="button"
-        class="btn"
+        class="btn btn-small"
+        :class="{ 'btn-tonal': begun(item) }"
         data-action="play"
         :aria-label="`Play ${item.name}`"
         :disabled="playLocal.isPending.value && playLocal.variables.value?.episodeId === item.id"
@@ -495,11 +500,6 @@ function onNext() {
 </template>
 
 <style scoped>
-.control {
-  display: flex;
-  align-items: center;
-}
-
 .download-state {
   color: var(--color-text-secondary);
   font-size: var(--font-size-caption);
@@ -508,14 +508,5 @@ function onNext() {
 
 .download-state.failed {
   color: var(--color-danger);
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
 }
 </style>

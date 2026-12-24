@@ -7,6 +7,7 @@ import {
   formatClock,
   progressShare,
   progressText,
+  resumeEpisode,
   resumePoint,
 } from "../progress";
 
@@ -94,6 +95,38 @@ describe("resumePoint", () => {
 
   it("follows another threshold (the player setting)", () => {
     expect(resumePoint(false, at(0.9), 0.95)).toBe(90);
+  });
+});
+
+describe("resumeEpisode", () => {
+  const list = (...states: ("new" | "begun" | "watched")[]) =>
+    states
+      .map((s, i) => ({
+        sourceOrder: i + 1,
+        isWatched: s === "watched",
+        lastSecondSeen: s === "begun" ? "60000" : "0",
+      }))
+      .reverse();
+  const pick = (...states: Parameters<typeof list>) => {
+    const r = resumeEpisode(list(...states));
+    return r && [r.episode.sourceOrder, r.started];
+  };
+
+  it("starts at the first episode, and continues after the furthest one watched", () => {
+    expect(pick("new", "new", "new")).toEqual([1, false]);
+    expect(pick("watched", "new", "new")).toEqual([2, true]);
+    expect(pick("new", "watched", "new")).toEqual([3, true]);
+  });
+
+  it("continues the furthest episode that was begun", () => {
+    expect(pick("watched", "begun", "new")).toEqual([2, true]);
+    expect(pick("begun", "watched", "new")).toEqual([3, true]);
+  });
+
+  it("goes back to one that was skipped, and has none once all are watched", () => {
+    expect(pick("new", "watched", "watched")).toEqual([1, true]);
+    expect(pick("watched", "watched")).toBeNull();
+    expect(pick()).toBeNull();
   });
 });
 

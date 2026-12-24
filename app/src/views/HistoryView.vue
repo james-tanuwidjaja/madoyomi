@@ -126,23 +126,23 @@ const changeError = computed(() => remove.error.value ?? clear.error.value);
 <style scoped>
 .days {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-5);
 }
 
 .day {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .day-label {
   margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-body);
+  font-size: var(--font-size-body-large);
   font-weight: var(--font-weight-semibold);
 }
 
 .rows {
   display: grid;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -150,11 +150,6 @@ const changeError = computed(() => remove.error.value ?? clear.error.value);
 
 .more {
   justify-self: start;
-}
-
-.danger {
-  border-color: var(--color-danger);
-  color: var(--color-danger);
 }
 
 .empty {

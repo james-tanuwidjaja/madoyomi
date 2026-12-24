@@ -252,6 +252,12 @@ function releaseSlider(event: Event) {
   padding: var(--space-2) var(--space-4);
   background: rgb(32 32 32 / 92%);
   color: #fff;
+
+  /* The bars are dark in light mode too, so are their buttons */
+  --color-text: #fff;
+  --color-fill: rgb(255 255 255 / 10%);
+  --color-fill-hover: rgb(255 255 255 / 16%);
+  --color-focus: #fff;
 }
 
 .top {

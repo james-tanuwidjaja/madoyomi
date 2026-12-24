@@ -242,7 +242,7 @@ const doneText = computed(() => {
 .folder-row {
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  padding: 18px 24px;
 }
 
 .line {
@@ -261,8 +261,8 @@ const doneText = computed(() => {
 .summary,
 .note,
 .hint {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-caption);
+  color: var(--color-text-tertiary);
+  font-size: 13px;
 }
 
 .note {
@@ -281,10 +281,9 @@ const doneText = computed(() => {
 }
 
 .path {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-sunken);
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-xs);
+  background: var(--color-fill);
   font-family: var(--font-family-mono);
   font-size: var(--font-size-caption);
   overflow-wrap: anywhere;
@@ -323,5 +322,9 @@ const doneText = computed(() => {
 
 .dialog-description code {
   overflow-wrap: anywhere;
+}
+
+.text > span:first-child {
+  font-weight: var(--font-weight-semibold);
 }
 </style>

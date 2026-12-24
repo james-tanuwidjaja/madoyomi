@@ -256,7 +256,7 @@ describe("ChapterList", () => {
 
     const select = wrapper.find('[data-testid="download-next"]');
     expect(select.findAll("option").map((o) => o.text())).toEqual([
-      "Download…",
+      "Download",
       "Next unread chapter",
       "Next 5 unread",
       "Next 10 unread",

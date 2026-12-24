@@ -15,6 +15,7 @@ import {
 } from "reka-ui";
 import type { Filter, GroupFilter, SortSelection, TriState } from "../api/types";
 import type { LeafValue } from "../utils/filters";
+import AppIcon from "./AppIcon.vue";
 
 /**
  * One filter of a source's list (not a group: FilterRenderer draws those), as a control of our own look over Reka's
@@ -88,11 +89,11 @@ function flipSort() {
     data-filter="checkbox"
   >
     <CheckboxRoot
-      class="check"
+      class="check-box"
       :model-value="value === true"
       @update:model-value="(v) => emit('update', v === true)"
     >
-      <CheckboxIndicator class="check-mark">✓</CheckboxIndicator>
+      <CheckboxIndicator class="check-mark"><AppIcon name="check" :size="16" /></CheckboxIndicator>
     </CheckboxRoot>
     <span>{{ filter.name }}</span>
   </label>
@@ -104,13 +105,15 @@ function flipSort() {
     :data-state="tri"
   >
     <CheckboxRoot
-      class="check"
+      class="check-box"
       :class="{ exclude: tri === 'EXCLUDE' }"
       :model-value="triChecked"
       :aria-label="`${filter.name}: ${TRI_LABEL[tri]}`"
       @update:model-value="emit('update', NEXT_TRI[tri])"
     >
-      <CheckboxIndicator class="check-mark">{{ tri === "EXCLUDE" ? "✕" : "✓" }}</CheckboxIndicator>
+      <CheckboxIndicator class="check-mark"
+        ><AppIcon :name="tri === 'EXCLUDE' ? 'close' : 'check'" :size="16"
+      /></CheckboxIndicator>
     </CheckboxRoot>
     <span>{{ filter.name }}</span>
   </label>
@@ -123,14 +126,16 @@ function flipSort() {
     >
       <SelectTrigger class="field select-trigger" :aria-labelledby="id">
         <SelectValue>{{ filter.values[value as number] ?? "" }}</SelectValue>
-        <span aria-hidden="true" class="chevron">⌄</span>
+        <AppIcon name="chevron" :size="16" class="chevron" />
       </SelectTrigger>
       <SelectPortal>
         <SelectContent class="flyout select-content" position="popper" :side-offset="4">
           <SelectViewport>
             <SelectItem v-for="(label, i) in filter.values" :key="i" :value="i" class="select-item">
               <SelectItemText>{{ label }}</SelectItemText>
-              <SelectItemIndicator class="select-mark">✓</SelectItemIndicator>
+              <SelectItemIndicator class="select-mark"
+                ><AppIcon name="check" :size="16"
+              /></SelectItemIndicator>
             </SelectItem>
           </SelectViewport>
         </SelectContent>
@@ -147,14 +152,16 @@ function flipSort() {
       >
         <SelectTrigger class="field select-trigger" :aria-labelledby="id">
           <SelectValue>{{ sort ? filter.values[sort.index] : "None" }}</SelectValue>
-          <span aria-hidden="true" class="chevron">⌄</span>
+          <AppIcon name="chevron" :size="16" class="chevron" />
         </SelectTrigger>
         <SelectPortal>
           <SelectContent class="flyout select-content" position="popper" :side-offset="4">
             <SelectViewport>
               <SelectItem v-if="filter.sortDefault === null" :value="NO_SORT" class="select-item">
                 <SelectItemText>None</SelectItemText>
-                <SelectItemIndicator class="select-mark">✓</SelectItemIndicator>
+                <SelectItemIndicator class="select-mark"
+                  ><AppIcon name="check" :size="16"
+                /></SelectItemIndicator>
               </SelectItem>
               <SelectItem
                 v-for="(label, i) in filter.values"
@@ -163,7 +170,9 @@ function flipSort() {
                 class="select-item"
               >
                 <SelectItemText>{{ label }}</SelectItemText>
-                <SelectItemIndicator class="select-mark">✓</SelectItemIndicator>
+                <SelectItemIndicator class="select-mark"
+                  ><AppIcon name="check" :size="16"
+                /></SelectItemIndicator>
               </SelectItem>
             </SelectViewport>
           </SelectContent>
@@ -179,7 +188,8 @@ function flipSort() {
         "
         @click="flipSort"
       >
-        {{ sort?.ascending ? "↑ Ascending" : "↓ Descending" }}
+        <AppIcon :name="sort?.ascending ? 'up' : 'down'" :size="16" />
+        {{ sort?.ascending ? "Ascending" : "Descending" }}
       </button>
     </div>
   </div>
@@ -191,7 +201,6 @@ function flipSort() {
   color: var(--color-text-secondary);
   font-size: var(--font-size-caption);
   font-weight: var(--font-weight-semibold);
-  text-transform: uppercase;
 }
 
 .separator {
@@ -226,39 +235,18 @@ function flipSort() {
 .check-row {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  min-height: 28px;
+  gap: var(--space-3);
+  min-height: 34px;
   cursor: pointer;
 }
 
-.check {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: 1px solid var(--color-text-secondary);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-on-accent);
-  cursor: pointer;
-}
-
-.check[data-state="checked"] {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-}
-
-.check.exclude {
+.check-box.exclude {
   border-color: var(--color-danger);
   background: var(--color-danger);
 }
 
 .check-mark {
-  font-size: 13px;
-  line-height: 1;
+  display: grid;
 }
 
 .select-trigger {
@@ -287,41 +275,5 @@ function flipSort() {
 
 .sort-dir {
   flex: none;
-}
-</style>
-
-<style>
-/* The select's list portals to <body>, above the filter sheet's dialog (z-index 51). */
-.select-content {
-  z-index: 60;
-  min-width: var(--reka-select-trigger-width);
-  max-height: min(360px, var(--reka-select-content-available-height));
-  padding: var(--space-1);
-}
-
-.select-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-height: var(--control-height);
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-sm);
-  color: var(--color-text);
-  cursor: pointer;
-  outline: none;
-  user-select: none;
-}
-
-.select-item[data-highlighted] {
-  background: var(--color-surface-hover);
-}
-
-.select-item[data-state="checked"] {
-  font-weight: var(--font-weight-semibold);
-}
-
-.select-mark {
-  color: var(--color-accent);
 }
 </style>

@@ -7,17 +7,17 @@
   <p>
     In <Ui>Library</Ui> (or <Ui>Updates</Ui>), click <Ui>Update library</Ui>. Madoyomi checks the
     source of every title in your library, of both kinds. While it runs, the button shows how far it
-    is (<Ui>Checking 6/16&hellip;</Ui>) with <Ui>Stop</Ui>.
+    is (<Ui>Checking 6 of 16&hellip;</Ui>) with <Ui>Stop</Ui>.
   </p>
   <Shot src="/screenshots/library-update.png" alt="Update library while a check runs" />
   <ul>
     <li>
-      On a category tab, <Ui>Update (category)</Ui> checks only that category, whatever its update
-      setting.
+      To check one category only, whatever its update setting, open its tab in the Library, then the
+      <Ui>&hellip;</Ui> menu, and click <Ui>Update (category)</Ui>.
     </li>
     <li>
-      In the <Ui>Categories</Ui> dialog, each category's <Ui>Updates</Ui> switch decides whether
-      <Ui>Update library</Ui> and the schedule check it.
+      In the Library's <Ui>Categories</Ui> panel, each category's <Ui>Updates</Ui> box decides
+      whether <Ui>Update library</Ui> and the schedule check it.
     </li>
     <li>Titles with something new get a <Ui>new</Ui> badge on their cover until you open them.</li>
   </ul>
@@ -53,7 +53,7 @@
   <Heading id="the-updates-page">The Updates page</Heading>
   <p>
     <Ui>Updates</Ui> lists the new episodes or chapters that checks found, newest first and grouped
-    by day, for the kind chosen in the sidebar. The badge in the sidebar counts the titles with
+    by day, for the kind chosen at the top. The badge on <Ui>Updates</Ui> counts the titles with
     something new.
   </p>
   <ul>
@@ -73,10 +73,8 @@
       part-read chapter, <Ui>Next: (episode or chapter)</Ui> after you finished one, or
       <Ui>Watch again</Ui> / <Ui>Read again</Ui> at the end of a title.
     </li>
-    <li><Ui>Remove</Ui> takes a title off the history; its watched and read marks stay.</li>
-    <li>
-      <Ui>Clear all</Ui> empties the history of the kind chosen in the sidebar (it asks first).
-    </li>
+    <li>The &times; button takes a title off the history; its watched and read marks stay.</li>
+    <li><Ui>Clear all</Ui> empties the history of the kind chosen at the top (it asks first).</li>
   </ul>
   <Shot src="/screenshots/history.png" alt="The History page" />
   <NextStep to="/guide/backups">Keep your library safe in one file.</NextStep>

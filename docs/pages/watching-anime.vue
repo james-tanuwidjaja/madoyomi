@@ -1,7 +1,7 @@
 <template>
   <p>
-    Episodes play in mpv, which comes with Madoyomi. Switch the sidebar to <Ui>Anime</Ui> and open
-    an anime from your <Ui>Library</Ui> or a source.
+    Episodes play in mpv, which comes with Madoyomi. Choose <Ui>Anime</Ui> at the top and open an
+    anime from your <Ui>Library</Ui> or a source.
   </p>
   <Heading id="choose-where-episodes-play">Choose where episodes play</Heading>
   <p><Ui>Settings &rarr; Player &rarr; Play episodes</Ui> has two choices:</p>
@@ -27,8 +27,9 @@
   <Steps>
     <Step
       ><p>
-        On the anime's page, click <Ui>Play</Ui> next to an episode. A partly watched episode shows
-        how much is left under its name.
+        On the anime's page, click <Ui>Play</Ui> next to an episode, or the button under the anime's
+        name: <Ui>Start watching</Ui>, or <Ui>Continue: (episode)</Ui> once you've begun. A partly
+        watched episode shows how much is left under its name.
       </p>
     </Step>
     <Step
@@ -182,8 +183,8 @@
     </Step>
     <Step
       ><p>
-        With the sidebar on <Ui>Anime</Ui>, open <Ui>Browse &rarr; Local videos</Ui>. It lists what
-        is in your folders, and you add titles to your library as from any other source.
+        With <Ui>Anime</Ui> chosen at the top, open <Ui>Browse &rarr; Local videos</Ui>. It lists
+        what is in your folders, and you add titles to your library as from any other source.
       </p>
       <Shot src="/screenshots/local-videos.png" alt="Browse &rarr; Local videos" />
     </Step>
@@ -214,8 +215,8 @@
       <code>Harbor Walk.mkv</code>, besides the subtitles inside the video.
     </li>
     <li>
-      New files show up when you open <Ui>Local videos</Ui> or click <Ui>Refresh</Ui>. New episodes
-      of a series in your library are also found by <Ui>Update library</Ui>.
+      New files show up when you open <Ui>Local videos</Ui> or click <Ui>Refresh</Ui> there. New
+      episodes of a series in your library are also found by <Ui>Update library</Ui>.
     </li>
   </ul>
   <Heading id="when-a-folder-moves" :level="3">When a folder moves or a drive is unplugged</Heading>

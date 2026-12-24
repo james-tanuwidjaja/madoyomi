@@ -116,7 +116,7 @@ export function nextUnwatched(
   return n === "all" ? candidates : candidates.slice(0, n);
 }
 
-/** The counts the Downloads screen's header and the sidebar show for a kind. */
+/** The counts the Downloads screen's header and the rail show for a kind. */
 export function queueCounts(queue: DownloadQueue | undefined, kind: MediaKind) {
   const items = itemsOf(queue, kind);
   const count = (s: DownloadItem["state"]) => items.filter((i) => i.state === s).length;

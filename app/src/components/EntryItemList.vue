@@ -16,6 +16,7 @@ import {
 } from "../utils/entryItems";
 import { formatCount, formatDate } from "../utils/format";
 import { progressShare, progressText } from "../utils/progress";
+import AppIcon from "./AppIcon.vue";
 import VirtualList from "./VirtualList.vue";
 
 /**
@@ -231,58 +232,70 @@ const countLine = computed(() => {
 
 <template>
   <section class="item-list" :aria-label="noun.many">
-    <div class="toolbar">
-      <label class="control">
-        <span class="label">Sort</span>
-        <select v-model="sortBy" class="field" data-testid="item-sort">
+    <header class="toolbar">
+      <h2 class="count" data-testid="item-count" :title="note">{{ countLine }}</h2>
+      <p class="sr-only">{{ note }}</p>
+      <label class="btn btn-icon toggle" title="Bookmarked only">
+        <input v-model="bookmarked" type="checkbox" class="sr-only" data-testid="item-bookmarked" />
+        <AppIcon name="bookmark" :size="18" :filled="bookmarked" />
+        <span class="sr-only">Bookmarked only</span>
+      </label>
+      <select
+        v-model="progress"
+        class="field pill"
+        aria-label="Show"
+        title="Show"
+        data-testid="item-progress"
+      >
+        <option value="all">All</option>
+        <option value="notDone">{{ doneLabels.notDone }}</option>
+        <option value="done">{{ doneLabels.done }}</option>
+      </select>
+      <select
+        v-if="scanlatorList.length > 1"
+        v-model="scanlator"
+        class="field pill scanlator"
+        aria-label="Scanlator"
+        title="Scanlator"
+        data-testid="item-scanlator"
+      >
+        <option value="">All scanlators</option>
+        <option v-for="s in scanlatorList" :key="s" :value="s">{{ s }}</option>
+      </select>
+      <span class="sort">
+        <select
+          v-model="sortBy"
+          class="field pill"
+          aria-label="Sort"
+          title="Sort"
+          data-testid="item-sort"
+        >
           <option v-for="(label, key) in SORT_LABELS" :key="key" :value="key">{{ label }}</option>
         </select>
-      </label>
-      <button
-        type="button"
-        class="btn"
-        data-action="sort-direction"
-        :aria-label="
-          sort.desc ? 'Descending, switch to ascending' : 'Ascending, switch to descending'
-        "
-        @click="toggleDirection"
-      >
-        {{ sort.desc ? "↓ Descending" : "↑ Ascending" }}
-      </button>
-      <label class="control">
-        <span class="label">Show</span>
-        <select v-model="progress" class="field" data-testid="item-progress">
-          <option value="all">All</option>
-          <option value="notDone">{{ doneLabels.notDone }}</option>
-          <option value="done">{{ doneLabels.done }}</option>
-        </select>
-      </label>
-      <label class="check">
-        <input v-model="bookmarked" type="checkbox" data-testid="item-bookmarked" />
-        Bookmarked only
-      </label>
-      <label v-if="scanlatorList.length > 1" class="control">
-        <span class="label">Scanlator</span>
-        <select v-model="scanlator" class="field" data-testid="item-scanlator">
-          <option value="">All</option>
-          <option v-for="s in scanlatorList" :key="s" :value="s">{{ s }}</option>
-        </select>
-      </label>
+        <button
+          type="button"
+          class="btn btn-icon"
+          data-action="sort-direction"
+          :title="sort.desc ? 'Descending' : 'Ascending'"
+          :aria-label="
+            sort.desc ? 'Descending, switch to ascending' : 'Ascending, switch to descending'
+          "
+          @click="toggleDirection"
+        >
+          <AppIcon :name="sort.desc ? 'down' : 'up'" :size="18" />
+        </button>
+      </span>
+      <slot name="tools" />
       <button
         v-if="filterCount"
         type="button"
-        class="btn"
+        class="btn btn-plain"
         data-action="clear-item-filters"
         @click="clearFilters"
       >
         Clear filters
       </button>
-      <slot name="tools" />
-    </div>
-    <p class="muted meta">
-      <span data-testid="item-count">{{ countLine }}</span>
-      <span>{{ note }}</span>
-    </p>
+    </header>
     <slot name="notice" />
     <div
       v-if="selectable && selected.length"
@@ -312,7 +325,7 @@ const countLine = computed(() => {
       class="rows"
       :items="shown"
       :item-key="(i) => i.id"
-      :estimate-size="56"
+      :estimate-size="66"
       :reset-key="resetKey"
       :label="noun.many"
       data-testid="item-rows"
@@ -356,7 +369,7 @@ const countLine = computed(() => {
               <span v-if="item.playing" class="playing" data-testid="item-playing">{{
                 PLAYING_LABELS[item.playing]
               }}</span>
-              <span v-if="progressOf(item)" data-testid="item-progress-text">{{
+              <span v-if="progressOf(item)" class="left" data-testid="item-progress-text">{{
                 progressOf(item)!.text
               }}</span>
               <span v-if="item.date">{{ formatDate(item.date) }}</span>
@@ -377,9 +390,15 @@ const countLine = computed(() => {
           </div>
           <span class="badges">
             <span v-if="item.filler" class="badge warn">Filler</span>
-            <span v-if="item.bookmarked" class="badge" data-testid="bookmarked">Bookmarked</span>
-            <span v-if="item.done" class="badge ok">{{ doneLabels.done }}</span>
-            <span v-if="item.downloaded" class="badge" data-testid="downloaded">Downloaded</span>
+            <span v-if="item.bookmarked" class="mark" title="Bookmarked" data-testid="bookmarked"
+              ><AppIcon name="bookmark" :size="18" filled /><span class="sr-only"
+                >Bookmarked</span
+              ></span
+            >
+            <span v-if="item.done" class="fact">{{ doneLabels.done }}</span>
+            <span v-if="item.downloaded" class="fact ok" title="Downloaded" data-testid="downloaded"
+              ><AppIcon name="check" :size="16" /><span class="wide-only">Downloaded</span></span
+            >
             <slot name="actions" :item="item" />
           </span>
         </div>
@@ -392,60 +411,83 @@ const countLine = computed(() => {
 .item-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-height: 0;
 }
 
 .toolbar {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
-}
-
-.control {
-  display: flex;
-  align-items: center;
   gap: var(--space-2);
+  padding: 0 var(--space-1);
 }
 
-.label {
-  color: var(--color-text-secondary);
-}
-
-.check {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
+.count {
+  flex: 1 1 auto;
   margin: 0;
+  padding: 0 var(--space-1);
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-subtitle);
+  font-weight: var(--font-weight-bold);
+}
+
+.toolbar .btn-icon {
+  width: 38px;
+}
+
+.toolbar .btn,
+.toolbar :slotted(.field),
+.toolbar .field {
+  min-height: 38px;
+}
+
+.scanlator {
+  max-width: 180px;
+}
+
+.sort {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+/* An icon that stays pressed: a checkbox behind it */
+.toggle {
+  position: relative;
+}
+
+.toggle:has(:checked) {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.toggle:has(:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .muted {
   margin: 0;
+  padding: 0 var(--space-2);
   color: var(--color-text-tertiary);
 }
 
 .rows {
   flex: 1;
   min-height: 0;
+  padding-bottom: 6px;
 }
 
 .row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-height: 48px;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
+  gap: 14px;
+  min-height: 60px;
+  padding: 9px 12px 9px 16px;
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
-  background: var(--color-surface);
+  background: var(--color-panel-row);
 }
 
 .row.selected {
@@ -460,49 +502,58 @@ const countLine = computed(() => {
   background-image: linear-gradient(var(--color-surface-hover), var(--color-surface-hover));
 }
 
-.select {
-  flex: none;
-  margin: 0;
-}
-
 .bulk {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
+  gap: 6px;
+  padding: 8px 10px 8px var(--space-4);
+  border-radius: 24px;
+  background: var(--color-fill);
+}
+
+.bulk .btn,
+.bulk :slotted(.btn) {
+  min-height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
 }
 
 .playing {
-  color: var(--color-accent);
+  color: var(--color-accent-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.left {
+  color: var(--color-accent-text);
   font-weight: var(--font-weight-semibold);
 }
 
 .bar {
   display: block;
   width: 100%;
-  max-width: 240px;
-  height: 3px;
+  max-width: 180px;
+  height: 4px;
+  margin-top: 3px;
   overflow: hidden;
-  border-radius: 2px;
+  border-radius: var(--radius-pill);
   background: var(--color-border-strong);
 }
 
 .bar-fill {
   display: block;
   height: 100%;
+  border-radius: inherit;
   background: var(--color-accent);
 }
 
 .preview {
   flex: none;
-  width: 96px;
+  width: 104px;
   aspect-ratio: 16 / 9;
   border-radius: var(--radius-sm);
-  background: var(--color-surface-raised);
+  background: var(--color-surface-sunken);
   object-fit: cover;
 }
 
@@ -529,13 +580,15 @@ const countLine = computed(() => {
 
 .name {
   overflow: hidden;
+  font-weight: var(--font-weight-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .sub {
   display: flex;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
   color: var(--color-text-tertiary);
   font-size: var(--font-size-caption);
 }
@@ -544,6 +597,32 @@ const countLine = computed(() => {
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
+}
+
+.mark {
+  display: inline-flex;
+  color: var(--color-accent-text);
+}
+
+.fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-caption);
+  white-space: nowrap;
+}
+
+.fact.ok {
+  padding: 0 6px;
+  color: var(--color-success);
+}
+
+/* A narrow panel (a small window): the check alone says "Downloaded" */
+@container (max-width: 600px) {
+  .wide-only {
+    display: none;
+  }
 }
 </style>

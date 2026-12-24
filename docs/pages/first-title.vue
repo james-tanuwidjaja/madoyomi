@@ -6,20 +6,20 @@
 
   <Heading id="anime-or-manga">Anime or manga</Heading>
   <p>
-    The switch at the top of the sidebar chooses <Ui>Anime</Ui> or <Ui>Manga</Ui>. Library, Updates,
-    History, Browse, Extensions and Downloads all follow it, so each kind has its own library,
-    sources and extensions. Opening an anime or a manga switches it for you.
+    The switch at the top left chooses <Ui>Anime</Ui> or <Ui>Manga</Ui>. Library, Updates, History,
+    Browse, Extensions and Downloads all follow it, so each kind has its own library, sources and
+    extensions. Opening an anime or a manga switches it for you.
   </p>
 
   <Heading id="browse-a-source">Browse a source</Heading>
   <Steps>
     <Step>
-      Open <Ui>Browse</Ui>. Its <Ui>Sources</Ui> tab lists your sources (of the kind chosen in the
-      sidebar), grouped by language.
+      Open <Ui>Browse</Ui>. Its <Ui>Sources</Ui> tab lists your sources (of the kind chosen at the
+      top), grouped by language.
       <ul>
-        <li>Click <Ui>&#9734;</Ui> to pin a source to the top; <Ui>&#9733;</Ui> unpins it.</li>
+        <li>Click the star to pin a source to the top; click it again to unpin it.</li>
         <li>
-          <Ui>&#9881;</Ui> opens a source's own settings, if it has any (see
+          The settings button beside the star opens a source's own settings, if it has any (see
           <RouterLink to="/guide/browse-and-library#source-settings">Source settings</RouterLink>).
         </li>
       </ul>
@@ -30,8 +30,8 @@
     </Step>
     <Step>
       Click a source. It opens on its <Ui>Popular</Ui> titles. <Ui>Latest</Ui> shows what was
-      updated last, and <Ui>Search</Ui> finds titles by name: type in the search field and press
-      <kbd>Enter</kbd>.
+      updated last, and <Ui>Search</Ui> finds titles by name: type in the search box at the top and
+      press <kbd>Enter</kbd>.
       <Shot src="/screenshots/source.png" alt="A source's Popular titles" />
     </Step>
     <Step>
@@ -52,12 +52,12 @@
   <Heading id="add-a-title-to-your-library">Add a title to your library</Heading>
   <Steps>
     <Step>
-      Click a title to open its page: cover, author, status, genres, description, and the list of
-      episodes or chapters.
+      Click a title to open its page: its cover, author, status, genres and description on the left,
+      and the list of episodes or chapters on the right.
     </Step>
     <Step>
-      Click <Ui>Add to library</Ui>. The page shows <Ui>In library</Ui>, and the button changes to
-      <Ui>Remove from library</Ui>.
+      Click <Ui>Add to library</Ui>. The button changes to <Ui>In library</Ui>. Point at it and it
+      says <Ui>Remove</Ui>: another click takes the title out again.
       <Shot
         src="/screenshots/details-add.png"
         alt="An anime's page before it is added, with Add to library"
@@ -65,7 +65,8 @@
     </Step>
   </Steps>
   <p>
-    <Ui>Refresh</Ui> fetches the title's details and its episodes or chapters from the source again.
+    The refresh button (the round arrow) fetches the title's details and its episodes or chapters
+    from the source again.
   </p>
   <p>
     That's it: the title is in your <Ui>Library</Ui>. Sort your titles into categories, filter them

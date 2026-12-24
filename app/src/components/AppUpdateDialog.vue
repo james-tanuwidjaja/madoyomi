@@ -222,7 +222,7 @@ const date = computed(() => {
   margin: 0;
   max-height: 240px;
   overflow: auto;
-  padding: var(--space-3);
+  padding: var(--space-4);
   border-radius: var(--radius-md);
   background: var(--color-surface-sunken);
   font-family: inherit;

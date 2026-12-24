@@ -7,7 +7,7 @@ const version = __APP_VERSION__;
 
 <template>
   <section class="home-banner">
-    <Callout type="tip" title="Wanted: a logo." data-testid="logo-call">
+    <Callout type="note" title="Wanted: a logo." data-testid="logo-call">
       <p>
         Madoyomi doesn't have a logo yet; the app still uses Tauri's default icon. If you'd like to
         design one, say hello in

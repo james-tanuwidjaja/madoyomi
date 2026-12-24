@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, provide, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { ToggleGroupItem, ToggleGroupRoot } from "reka-ui";
 import type { AcceptableValue } from "reka-ui";
@@ -9,20 +9,27 @@ import { useMediaKindStore } from "../stores/mediaKind";
 import { useUpdateMarks } from "../composables/useLibraryUpdates";
 import { useDownloadQueue } from "../composables/useDownloads";
 import { queueCounts } from "../utils/downloads";
+import { openExternal } from "../utils/openExternal";
+import { userGuideUrl } from "../utils/userGuide";
 import { useBack } from "../composables/useBack";
-import NavIcon from "./NavIcon.vue";
-import ShellFooter from "./ShellFooter.vue";
+import { createShellSlots, shellSlotsKey } from "../composables/useShellSlots";
+import AppIcon from "./AppIcon.vue";
 import AppUpdateDialog from "./AppUpdateDialog.vue";
 
 /**
- * The app shell: a Fluent-like navigation pane with the Back button, the anime/manga switch, and the page (the slot)
- * on a raised content layer. The window keeps its native Windows title bar, which is the drag region.
+ * The app shell: a slim rail with the Back button, the sections, Help and Settings; a top bar with the anime/manga
+ * switch and what the page puts there (its search box and its main action, see ShellSlot.vue); and the page (the slot).
+ * Help opens the user guide in the browser, at the page about what is open. The window keeps its native Windows title
+ * bar, which is the drag region.
  */
 const route = useRoute();
 const router = useRouter();
 const mediaKind = useMediaKindStore();
-// Back to the page before, as Windows 11 apps have it beside their name; off on the first page
+// Back to the page before; off on the first page
 const nav = useBack();
+// The parts of the top bar a page fills, set to their elements below
+const topBar = createShellSlots();
+provide(shellSlotsKey, topBar);
 
 const items: { id: NavItem; label: string; to: string }[] = [
   { id: "library", label: "Library", to: "/library" },
@@ -67,8 +74,10 @@ function onKind(value: AcceptableValue | AcceptableValue[]) {
   if (value === "anime" || value === "manga") mediaKind.set(value as MediaKind);
 }
 
+const guideUrl = computed(() => userGuideUrl(route));
+
 // A route of one kind (a details page, a source) doesn't fit the other kind: go to its section's list, the one the
-// sidebar marks.
+// rail marks.
 watch(
   () => mediaKind.kind,
   (kind) => {
@@ -84,45 +93,18 @@ watch(
 
 <template>
   <div class="shell">
-    <nav class="pane" aria-label="Main">
-      <div class="pane-top">
-        <div class="brand-row">
-          <button
-            type="button"
-            class="shell-back"
-            data-action="shell-back"
-            aria-label="Back"
-            title="Back (Alt+Left)"
-            :disabled="!nav.canGoBack.value"
-            @click="nav.back()"
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.4"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M13 8H3M7.5 3.5L3 8l4.5 4.5" />
-            </svg>
-          </button>
-          <p class="brand">Madoyomi</p>
-        </div>
-        <ToggleGroupRoot
-          type="single"
-          class="kind-switch"
-          aria-label="Anime or manga"
-          :model-value="mediaKind.kind"
-          @update:model-value="onKind"
-        >
-          <ToggleGroupItem value="anime" class="kind-option">Anime</ToggleGroupItem>
-          <ToggleGroupItem value="manga" class="kind-option">Manga</ToggleGroupItem>
-        </ToggleGroupRoot>
-      </div>
+    <nav class="rail" aria-label="Main">
+      <button
+        type="button"
+        class="btn btn-plain btn-icon"
+        data-action="shell-back"
+        aria-label="Back"
+        title="Back (Alt+Left)"
+        :disabled="!nav.canGoBack.value"
+        @click="nav.back()"
+      >
+        <AppIcon name="back" />
+      </button>
 
       <ul class="nav-list">
         <li v-for="item in items" :key="item.id">
@@ -133,37 +115,61 @@ watch(
             :aria-current="active === item.id ? 'page' : undefined"
             :data-nav="item.id"
           >
-            <NavIcon :name="item.id" />
+            <span class="nav-icon">
+              <AppIcon :name="item.id" :size="21" />
+              <span
+                v-if="badges[item.id]"
+                class="nav-badge"
+                :data-testid="`nav-badge-${item.id}`"
+                :aria-label="
+                  item.id === 'downloads'
+                    ? `${badges[item.id]} downloading or queued`
+                    : `${badges[item.id]} new`
+                "
+                >{{ badges[item.id] }}</span
+              >
+            </span>
             <span>{{ item.label }}</span>
-            <span
-              v-if="badges[item.id]"
-              class="nav-badge"
-              :data-testid="`nav-badge-${item.id}`"
-              :aria-label="
-                item.id === 'downloads'
-                  ? `${badges[item.id]} downloading or queued`
-                  : `${badges[item.id]} new`
-              "
-              >{{ badges[item.id] }}</span
-            >
           </RouterLink>
         </li>
       </ul>
 
-      <div class="pane-bottom">
-        <RouterLink
-          :to="settings.to"
-          class="nav-item"
-          :class="{ active: active === settings.id }"
-          :aria-current="active === settings.id ? 'page' : undefined"
-          :data-nav="settings.id"
-        >
-          <NavIcon :name="settings.id" />
-          <span>{{ settings.label }}</span>
-        </RouterLink>
-        <ShellFooter />
-      </div>
+      <a
+        :href="guideUrl"
+        class="nav-item"
+        data-action="help"
+        title="Open the user guide in your browser"
+        @click.prevent="openExternal(guideUrl)"
+      >
+        <span class="nav-icon"><AppIcon name="help" :size="21" /></span>
+        <span>Help</span>
+      </a>
+      <RouterLink
+        :to="settings.to"
+        class="nav-item"
+        :class="{ active: active === settings.id }"
+        :aria-current="active === settings.id ? 'page' : undefined"
+        :data-nav="settings.id"
+      >
+        <span class="nav-icon"><AppIcon :name="settings.id" :size="21" /></span>
+        <span>{{ settings.label }}</span>
+      </RouterLink>
     </nav>
+
+    <header class="top-bar">
+      <ToggleGroupRoot
+        type="single"
+        class="segmented kind-switch"
+        aria-label="Anime or manga"
+        :model-value="mediaKind.kind"
+        @update:model-value="onKind"
+      >
+        <ToggleGroupItem value="anime" class="segment">Anime</ToggleGroupItem>
+        <ToggleGroupItem value="manga" class="segment">Manga</ToggleGroupItem>
+      </ToggleGroupRoot>
+      <div :ref="topBar.search" class="top-search" />
+      <div :ref="topBar.actions" class="top-actions" />
+    </header>
 
     <main class="content">
       <slot />
@@ -176,165 +182,136 @@ watch(
 <style scoped>
 .shell {
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-rows: 74px minmax(0, 1fr);
+  grid-template-columns: 92px minmax(0, 1fr);
   height: 100vh;
-  background: var(--color-bg);
+  background: var(--color-surface);
 }
 
-.pane {
+.rail {
   display: flex;
   flex-direction: column;
+  grid-row: 1 / -1;
+  align-items: center;
+  gap: 12px;
   min-height: 0;
-  padding: var(--space-2) var(--space-1) 0;
-}
-
-.pane-top {
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3) var(--space-4);
-}
-
-.brand-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  /* The button's own padding lines its arrow up with the items below */
-  margin-left: calc(-1 * var(--space-2));
-}
-
-.shell-back {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--control-height);
-  height: var(--control-height);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-text);
-  cursor: pointer;
-  transition: background-color var(--duration-fast) var(--easing-standard);
-}
-
-.shell-back:hover:not(:disabled) {
-  background: var(--color-surface-hover);
-}
-
-.shell-back:active:not(:disabled) {
-  background: var(--color-surface-pressed);
-}
-
-.shell-back:disabled {
-  cursor: default;
-  opacity: 0.4;
-}
-
-.brand {
-  margin: 0;
-  font-family: var(--font-family-display);
-  font-size: var(--font-size-body-large);
-  font-weight: var(--font-weight-semibold);
-}
-
-/* Segmented control (Reka ToggleGroup). */
-.kind-switch {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  padding: 2px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-sunken);
-}
-
-.kind-option {
-  min-height: calc(var(--control-height) - 6px);
-  border: 0;
-  border-radius: calc(var(--radius-sm) - 1px);
-  background: transparent;
-  color: var(--color-text-secondary);
-  font: inherit;
-  cursor: pointer;
-  transition: background-color var(--duration-fast) var(--easing-standard);
-}
-
-.kind-option:hover {
-  background: var(--color-surface-hover);
-}
-
-.kind-option[data-state="on"] {
-  background: var(--color-surface-raised);
-  color: var(--color-text);
-  box-shadow: 0 0 0 1px var(--color-border);
+  padding: var(--space-4) 0;
+  overflow-y: auto;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-bg);
+  scrollbar-width: none;
 }
 
 .nav-list {
+  display: grid;
   flex: 1;
+  align-content: start;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .nav-item {
-  position: relative;
   display: flex;
+  flex: none;
+  flex-direction: column;
   align-items: center;
-  gap: var(--space-3);
-  min-height: 36px;
-  margin: 2px 0;
-  padding: 0 var(--space-3);
+  gap: var(--space-1);
+  width: 80px;
   border-radius: var(--radius-sm);
-  color: var(--color-text);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
   text-decoration: none;
+}
+
+.nav-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 34px;
+  border-radius: var(--radius-pill);
   transition: background-color var(--duration-fast) var(--easing-standard);
 }
 
 .nav-item:hover {
-  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.nav-item:hover .nav-icon {
+  background: var(--color-fill);
 }
 
 .nav-item.active {
-  background: var(--color-surface-hover);
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
 }
 
-/* Fluent's selection pill. */
-.nav-item.active::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 3px;
-  height: 16px;
-  border-radius: 2px;
-  background: var(--color-accent);
-  transform: translateY(-50%);
+.nav-item.active .nav-icon {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
 }
 
 .nav-badge {
-  min-width: 1.25rem;
-  margin-left: auto;
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-sm);
+  position: absolute;
+  top: -5px;
+  right: 1px;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
   background: var(--color-accent);
   color: var(--color-on-accent);
   font-size: var(--font-size-caption);
-  font-weight: var(--font-weight-semibold);
-  line-height: 1.25rem;
+  font-weight: var(--font-weight-bold);
+  line-height: 20px;
   text-align: center;
 }
 
-.pane-bottom {
-  border-top: 1px solid var(--color-border);
-  padding-top: var(--space-1);
+/* The search box is in the middle of what the switch and the actions leave, which take equal sides while they fit */
+.top-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: 0 36px;
 }
 
-/* The page on a raised layer over the pane, as Windows 11 apps do. */
+.kind-switch {
+  flex: 1 0 200px;
+  max-width: 200px;
+}
+
+.kind-switch .segment {
+  min-height: 36px;
+}
+
+.top-search {
+  display: flex;
+  flex: 1 1 440px;
+  justify-content: center;
+  min-width: 0;
+}
+
+.top-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-width: 200px;
+}
+
 .content {
   min-width: 0;
+  min-height: 0;
   overflow: auto;
-  border-top: 1px solid var(--color-border);
-  border-left: 1px solid var(--color-border);
-  border-top-left-radius: var(--radius-md);
-  background: var(--color-surface);
+}
+
+@media (max-height: 660px) {
+  .rail,
+  .nav-list {
+    gap: 6px;
+  }
 }
 </style>

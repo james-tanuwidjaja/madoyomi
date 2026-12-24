@@ -7,9 +7,12 @@ import { useDetailsPage } from "../composables/useDetailsPage";
 import { useChapters, useManga, useRefreshManga } from "../composables/useEntries";
 import { resumeChapter } from "../utils/pagedNav";
 import ChapterList from "../components/ChapterList.vue";
+import AppIcon from "../components/AppIcon.vue";
+import DetailsPanels from "../components/DetailsPanels.vue";
 import EntryCategoriesButton from "../components/EntryCategoriesButton.vue";
 import EntryHeader from "../components/EntryHeader.vue";
 import ErrorNotice from "../components/ErrorNotice.vue";
+import LibraryButton from "../components/LibraryButton.vue";
 import PageLayout from "../components/PageLayout.vue";
 
 /*
@@ -42,7 +45,7 @@ const notStored = computed(
 </script>
 
 <template>
-  <PageLayout :title="entry ? undefined : 'Manga'" fill back="/library">
+  <PageLayout :title="entry ? undefined : 'Manga'" fill>
     <div v-if="notStored" class="notice" data-testid="not-stored">
       <p>This manga isn't stored. Open it from a source in Browse.</p>
       <RouterLink to="/browse">Browse your manga sources</RouterLink>
@@ -56,53 +59,60 @@ const notStored = computed(
       {{ backend.ready ? "Loading…" : "Waiting for the backend…" }}
     </p>
 
-    <template v-else>
-      <EntryHeader
-        :entry="entry"
-        :source-name="page.sourceName.value"
-        :source-link="page.sourceLink.value"
-      >
-        <template #actions>
-          <RouterLink
-            v-if="resume"
-            class="btn btn-accent"
-            :to="{ name: 'reader', params: { id, chapterId: resume.chapter.id } }"
-            data-action="resume"
-            :title="resume.chapter.name"
-          >
-            {{ resume.started ? `Continue: ${resume.chapter.name}` : "Start reading" }}
-          </RouterLink>
-          <button
-            type="button"
-            :class="entry.inLibrary || resume ? 'btn' : 'btn btn-accent'"
-            :disabled="page.libraryPending.value"
-            data-action="library"
-            @click="page.toggleLibrary()"
-          >
-            {{ entry.inLibrary ? "Remove from library" : "Add to library" }}
-          </button>
-          <EntryCategoriesButton v-if="entry.inLibrary" :id="id" kind="manga" />
-          <RouterLink
-            v-if="entry.inLibrary"
-            class="btn"
-            :to="`/manga/${id}/migrate`"
-            data-action="migrate"
-            title="Move this manga to another source"
-          >
-            Migrate
-          </RouterLink>
-          <button
-            type="button"
-            class="btn"
-            :disabled="!page.usable.value || page.refreshing.value"
-            data-action="refresh"
-            @click="page.refreshNow()"
-          >
-            {{ page.refreshing.value ? "Refreshing…" : "Refresh" }}
-          </button>
-          <span v-if="entry.inLibrary" class="badge ok" data-testid="in-library">In library</span>
-        </template>
-      </EntryHeader>
+    <DetailsPanels v-else>
+      <template #info>
+        <EntryHeader
+          :entry="entry"
+          :source-name="page.sourceName.value"
+          :source-link="page.sourceLink.value"
+        >
+          <template v-if="resume" #primary>
+            <RouterLink
+              class="btn btn-accent"
+              :to="{ name: 'reader', params: { id, chapterId: resume.chapter.id } }"
+              data-action="resume"
+              :title="resume.chapter.name"
+            >
+              <AppIcon name="play" :size="18" />
+              <span class="ellipsis">{{
+                resume.started ? `Continue: ${resume.chapter.name}` : "Start reading"
+              }}</span>
+            </RouterLink>
+          </template>
+          <template #actions>
+            <LibraryButton
+              :in-library="entry.inLibrary"
+              :main="!resume"
+              :disabled="page.libraryPending.value"
+              @toggle="page.toggleLibrary()"
+            />
+            <EntryCategoriesButton v-if="entry.inLibrary" :id="id" kind="manga" />
+            <RouterLink
+              v-if="entry.inLibrary"
+              class="btn btn-icon"
+              :to="`/manga/${id}/migrate`"
+              data-action="migrate"
+              title="Migrate: move this manga to another source"
+            >
+              <AppIcon name="swap" />
+              <span class="sr-only">Migrate</span>
+            </RouterLink>
+            <button
+              type="button"
+              class="btn btn-icon"
+              :disabled="!page.usable.value || page.refreshing.value"
+              data-action="refresh"
+              :title="`Refresh from ${page.sourceName.value}`"
+              @click="page.refreshNow()"
+            >
+              <AppIcon name="refresh" :class="{ spinning: page.refreshing.value }" />
+              <span class="sr-only">{{
+                page.refreshing.value ? "Refreshing\u2026" : "Refresh"
+              }}</span>
+            </button>
+          </template>
+        </EntryHeader>
+      </template>
 
       <div class="notices">
         <ErrorNotice
@@ -161,7 +171,7 @@ const notStored = computed(
         </p>
         <ChapterList v-else class="list" :manga-id="id" :chapters="chapters.data.value ?? []" />
       </section>
-    </template>
+    </DetailsPanels>
   </PageLayout>
 </template>
 
@@ -179,6 +189,9 @@ const notStored = computed(
   display: grid;
   justify-items: start;
   gap: var(--space-2);
+  padding: 14px 18px;
+  border-radius: var(--radius-md);
+  background: var(--color-fill);
 }
 
 .notice p,
@@ -192,13 +205,40 @@ const notStored = computed(
 
 .children {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-height: 0;
 }
 
 .list {
   flex: 1;
   min-height: 0;
+}
+
+.children > .muted {
+  padding: 0 var(--space-2);
+}
+
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spinning {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinning {
+    animation: none;
+  }
 }
 </style>

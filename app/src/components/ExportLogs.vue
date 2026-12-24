@@ -118,7 +118,7 @@ async function run() {
   padding: 0;
   border: none;
   background: none;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   font: inherit;
   cursor: pointer;
   text-decoration: underline;

@@ -10,7 +10,8 @@ import {
   useEntryDownloads,
 } from "../composables/useDownloads";
 import { NEXT_UNREAD_COUNTS, nextUnread, percentOf, stateText } from "../utils/downloads";
-import { fromChapter, type ListItem } from "../utils/entryItems";
+import { chapterProgress, fromChapter, type ListItem } from "../utils/entryItems";
+import AppIcon from "./AppIcon.vue";
 import EntryItemList from "./EntryItemList.vue";
 import ErrorNotice from "./ErrorNotice.vue";
 
@@ -158,26 +159,20 @@ function onNext() {
     @open="open"
   >
     <template #tools>
-      <label class="control">
-        <span class="sr-only">Download unread chapters</span>
-        <select
-          v-model="nextChoice"
-          class="field"
-          data-testid="download-next"
-          :disabled="enqueue.isPending.value"
-          @change="onNext"
-        >
-          <option value="" disabled>Download…</option>
-          <option
-            v-for="o in nextOptions"
-            :key="o.value"
-            :value="o.value"
-            :disabled="o.count === 0"
-          >
-            {{ o.label }}{{ o.count === 0 ? " (none left)" : "" }}
-          </option>
-        </select>
-      </label>
+      <select
+        v-model="nextChoice"
+        class="field pill"
+        aria-label="Download unread chapters"
+        title="Download unread chapters"
+        data-testid="download-next"
+        :disabled="enqueue.isPending.value"
+        @change="onNext"
+      >
+        <option value="" disabled>Download</option>
+        <option v-for="o in nextOptions" :key="o.value" :value="o.value" :disabled="o.count === 0">
+          {{ o.label }}{{ o.count === 0 ? " (none left)" : "" }}
+        </option>
+      </select>
     </template>
     <template #notice>
       <ErrorNotice
@@ -271,7 +266,7 @@ function onNext() {
         <button
           v-if="downloadOf(item.id)!.state === 'FAILED'"
           type="button"
-          class="btn"
+          class="btn btn-small"
           data-action="retry-download"
           :aria-label="`Retry downloading ${item.name}`"
           @click="retry(downloadOf(item.id)!)"
@@ -280,7 +275,7 @@ function onNext() {
         </button>
         <button
           type="button"
-          class="btn"
+          class="btn btn-small"
           data-action="cancel-download"
           :aria-label="`Cancel downloading ${item.name}`"
           @click="cancel(downloadOf(item.id)!)"
@@ -291,17 +286,19 @@ function onNext() {
       <button
         v-else-if="!item.downloaded"
         type="button"
-        class="btn"
+        class="btn btn-small btn-plain btn-icon"
         data-action="download"
+        title="Download"
         :aria-label="`Download ${item.name}`"
         :disabled="enqueue.isPending.value"
         @click="queue([item.id])"
       >
-        Download
+        <AppIcon name="downloads" :size="18" />
       </button>
       <button
         type="button"
-        class="btn"
+        class="btn btn-small"
+        :class="{ 'btn-tonal': !item.done && chapterProgress(item) }"
         data-action="read"
         :aria-label="`${actionLabel(item)} ${item.name}`"
         @click="open(item.id)"
@@ -313,11 +310,6 @@ function onNext() {
 </template>
 
 <style scoped>
-.control {
-  display: flex;
-  align-items: center;
-}
-
 .download-state {
   color: var(--color-text-secondary);
   font-size: var(--font-size-caption);
@@ -326,14 +318,5 @@ function onNext() {
 
 .download-state.failed {
   color: var(--color-danger);
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
 }
 </style>

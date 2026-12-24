@@ -143,9 +143,6 @@ async function relocate(folder: LocalVideoFolder) {
 <style scoped>
 .card {
   display: grid;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
 }
 
 .card > * + * {
@@ -163,7 +160,7 @@ async function relocate(folder: LocalVideoFolder) {
 
 .row,
 .folder {
-  padding: var(--space-3) var(--space-4);
+  padding: 18px 24px;
 }
 
 .folder {
@@ -179,8 +176,8 @@ async function relocate(folder: LocalVideoFolder) {
 
 .summary {
   margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-caption);
+  color: var(--color-text-tertiary);
+  font-size: 13px;
 }
 
 .muted {
@@ -192,10 +189,9 @@ async function relocate(folder: LocalVideoFolder) {
 }
 
 .path {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-sunken);
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-xs);
+  background: var(--color-fill);
   font-family: var(--font-family-mono);
   font-size: var(--font-size-caption);
   overflow-wrap: anywhere;
@@ -212,5 +208,9 @@ async function relocate(folder: LocalVideoFolder) {
 .btn {
   flex: none;
   white-space: nowrap;
+}
+
+.text > span:first-child {
+  font-weight: var(--font-weight-semibold);
 }
 </style>

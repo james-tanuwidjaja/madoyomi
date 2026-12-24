@@ -96,7 +96,7 @@ watch(
 }
 
 .item {
-  padding-bottom: var(--space-1);
+  padding-bottom: 6px;
 }
 
 .item.virtual {

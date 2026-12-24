@@ -15,7 +15,7 @@ function stored(): MediaKind {
 }
 
 /**
- * The sidebar's anime/manga switch: which kind Library, Browse, Extensions and Settings show. Kept across sessions.
+ * The top bar's anime/manga switch: which kind Library, Browse, Extensions and Settings show. Kept across sessions.
  * The detail routes set it from their path (`/anime/:id`, `/manga/:id`; src/router/index.ts).
  */
 export const useMediaKindStore = defineStore("mediaKind", () => {
