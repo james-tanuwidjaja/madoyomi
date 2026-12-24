@@ -6,25 +6,22 @@ While pull requests come in, each change a user would notice gets a line under *
 
 ## Unreleased
 
-- A new look for the whole app: rounder corners, softer borders, more space, and buttons, cards, menus and dialogs that share one style. The colour themes are tuned to match it.
-- The sidebar is now a slim bar of icons. The Anime / Manga switch, the search box and the page's main button (Update library, Repos) are in a bar at the top.
-- A title's page has two parts: its cover, buttons and description on the left, and its episodes or chapters on the right. The button that adds a title now says In library once it's added; point at it to remove the title. An anime's page has a Start watching or Continue button, as a manga's does.
-- In the Library, the filters are behind a button beside the sort, and Select, Categories and Update (category) are in the … menu next to it.
-- Settings shows one section at a time, with a button for each at the top. The backend's status moved from the sidebar to the foot of Settings.
-- Help, at the bottom left, opens the user guide in your browser at the page about what you're looking at. The user guide has the new look too.
-- Make your own colour themes (Settings → General → New theme). Simple needs two colours, and Advanced lets you pick every part, also separately for dark and light. The whole app shows the colours while you pick, and text stays readable whatever you choose. Rename, change or delete your themes, and share one as a code others can import.
-- The player in the Madoyomi window answers every click and key at once, and no longer misses any when you press quickly. Clicking the picture pauses without a delay, and holding a volume key keeps changing the volume.
-- Jumps in the player are exact: 5, 10 and 85 seconds are really that long. On a slow connection the time and the seek bar move right away, with a loading sign until the video follows.
-- Two looks for the player: the controls over the picture, or Classic, with a bar of clearly visible controls below it. Choose in the player's new settings button or in Settings → Player.
-- Change the player's keyboard shortcuts in the new Settings → Shortcuts, with two keys for an action if you like. It tells you when a key is already used, and you can go back to the defaults.
-- The player has a list of the episodes, to play another one without leaving it.
-- The manga reader has a new look with icons. The controls show when you move the mouse and hide when you turn the page or leave the mouse still; a click in the middle still shows or hides them, now without a delay.
-- Two looks for the reader: the controls over the page, or Classic, with a bar below the page that stays. Choose in the reader's settings or in Settings → Reader.
-- Change the reader's keyboard shortcuts in Settings → Shortcuts, such as next page and auto-scroll. New keys: comma and full stop make auto-scroll or the page timer slower and faster, also while it runs.
-- The reader has a list of the chapters, to open another one without leaving it.
+## 1.0.0
+
+This version has a new design: the whole app looks different from 0.6.0, and some things have moved. See how it looks before you update: https://james-tanuwidjaja.github.io/madoyomi/guide/new-design
+
+All new versions will build on this design. If you prefer the old one after updating, you can go back to 0.6.0 from the app, but 0.6.0 won't get new features or fixes.
+
+- A new look for the whole app. The sidebar is a slim bar of icons, and the Anime / Manga switch, the search box and the page's main button are in a bar at the top.
+- Some things moved. In the Library, the filters are behind a button beside the sort, and Select, Categories and Update (category) are in the … menu next to it. Settings shows one section at a time.
+- A title's page has its episodes or chapters on the right. In library replaces the add button once a title is added; point at it to remove the title. An anime's page has a Start watching or Continue button, as a manga's does.
+- Make your own colour themes (Settings → General → New theme), from two colours or part by part, and share them as a code.
+- The player in the Madoyomi window answers every click and key at once, jumps are exact, and a list of the episodes opens another one without leaving it.
+- The manga reader has a new look with icons, controls that show when you move the mouse, and a list of the chapters. The comma and full stop keys make auto-scroll or the page timer slower and faster.
+- Two looks each for the player and the reader: the controls over the picture or page, or Classic, with a bar below it (Settings → Player and Settings → Reader).
+- Change the player's and the reader's keyboard shortcuts in the new Settings → Shortcuts.
+- Help, at the bottom left, opens the user guide at the page about what you're looking at.
 - Click Madoyomi's version, below Settings in the sidebar, to see what changed in each version. After an update, this opens by itself once.
-- The dialog for a new version shows what's new as a list.
-- After an update from 0.6.0 or before, What's new tells you about the new design, and lets you go back to 0.6.0.
 
 ## 0.6.0
 

@@ -12,7 +12,7 @@ const val MainClass = "madoyomi.api.MainKt"
 
 // should be bumped with each stable release
 // Madoyomi: fixed version; it must stay numeric vX.Y.Z because AppInfo derives the version code from it
-val getTachideskVersion = { "v0.6.0" }
+val getTachideskVersion = { "v1.0.0" }
 
 val webUIRevisionTag = "r3518"
 
