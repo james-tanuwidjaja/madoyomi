@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { mount, type VueWrapper } from "@vue/test-utils";
 
+import { createTestRouter } from "../../../test/mountView";
 import { READER_PREFS_KEY, useReaderStore } from "../../../stores/reader";
 import { DEFAULT_READER_PREFS } from "../../../utils/readerSettings";
 import ReaderSettings from "../ReaderSettings.vue";
@@ -23,7 +24,11 @@ const props = {
 };
 
 function mountSheet(over: Record<string, unknown> = {}) {
-  wrapper = mount(ReaderSettings, { props: { ...props, ...over }, attachTo: document.body });
+  wrapper = mount(ReaderSettings, {
+    props: { ...props, ...over },
+    global: { plugins: [createTestRouter()] },
+    attachTo: document.body,
+  });
 }
 
 beforeEach(() => {
@@ -75,11 +80,19 @@ describe("ReaderSettings", () => {
     expect(wrapper.emitted("close")).toHaveLength(1);
   });
 
+  it("leads to the shortcuts in Settings", () => {
+    mountSheet();
+    expect(wrapper.find('[data-action="shortcuts"]').attributes("href")).toBe(
+      "/settings#settings-shortcuts",
+    );
+  });
+
   it("changes the global settings on this device, and resets them", async () => {
     mountSheet();
     const r = useReaderStore();
     await wrapper.find('[data-pref="mode"]').setValue("double");
     await wrapper.find('[data-pref="direction"]').setValue("ltr");
+    await wrapper.find('[data-pref="look"]').setValue("classic");
     await wrapper.find('[data-pref="fit"]').setValue("height");
     await wrapper.find('[data-pref="stripWidth"]').setValue("1200");
     await wrapper.find('[data-pref="webtoonMode"]').setValue("longstrip-manga");
@@ -90,6 +103,7 @@ describe("ReaderSettings", () => {
     await wrapper.find('[data-pref="pageSeconds"]').setValue("25");
     await wrapper.find('[data-pref="autoNextChapter"]').setValue(false);
     expect({ ...r.prefs }).toEqual({
+      look: "classic",
       mode: "double",
       direction: "ltr",
       fit: "height",

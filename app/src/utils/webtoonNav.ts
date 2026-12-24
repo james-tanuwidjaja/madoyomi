@@ -1,5 +1,4 @@
 import { isWide } from "./doublePage";
-import { keyAction, type KeyAction, type KeyLike } from "./pagedNav";
 
 /*
  * The webtoon reader's layout and navigation (step 7), pure so it is unit-tested without the view.
@@ -307,36 +306,6 @@ export function autoScrollLimit(
 
 // ---------------------------------------------------------------------------------------------------------------
 // Keys
-
-export type WebtoonKeyAction =
-  Exclude<KeyAction, "next" | "previous"> | "lineDown" | "lineUp" | "screenDown" | "screenUp";
-
-/**
- * The keys in the strip: Down and Up scroll a little, Page Down, Page Up and S (Shift+S back) a screen; Home and End go
- * to the first and last page, [ and ] to the previous and next chapter, Space starts and pauses auto-scroll, M toggles
- * the toolbar, F fullscreen, Esc out (the paged reader's). Left and Right do nothing here: the strip has no reading direction.
- */
-export function webtoonKeyAction(e: KeyLike): WebtoonKeyAction | null {
-  if (e.ctrlKey || e.altKey || e.metaKey) return null;
-  switch (e.key) {
-    case "ArrowDown":
-      return "lineDown";
-    case "ArrowUp":
-      return "lineUp";
-    case "PageDown":
-      return "screenDown";
-    case "PageUp":
-      return "screenUp";
-    case "s":
-    case "S":
-      return e.shiftKey ? "screenUp" : "screenDown";
-    case "ArrowLeft":
-    case "ArrowRight":
-      return null;
-  }
-  const a = keyAction(e, "ltr");
-  return a === "next" || a === "previous" ? null : a;
-}
 
 /** How far a key scrolls: a line is 15 % of the viewport (at least 60 px), a screen 90 % of it. */
 export function scrollAmount(kind: "line" | "screen", viewportHeight: number): number {

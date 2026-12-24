@@ -18,6 +18,10 @@ While pull requests come in, each change a user would notice gets a line under *
 - Two looks for the player: the controls over the picture, or Classic, with a bar of clearly visible controls below it. Choose in the player's new settings button or in Settings → Player.
 - Change the player's keyboard shortcuts in the new Settings → Shortcuts, with two keys for an action if you like. It tells you when a key is already used, and you can go back to the defaults.
 - The player has a list of the episodes, to play another one without leaving it.
+- The manga reader has a new look with icons. The controls show when you move the mouse and hide when you turn the page or leave the mouse still; a click in the middle still shows or hides them, now without a delay.
+- Two looks for the reader: the controls over the page, or Classic, with a bar below the page that stays. Choose in the reader's settings or in Settings → Reader.
+- Change the reader's keyboard shortcuts in Settings → Shortcuts, such as next page and auto-scroll. New keys: comma and full stop make auto-scroll or the page timer slower and faster, also while it runs.
+- The reader has a list of the chapters, to open another one without leaving it.
 
 ## 0.6.0
 

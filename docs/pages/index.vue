@@ -80,7 +80,7 @@ const version = __APP_VERSION__;
           <strong>The reader</strong>
           <span
             >Single page, double page or a long strip, with zoom, saved progress, the next chapter
-            following on, and a mode per manga.</span
+            following on, a mode per manga, and shortcuts you can change.</span
           >
         </RouterLink>
       </li>

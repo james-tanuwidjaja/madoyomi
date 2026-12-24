@@ -20,7 +20,6 @@ import {
   stripWidth,
   stripWindow,
   topAnchor,
-  webtoonKeyAction,
   type PageSize,
 } from "../webtoonNav";
 
@@ -232,30 +231,6 @@ describe("the pages to load", () => {
 });
 
 describe("the keys", () => {
-  it("scrolls with the arrows, Page Up/Down and Space; ← and → do nothing", () => {
-    expect(webtoonKeyAction({ key: "ArrowDown" })).toBe("lineDown");
-    expect(webtoonKeyAction({ key: "ArrowUp" })).toBe("lineUp");
-    expect(webtoonKeyAction({ key: "PageDown" })).toBe("screenDown");
-    expect(webtoonKeyAction({ key: "PageUp" })).toBe("screenUp");
-    expect(webtoonKeyAction({ key: "s" })).toBe("screenDown");
-    expect(webtoonKeyAction({ key: "S", shiftKey: true })).toBe("screenUp");
-    expect(webtoonKeyAction({ key: "S" })).toBe("screenDown"); // Caps Lock
-    expect(webtoonKeyAction({ key: " " })).toBe("autoScroll");
-    expect(webtoonKeyAction({ key: " ", shiftKey: true })).toBeNull();
-    expect(webtoonKeyAction({ key: "s", ctrlKey: true })).toBeNull();
-    expect(webtoonKeyAction({ key: "ArrowLeft" })).toBeNull();
-    expect(webtoonKeyAction({ key: "ArrowRight" })).toBeNull();
-  });
-
-  it("keeps the paged reader's other keys, and nothing with Ctrl", () => {
-    expect(webtoonKeyAction({ key: "Home" })).toBe("first");
-    expect(webtoonKeyAction({ key: "End" })).toBe("last");
-    expect(webtoonKeyAction({ key: "]" })).toBe("nextChapter");
-    expect(webtoonKeyAction({ key: "m" })).toBe("menu");
-    expect(webtoonKeyAction({ key: "Escape" })).toBe("escape");
-    expect(webtoonKeyAction({ key: "ArrowDown", ctrlKey: true })).toBeNull();
-  });
-
   it("scrolls a line of 15 % (at least 60 px) and a screen of 90 %", () => {
     expect(scrollAmount("line", 900)).toBe(135);
     expect(scrollAmount("line", 200)).toBe(60);

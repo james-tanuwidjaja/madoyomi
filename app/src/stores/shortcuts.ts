@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 import { PLAYER_SHORTCUTS } from "../utils/player";
+import { READER_SHORTCUTS } from "../utils/readerShortcuts";
 import {
   comboOf,
   MAX_KEYS,
@@ -18,6 +19,7 @@ export const SHORTCUTS_KEY = "madoyomi.shortcuts";
  */
 export const SHORTCUT_SCOPES = {
   player: { label: "Player", actions: PLAYER_SHORTCUTS as readonly ShortcutAction[] },
+  reader: { label: "Reader", actions: READER_SHORTCUTS as readonly ShortcutAction[] },
 } as const;
 export type ShortcutScope = keyof typeof SHORTCUT_SCOPES;
 export const SCOPE_IDS = Object.keys(SHORTCUT_SCOPES) as ShortcutScope[];

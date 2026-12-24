@@ -40,6 +40,7 @@ describe("parseReaderPrefs", () => {
         autoScrollSpeed: 250,
         pageSeconds: 25,
         autoNextChapter: false,
+        look: "classic",
       }),
     ).toEqual({
       mode: "webtoon",
@@ -53,6 +54,7 @@ describe("parseReaderPrefs", () => {
       autoScrollSpeed: 250,
       pageSeconds: 25,
       autoNextChapter: false,
+      look: "classic",
     });
     expect(
       parseReaderPrefs({
@@ -67,6 +69,7 @@ describe("parseReaderPrefs", () => {
         autoScrollSpeed: 5000,
         pageSeconds: "10",
         autoNextChapter: "yes",
+        look: "modern",
         extra: 1,
       }),
     ).toEqual(DEFAULT_READER_PREFS);
@@ -105,6 +108,7 @@ describe("parseReaderPrefs", () => {
       autoScrollSpeed: 100,
       pageSeconds: 10,
       autoNextChapter: true,
+      look: "over",
     });
   });
 });

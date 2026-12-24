@@ -25,6 +25,15 @@ export function parseInRange(v: unknown, range: AutoRange): number {
     : range.default;
 }
 
+/** One step of the slower and faster shortcuts: px per second, and seconds. */
+export const AUTO_SCROLL_KEY_STEP = 20;
+export const PAGE_TIMER_KEY_STEP = 1;
+
+/** `value` moved by `by`, kept in its range. */
+export function stepInRange(value: number, by: number, range: AutoRange): number {
+  return Math.min(range.max, Math.max(range.min, value + by));
+}
+
 /** What a frame of scrolling did: moved, waited (a page still loading, the user scrolling), or is at the strip's end. */
 export type AutoScrollStep = "moved" | "waiting" | "end";
 

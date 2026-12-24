@@ -22,6 +22,7 @@ import {
   VOLUME_STEP,
   type PlayerAction,
 } from "../utils/player";
+import { keptByControl } from "../utils/shortcuts";
 import PlayerIcon from "../components/PlayerIcon.vue";
 import PlayerControls from "../components/player/PlayerControls.vue";
 
@@ -266,16 +267,6 @@ function run(action: PlayerAction) {
   }
 }
 
-/** The keys a focused control needs for itself: a slider's, a check box's. */
-function keptByControl(e: KeyboardEvent): boolean {
-  const target = e.target;
-  if (!(target instanceof HTMLElement) || e.key === "Escape") return false;
-  if (target instanceof HTMLInputElement && target.type === "range")
-    return /^(Arrow|Page|Home|End)/.test(e.key);
-  if (target instanceof HTMLInputElement && target.type === "checkbox") return e.key === " ";
-  return target.matches("input, select, textarea");
-}
-
 function onKey(e: KeyboardEvent) {
   if (e.defaultPrevented || keptByControl(e)) return;
   const fixed = fixedKeyAction(e);
@@ -303,7 +294,7 @@ const title = computed(() => shown.value?.title ?? "");
 <template>
   <Teleport to="body">
     <div
-      class="player-layer"
+      class="player-layer controls-layer"
       :class="[
         prefs.look,
         { full: fullscreen.active.value, resting, 'hide-controls': controlsHidden },
@@ -313,7 +304,7 @@ const title = computed(() => shown.value?.title ?? "");
       @pointerdown="wake"
       @focusin="wake"
     >
-      <header class="top controls" @pointerenter="onEnter" @pointerleave="onLeave">
+      <header class="controls-bar top" @pointerenter="onEnter" @pointerleave="onLeave">
         <button
           type="button"
           class="btn btn-icon btn-plain"
@@ -363,7 +354,12 @@ const title = computed(() => shown.value?.title ?? "");
         <p v-if="error" class="error" role="alert" data-testid="player-error">{{ error }}</p>
       </div>
 
-      <footer ref="footer" class="bottom controls" @pointerenter="onEnter" @pointerleave="onLeave">
+      <footer
+        ref="footer"
+        class="controls-bar bottom"
+        @pointerenter="onEnter"
+        @pointerleave="onLeave"
+      >
         <PlayerControls
           v-model:menu="menu"
           v-model:drag-at="dragAt"
@@ -387,35 +383,12 @@ const title = computed(() => shown.value?.title ?? "");
 </template>
 
 <style scoped>
+/* The controls themselves: styles/controls.css, shared with the reader */
 .player-layer {
-  position: fixed;
-  inset: 0;
   z-index: 60;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
   color: var(--color-text);
   background: transparent;
   user-select: none;
-}
-
-/* Over the picture the controls are dark in every theme (tokens.css); the accent stays the theme's */
-.player-layer.over {
-  --color-surface-raised: #232327;
-  --color-surface-hover: rgb(255 255 255 / 14%);
-  --color-surface-pressed: rgb(255 255 255 / 9%);
-  --color-fill: rgb(255 255 255 / 8%);
-  --color-fill-hover: rgb(255 255 255 / 13%);
-  --color-selected: rgb(255 255 255 / 12%);
-  --color-border: rgb(255 255 255 / 10%);
-  --color-border-strong: rgb(255 255 255 / 30%);
-  --color-control-border: rgb(255 255 255 / 45%);
-  --color-text: #fafafa;
-  --color-text-secondary: rgb(255 255 255 / 76%);
-  --color-text-tertiary: rgb(255 255 255 / 61%);
-  --color-focus: #ffffff;
-  --shadow-flyout: 0 12px 32px -8px rgb(0 0 0 / 50%), 0 2px 6px rgb(0 0 0 / 25%);
-
-  color-scheme: dark;
 }
 
 .player-layer.resting {
@@ -436,101 +409,6 @@ const title = computed(() => shown.value?.title ?? "");
   /* the whole window, not its row */
   grid-row: auto;
   inset: 0;
-}
-
-.controls {
-  position: relative;
-  z-index: 1;
-  transition:
-    opacity 0.2s ease,
-    transform 0.2s ease;
-}
-
-.hide-controls .controls {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.classic.hide-controls .controls {
-  opacity: 1;
-}
-
-.classic.hide-controls .top {
-  transform: translateY(-100%);
-}
-
-.classic.hide-controls .bottom {
-  transform: translateY(100%);
-}
-
-.top {
-  display: flex;
-  grid-row: 1;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.top .btn {
-  color: var(--color-text);
-}
-
-.title {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  font-family: inherit;
-  font-size: 15px;
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: normal;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.bottom {
-  display: grid;
-  grid-row: 3;
-  gap: var(--space-2);
-}
-
-.over .top {
-  padding: 14px 20px 40px;
-  background: linear-gradient(rgb(0 0 0 / 70%), transparent);
-  pointer-events: none;
-}
-
-.over .top > * {
-  pointer-events: auto;
-}
-
-.over.hide-controls .top > * {
-  pointer-events: none;
-}
-
-.over .title {
-  text-shadow: 0 1px 3px rgb(0 0 0 / 80%);
-}
-
-.over .bottom {
-  padding: 56px 20px 16px;
-  background: linear-gradient(transparent, rgb(0 0 0 / 82%));
-}
-
-.classic .top {
-  padding: 4px 10px;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-bg);
-}
-
-.classic .title {
-  font-size: var(--font-size-body);
-}
-
-.classic .bottom {
-  gap: 6px;
-  padding: 10px 14px 12px;
-  border-top: 1px solid var(--color-border);
-  background: var(--color-bg);
 }
 
 .spinner {
@@ -572,10 +450,6 @@ const title = computed(() => shown.value?.title ?? "");
 @media (prefers-reduced-motion: reduce) {
   .spinner {
     animation-duration: 3s;
-  }
-
-  .controls {
-    transition: none;
   }
 }
 </style>

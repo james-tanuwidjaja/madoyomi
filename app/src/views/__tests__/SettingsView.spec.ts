@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useMediaKindStore } from "../../stores/mediaKind";
 import { createPinia, setActivePinia, type Pinia } from "pinia";
 import { flushPromises, type VueWrapper } from "@vue/test-utils";
 import type { QueryClient } from "@tanstack/vue-query";
@@ -1099,5 +1100,17 @@ describe("the sections", () => {
     await router.push("/settings#settings-nothing");
     await flushPromises();
     expect(shown()).toEqual(["settings-general"]);
+  });
+
+  it("lists the shortcuts of the kind in use first", async () => {
+    await mountSettings();
+    const lists = () =>
+      wrapper.findAll('section[aria-labelledby="settings-shortcuts"] h3').map((h) => h.text());
+    useMediaKindStore().kind = "anime";
+    await flushPromises();
+    expect(lists()).toEqual(["Player", "Reader"]);
+    useMediaKindStore().kind = "manga";
+    await flushPromises();
+    expect(lists()).toEqual(["Reader", "Player"]);
   });
 });

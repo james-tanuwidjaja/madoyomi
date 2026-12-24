@@ -54,6 +54,35 @@ describe("useAutoHide", () => {
     expect(idle.value).toBe(true);
   });
 
+  it("hides at once when told to, until the mouse really moves on", () => {
+    const { idle, wake, hide, onMove, onEnter, onLeave } = setup();
+    onMove({ clientX: 100, clientY: 100 });
+    onEnter();
+    hide();
+    expect(idle.value).toBe(true);
+    // the hidden controls leave the pointer, and the hand isn't quite still
+    onLeave();
+    onMove({ clientX: 120, clientY: 110 });
+    onMove({ clientX: 90, clientY: 100 });
+    expect(idle.value).toBe(true);
+    onMove({ clientX: 165, clientY: 100 });
+    expect(idle.value).toBe(false);
+    vi.advanceTimersByTime(3000);
+    expect(idle.value).toBe(true);
+    hide();
+    wake();
+    expect(idle.value).toBe(false);
+  });
+
+  it("doesn't take the first sight of the pointer for a move while hidden", () => {
+    const { idle, hide, onMove } = setup();
+    hide();
+    onMove({ clientX: 500, clientY: 300 });
+    expect(idle.value).toBe(true);
+    onMove({ clientX: 600, clientY: 300 });
+    expect(idle.value).toBe(false);
+  });
+
   it("leaves no timer behind", () => {
     const { wake, wrapper } = setup();
     wake();

@@ -7,7 +7,6 @@ Ideas and requests are welcome as [feature requests](https://github.com/james-ta
 ## Next
 
 - **Smarter manga and webtoon detection**: open each title in the right reading mode by itself, using the reading mode its source states and the shape of its pages, not only its genres.
-- **Revamp the manga reader**: a cleaner reader with icons instead of text buttons, controls that show when you move the mouse instead of needing a click, the same choice of today's look or a classic layout, and keyboard shortcuts you can change, such as next page and auto-scroll.
 
 ## Later
 
