@@ -6,6 +6,9 @@ While pull requests come in, each change a user would notice gets a line under *
 
 ## Unreleased
 
+- Some extensions no longer fail with "IncompatibleClassChangeError". Extensions you already have are repaired by themselves the next time they load, so you don't need to reinstall them.
+- Sources that need a real browser can now work. Their error offers to download one that Madoyomi runs out of sight (268 MB, about 560 MB on disk). Turn it off again in Settings → Sources.
+
 ## 1.0.0
 
 This version has a new design: the whole app looks different from 0.6.0, and some things have moved. See how it looks before you update: https://james-tanuwidjaja.github.io/madoyomi/guide/new-design

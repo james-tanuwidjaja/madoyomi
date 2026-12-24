@@ -49,6 +49,8 @@ import kotlin.io.path.readBytes
  *    meet (a local holding an `a` or a `b`, both subclasses of `c`) the frame says `java/lang/Object`, and a later
  *    use as `c` fails. R8's class merging makes that common. This pass recomputes the frames of every class with a
  *    hierarchy read from the jar itself and the host classpath (nothing is loaded).
+ * 4. **Calls to interfaces' static methods**, see [InterfaceCallRepair]. These verify, but fail with
+ *    `IncompatibleClassChangeError` when the call first runs.
  */
 object Dex2jarRepair {
     private val logger = KotlinLogging.logger {}
@@ -69,6 +71,8 @@ object Dex2jarRepair {
         val constructorsAdded: List<String>,
         /** Sites or methods that could not be repaired, with the reason. */
         val skipped: List<String>,
+        /** Calls to interfaces' static or default methods rewritten by [InterfaceCallRepair]. */
+        val interfaceCalls: Int = 0,
     )
 
     private class DexClass(
@@ -199,12 +203,13 @@ object Dex2jarRepair {
             repaired += classRepaired
             skipped += methodSkips
         }
+        val interfaceCalls = InterfaceCallRepair.repair(entries)
         writeJar(jar, entries)
 
-        val report = Report(repaired, framesRecomputed, constructors.keys.sorted(), skipped)
+        val report = Report(repaired, framesRecomputed, constructors.keys.sorted(), skipped, interfaceCalls)
         logger.info {
             "Repaired $jar: $repaired R8 constructor-elision site(s), constructors added to ${report.constructorsAdded}, " +
-                "frames recomputed in $framesRecomputed of ${classNames.size} classes"
+                "frames recomputed in $framesRecomputed of ${classNames.size} classes, $interfaceCalls interface call(s) repaired"
         }
         if (skipped.isNotEmpty()) logger.warn { "Could not repair in $jar: $skipped" }
         return report

@@ -11,6 +11,7 @@ export * from "./history";
 export * from "./updates";
 export * from "./downloads";
 export * from "./localVideos";
+export * from "./sourceBrowser";
 export * from "./backups";
 export * from "./diagnostics";
 export * from "./migration";

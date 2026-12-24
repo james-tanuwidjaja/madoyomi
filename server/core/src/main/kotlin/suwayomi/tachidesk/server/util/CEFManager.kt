@@ -17,6 +17,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import madoyomi.core.webview.SourceBrowser
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -97,6 +98,9 @@ object CEFManager {
             )
         }
 
+    // Madoyomi: another try after a failure, asked for by the user (madoyomi.core.webview.SourceBrowser)
+    fun prepare() = scope.launch { prepareAsync() }
+
     /** Provides a valid installation but leaves starting CEF, and its processes, to the first webview */
     private suspend fun prepareAsync(): Unit =
         startMutex.withLock {
@@ -105,18 +109,30 @@ object CEFManager {
 
                 if (!serverConfig.kcefEnabled.value) {
                     logger.info { "CEF is disabled" }
-                    CefHelper.cefApp.value = Result.failure(CefException("CEF is disabled"))
+                    // Madoyomi: sources get BROWSER_NEEDED, so the app can offer the download (upstream:
+                    // CefException("CEF is disabled")), and a browser turned off gives its disk space back (after a
+                    // restart, if it ran in this session)
+                    CefHelper.cefApp.value = Result.failure(SourceBrowser.offError())
+                    SourceBrowser.off()
+                    if (cefDir.exists() && CefApp.getInstanceIfAny() == null) {
+                        runCatching { cefDir.deleteRecursively() }.onFailure { logger.warn(it) { "Could not delete $cefDir" } }
+                    }
                     return
                 }
 
                 CefApp.getInstanceIfAny()?.let {
                     logger.debug { "Getting existing app instance" }
                     CefHelper.cefApp.value = Result.success(it)
+                    SourceBrowser.ready() // Madoyomi: the state the app shows
                     return
                 }
 
                 if (!isInstallationValid(releaseFile)) {
-                    downloadRelease(cefDir)
+                    // Madoyomi: the app shows the progress, and turning the browser off stops the download
+                    SourceBrowser.downloading(null)
+                    downloadRelease(cefDir) {
+                        if (!SourceBrowser.downloading(it)) throw IOException("The browser was turned off")
+                    }
 
                     if (!isInstallationValid(releaseFile)) {
                         throw CefException("Failed to provide a valid installation, this is a bug!")
@@ -124,9 +140,10 @@ object CEFManager {
                     logger.info { "Downloaded CEF successfully!" }
                 }
                 logger.info { "CEF will start once a webview needs it" }
+                SourceBrowser.ready() // Madoyomi
             } catch (e: Throwable) {
                 logger.error(e) { "Failed to set up CEF" }
-                CefHelper.cefApp.value = Result.failure(e)
+                CefHelper.cefApp.value = Result.failure(SourceBrowser.failed(e)) // Madoyomi: BROWSER_NEEDED (upstream: e)
             }
         }
 
@@ -218,7 +235,7 @@ object CEFManager {
             return
         } catch (e: Throwable) {
             logger.error(e) { "Failed to start CEF" }
-            CefHelper.cefApp.value = Result.failure(e)
+            CefHelper.cefApp.value = Result.failure(SourceBrowser.failed(e)) // Madoyomi: BROWSER_NEEDED (upstream: e)
         }
 
     /**
@@ -271,7 +288,11 @@ object CEFManager {
         }
     }
 
-    internal suspend fun downloadRelease(installDir: Path) {
+    // Madoyomi: onPercent, called as the download goes on (what it throws stops it)
+    internal suspend fun downloadRelease(
+        installDir: Path,
+        onPercent: (Int) -> Unit = {},
+    ) {
         logger.info { "Downloading CEF from Github (${BuildConfig.JCEF_JBR_RELEASE})" }
         installDir.deleteRecursively()
 
@@ -316,6 +337,7 @@ object CEFManager {
                             ) {
                                 val newPercent = (bytesRead * 100).floorDiv(contentLength)
                                 if (newPercent != lastPercent) {
+                                    onPercent(newPercent.toInt()) // Madoyomi
                                     logger.info { "Downloading $newPercent% of ${Formatter.formatFileSize(null, contentLength)}" }
                                     lastPercent = newPercent
                                 }

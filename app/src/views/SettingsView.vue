@@ -69,6 +69,7 @@ import { BACKUP_INTERVALS, BACKUP_KEEP, backupFileText, restoreStatusText } from
 import ErrorNotice from "../components/ErrorNotice.vue";
 import DownloadsFolderRow from "../components/DownloadsFolderRow.vue";
 import LocalVideosSettings from "../components/LocalVideosSettings.vue";
+import SourceBrowserControl from "../components/SourceBrowserControl.vue";
 import ExportLogs from "../components/ExportLogs.vue";
 import PageLayout from "../components/PageLayout.vue";
 import ShellFooter from "../components/ShellFooter.vue";
@@ -102,6 +103,9 @@ import VersionButton from "../components/VersionButton.vue";
  * downloads use, ffmpeg (HLS) and yt-dlp (its fallback), each with its path (empty: looked for) and a check, as mpv's.
  *
  * Local videos: the folders of the user's own videos (LocalVideosSettings).
+ *
+ * Sources: the hidden browser some sources need (SourceBrowserControl; off until downloaded, the user's decision), and
+ * the current kind's sources that have settings.
  *
  * Backup: Back up now, the schedule (off by default, the user's decision; daily or weekly, keeping
  * the last N), the folder with Show in Explorer, the backup files (Restore…, Show, Delete with a second click), a file
@@ -1558,6 +1562,20 @@ const unknown = computed(
         {{ unknown === 1 ? "its settings aren't" : "their settings aren't" }} known.
         <RouterLink to="/extensions">Extensions</RouterLink> shows why.
       </p>
+      <h2>Hidden browser</h2>
+      <div class="card">
+        <div class="row" data-testid="source-browser-row">
+          <div class="text">
+            <span>Browser for sources that need one</span>
+            <span class="summary">
+              A few sources only work through a real browser. Madoyomi can run one out of sight for
+              them: a 268 MB download that takes about 560 MB on disk. Turned off, its files are
+              deleted, at the latest the next time Madoyomi starts.
+            </span>
+          </div>
+          <SourceBrowserControl manage />
+        </div>
+      </div>
     </section>
     <ShellFooter />
   </PageLayout>

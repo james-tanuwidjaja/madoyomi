@@ -31,6 +31,21 @@
       the backend couldn't load it, and its log says why.
     </li>
   </ul>
+  <Heading id="a-source-needs-the-hidden-browser">A source needs the hidden browser</Heading>
+  <p>
+    A few sources only work through a real browser. Madoyomi can run one out of sight for them, but
+    it's a 268 MB download that takes about 560 MB on disk, so it's only downloaded when you ask.
+  </p>
+  <Steps>
+    <Step
+      >On the source's error, click <Ui>Download the browser</Ui>. The source loads again by itself
+      when it's done.</Step
+    >
+    <Step
+      >To remove it, use <Ui>Settings &rarr; Sources &rarr; Turn off and delete</Ui>. Sources that
+      need it then stop working. If it was in use, its files go the next time Madoyomi starts.</Step
+    >
+  </Steps>
   <Heading id="a-video-doesnt-play">A video doesn't play</Heading>
   <p>
     If mpv can't open a video, Madoyomi fetches the videos again once. If it still fails, the video

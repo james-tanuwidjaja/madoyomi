@@ -15,7 +15,10 @@
   <Heading id="which-extensions-work">Which extensions work?</Heading>
   <p>
     Existing Aniyomi (anime) and Mihon (manga) extensions, unchanged. Most popular ones work.
-    Sources behind a Cloudflare check, or ones that need a real in-app browser, may not work yet.
+    Sources behind a Cloudflare check may not work yet. A few need
+    <RouterLink to="/guide/troubleshooting#a-source-needs-the-hidden-browser"
+      >the hidden browser</RouterLink
+    >, which Madoyomi downloads when you ask.
   </p>
   <Heading id="do-i-need-java-mpv-or-ffmpeg">Do I need Java, mpv or ffmpeg?</Heading>
   <p>No. Madoyomi brings its own Java runtime, mpv, ffmpeg and yt-dlp.</p>

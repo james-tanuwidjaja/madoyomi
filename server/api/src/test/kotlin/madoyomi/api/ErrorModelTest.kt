@@ -14,6 +14,7 @@ import madoyomi.core.error.ErrorCode
 import madoyomi.core.error.MadoyomiException
 import madoyomi.core.extension.SignatureTrust
 import madoyomi.core.extension.SourceAccess
+import madoyomi.core.webview.SourceBrowser
 import madoyomi.exthost.ExtensionKind
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -164,6 +165,14 @@ class ErrorModelTest : ApiGraphQLTest() {
         val wrapped = IOException("call failed", IOException(ErrorClassifier.CLOUDFLARE_BLOCKED))
         assertEquals(mapOf("reason" to "CLOUDFLARE"), ErrorClassifier.classify(wrapped).details)
         assertEquals(ErrorCode.INTERNAL, ErrorClassifier.classify(IOException("Cloudflare")).code)
+    }
+
+    @Test
+    fun `a source that needs the hidden browser gets BROWSER_NEEDED, however its extension wraps it`() {
+        val wrapped = ErrorClassifier.classify(IOException("call failed", IOException(SourceBrowser.offError())))
+        assertEquals(ErrorCode.BROWSER_NEEDED, wrapped.code)
+        assertEquals("The hidden browser is off", wrapped.message)
+        assertTrue(wrapped.expected, "the app offers the download")
     }
 
     @Test

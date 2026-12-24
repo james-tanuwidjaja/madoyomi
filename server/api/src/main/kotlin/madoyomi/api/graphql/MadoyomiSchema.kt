@@ -29,6 +29,7 @@ class MadoyomiSchema : GraphQLSchemaContribution {
             LocalVideosQuery(),
             MadoyomiBackupQuery(),
             DiagnosticsQuery(),
+            SourceBrowserQuery(),
         )
     override val mutations: List<Any> =
         listOf(
@@ -44,6 +45,7 @@ class MadoyomiSchema : GraphQLSchemaContribution {
             DownloadQueueMutation(),
             LocalVideosMutation(),
             MadoyomiBackupMutation(),
+            SourceBrowserMutation(),
         )
     override val subscriptions: List<Any> =
         listOf(

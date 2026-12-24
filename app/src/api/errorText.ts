@@ -25,6 +25,8 @@ const HINTS: Record<string, string> = {
   INSTALL_FAILED: "The extension couldn't be installed, updated or removed.",
   LOAD_FAILED: "The extension was installed but couldn't be loaded.",
   EXTENSION_INCOMPATIBLE: "The extension needs an extension API this version of Madoyomi lacks.",
+  BROWSER_NEEDED:
+    "This source loads its pages in a hidden browser, which Madoyomi downloads only when you ask. It's also in Settings, Sources.",
   SOURCE_FAILED: "The source's website failed or couldn't be reached.",
   PLAYER_NOT_FOUND:
     "mpv wasn't found. Install mpv and put it on PATH, or set its path in Settings → Player.",

@@ -132,6 +132,7 @@ const root = {
     return { hasNextPage: r.hasNextPage, mangas: r.items };
   },
   localVideoFolders: () => data.localVideoFolders,
+  sourceBrowser: () => ({ state: "OFF", percent: null, error: null }),
   updateAnimeSourcePreference: () => ({
     preferences: data.sources[0].preferences,
     source: data.sources[0],

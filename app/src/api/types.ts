@@ -41,6 +41,7 @@ export const SERVER_ERROR_CODES = [
   "SOURCE_FAILED",
   "LOAD_FAILED",
   "EXTENSION_INCOMPATIBLE",
+  "BROWSER_NEEDED",
   "PLAYER_NOT_FOUND",
   "PLAYER_FAILED",
   "DOWNLOADS_UNREACHABLE",
@@ -197,6 +198,15 @@ export const LOCAL_SOURCE_ID = "0";
  * in the folders chosen in Settings. Its episodes play from their files, and there is nothing to download.
  */
 export const LOCAL_VIDEOS_SOURCE_ID = "1883143175514989321";
+
+/** The hidden browser some sources need (`sourceBrowser`): off until the user asks for it. */
+export interface SourceBrowser {
+  state: "OFF" | "DOWNLOADING" | "READY" | "FAILED";
+  /** How much is downloaded, 0 to 100 (100: being unpacked); null when not downloading or not known yet. */
+  percent: number | null;
+  /** Why it failed, for `FAILED`. */
+  error: string | null;
+}
 
 /** A chosen folder of the user's own videos (`localVideoFolders`). */
 export interface LocalVideoFolder {
