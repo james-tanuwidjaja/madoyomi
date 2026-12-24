@@ -325,6 +325,30 @@ export const shots = [
     settle: 600,
   },
   {
+    name: "player-classic",
+    path: "/anime/1/watch",
+    storage: { ...anime, "madoyomi.playerLook": "classic" },
+    state: { playing: "APP" },
+    ready: "body",
+    setup: async (page, { backendUrl }) => {
+      await page.addStyleTag({ content: videoFrameCss(backendUrl) });
+      await page.mouse.move(640, 400);
+    },
+    settle: 600,
+  },
+  {
+    name: "settings-shortcuts",
+    path: "/settings#settings-shortcuts",
+    storage: anime,
+    ready: "section[aria-labelledby=settings-shortcuts]",
+    // one key being set, to show what that looks like
+    setup: async (page) => {
+      await page.locator("[data-shortcut=back5] .key").first().click();
+      await page.keyboard.press("j");
+      await page.getByTestId("shortcut-hint").waitFor();
+    },
+  },
+  {
     name: "settings-local-videos",
     path: "/settings#settings-local-videos",
     viewport: TALL,
@@ -482,5 +506,5 @@ export const shots = [
 
 /** The "video" under the in-window player: mpv draws there in the app; here a still frame does. */
 function videoFrameCss(backendUrl) {
-  return `html.player-active, html.player-active body { background: #000 url("${videoFrameUrl(backendUrl)}") center / cover no-repeat !important; }`;
+  return `[data-testid=player-picture] { background: #000 url("${videoFrameUrl(backendUrl)}") center / cover no-repeat; }`;
 }

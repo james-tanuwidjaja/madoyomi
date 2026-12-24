@@ -2,61 +2,67 @@ import { describe, expect, it } from "vitest";
 import { makeEpisodes } from "../../test/fixtures";
 import {
   adjacentEpisodes,
+  chapterAt,
+  chapterStepTarget,
+  fixedKeyAction,
   formatClock,
   formatDelay,
-  playerKeyAction,
+  PLAYER_SHORTCUTS,
+  shortcutAction,
   SKIP_SECONDS,
   stepSpeed,
   stepVolume,
   trackLabel,
 } from "../player";
-
-const key = (k: string, mods: Partial<KeyboardEvent> = {}) =>
-  playerKeyAction({
-    key: k,
-    altKey: false,
-    ctrlKey: false,
-    metaKey: false,
-    shiftKey: false,
-    ...mods,
-  });
+import { reservedReason } from "../shortcuts";
 
 describe("the player's keys", () => {
-  it("pause, seek, skip, volume, mute, fullscreen and escape", () => {
-    expect(key(" ")).toEqual({ type: "togglePause" });
-    expect(key("k")).toEqual({ type: "togglePause" });
-    expect(key("MediaPlayPause")).toEqual({ type: "togglePause" });
-    expect(key("ArrowLeft")).toEqual({ type: "seekBy", seconds: -5 });
-    expect(key("ArrowRight")).toEqual({ type: "seekBy", seconds: 5 });
-    expect(key("j")).toEqual({ type: "seekBy", seconds: -10 });
-    expect(key("L", { shiftKey: true })).toEqual({ type: "seekBy", seconds: 10 });
-    expect(key("s")).toEqual({ type: "seekBy", seconds: SKIP_SECONDS });
-    expect(key("ArrowUp")).toEqual({ type: "volumeBy", step: 5 });
-    expect(key("ArrowDown")).toEqual({ type: "volumeBy", step: -5 });
-    expect(key("m")).toEqual({ type: "toggleMute" });
-    expect(key("f")).toEqual({ type: "toggleFullscreen" });
-    expect(key("Escape")).toEqual({ type: "escape" });
+  it("gives every shortcut its own keys, that can be shortcuts", () => {
+    const keys = PLAYER_SHORTCUTS.flatMap((s) => [...s.keys]);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys.filter((k) => reservedReason(k))).toEqual([]);
+    expect(new Set(PLAYER_SHORTCUTS.map((s) => s.id)).size).toBe(PLAYER_SHORTCUTS.length);
   });
 
-  it("episodes, chapters, subtitle delay and speed", () => {
-    expect(key("N", { shiftKey: true })).toEqual({ type: "episode", step: 1 });
-    expect(key("P", { shiftKey: true })).toEqual({ type: "episode", step: -1 });
-    expect(key("MediaTrackNext")).toEqual({ type: "episode", step: 1 });
-    expect(key("n")).toBeNull();
-    expect(key("PageDown")).toEqual({ type: "chapter", step: 1 });
-    expect(key("PageUp")).toEqual({ type: "chapter", step: -1 });
-    expect(key("z")).toEqual({ type: "subtitleDelayBy", seconds: -0.1 });
-    expect(key("x")).toEqual({ type: "subtitleDelayBy", seconds: 0.1 });
-    expect(key("]")).toEqual({ type: "speedStep", step: 1 });
-    expect(key("[")).toEqual({ type: "speedStep", step: -1 });
-    expect(key("Backspace")).toEqual({ type: "speedReset" });
+  it("knows what each shortcut does", () => {
+    expect(shortcutAction("pause")).toEqual({ type: "togglePause" });
+    expect(shortcutAction("back5")).toEqual({ type: "seekBy", seconds: -5 });
+    expect(shortcutAction("forward10")).toEqual({ type: "seekBy", seconds: 10 });
+    expect(shortcutAction("skip")).toEqual({ type: "seekBy", seconds: SKIP_SECONDS });
+    expect(shortcutAction("subtitlesEarlier")).toEqual({ type: "subtitleDelayBy", seconds: -0.1 });
+    expect(shortcutAction("nothing")).toBeNull();
   });
 
-  it("leaves Alt+← to the back gesture, and keys with Ctrl or the Windows key to the app", () => {
-    expect(key("ArrowLeft", { altKey: true })).toBeNull();
-    expect(key("f", { ctrlKey: true })).toBeNull();
-    expect(key(" ", { metaKey: true })).toBeNull();
-    expect(key("q")).toBeNull();
+  it("keeps Esc and the media keys fixed", () => {
+    expect(fixedKeyAction({ key: "Escape" })).toEqual({ type: "escape" });
+    expect(fixedKeyAction({ key: "MediaPlayPause" })).toEqual({ type: "togglePause" });
+    expect(fixedKeyAction({ key: "MediaTrackNext" })).toEqual({ type: "episode", step: 1 });
+    expect(fixedKeyAction({ key: "MediaTrackPrevious" })).toEqual({ type: "episode", step: -1 });
+    expect(fixedKeyAction({ key: "k" })).toBeNull();
+  });
+});
+
+describe("the player's chapters", () => {
+  const chapters = [0, 90, 700].map((timeSeconds) => ({ title: "", timeSeconds }));
+
+  it("finds the one playing, also a frame before its start", () => {
+    expect(chapterAt(chapters, 0)).toBe(0);
+    expect(chapterAt(chapters, 89)).toBe(0);
+    expect(chapterAt(chapters, 89.95)).toBe(1);
+    expect(chapterAt(chapters, 5000)).toBe(2);
+    expect(chapterAt([], 5)).toBeNull();
+    expect(chapterAt(chapters, null)).toBeNull();
+    expect(chapterAt([{ title: "", timeSeconds: 30 }], 5)).toBeNull();
+  });
+
+  it("steps to the next one, and back to the start of this one or to the one before", () => {
+    expect(chapterStepTarget(chapters, 30, 1)).toBe(90);
+    expect(chapterStepTarget(chapters, 800, 1)).toBeNull();
+    expect(chapterStepTarget(chapters, 120, -1)).toBe(90);
+    expect(chapterStepTarget(chapters, 92, -1)).toBe(0);
+    expect(chapterStepTarget(chapters, 2, -1)).toBe(0);
+    expect(chapterStepTarget([], 2, 1)).toBeNull();
+    expect(chapterStepTarget([], 2, -1)).toBeNull();
   });
 });
 

@@ -1,8 +1,9 @@
-import type { Episode, PlaybackTrack } from "../api/types";
+import type { Episode, PlaybackChapter, PlaybackTrack } from "../api/types";
+import type { KeyPress, ShortcutAction } from "./shortcuts";
 
 /*
- * The player view's pure parts (episodes in the Madoyomi window): its keys, the clock, the previous and next
- * episode, and the track labels of its menus.
+ * The player view's pure parts (episodes in the Madoyomi window): its shortcuts, the clock, the previous and
+ * next episode, its chapters, and the track labels of its menus.
  */
 
 /** The "skip" button: past an opening, as anime players do. */
@@ -34,76 +35,161 @@ export type PlayerAction =
   | { type: "speedStep"; step: 1 | -1 }
   | { type: "speedReset" };
 
-/**
- * What a key does in the player, or null for a key it leaves alone: Alt+← stays the app's back gesture
- * (useBackGestures), and keys with Ctrl or the Windows key are the app's or the system's.
- *
- * Space and K pause; ← → 5 s, J L 10 s, S skips 85 s; ↑ ↓ the volume, M mute; F fullscreen, Esc leaves it (or
- * closes a menu); Shift+N and Shift+P the next and previous episode, Page Down and Page Up the next and previous
- * chapter; Z and X the subtitle delay; [ ] and Backspace the speed; the media keys.
- */
-export function playerKeyAction(
-  e: Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey">,
-): PlayerAction | null {
-  if (e.altKey || e.ctrlKey || e.metaKey) return null;
+/** How the player's controls are laid out: over the picture, or in a bar below it. */
+export const PLAYER_LOOKS = ["over", "classic"] as const;
+export type PlayerLook = (typeof PLAYER_LOOKS)[number];
+export const LOOK_LABELS: Record<PlayerLook, string> = {
+  over: "Over the picture",
+  classic: "Classic",
+};
+
+/** The player's shortcuts with their default keys, in Settings' order (stores/shortcuts.ts keeps the user's). */
+export const PLAYER_SHORTCUTS = [
+  { id: "pause", label: "Play or pause", keys: ["Space", "K"], does: { type: "togglePause" } },
+  {
+    id: "back5",
+    label: `Back ${SEEK_SMALL} seconds`,
+    keys: ["ArrowLeft"],
+    repeat: true,
+    does: { type: "seekBy", seconds: -SEEK_SMALL },
+  },
+  {
+    id: "forward5",
+    label: `Forward ${SEEK_SMALL} seconds`,
+    keys: ["ArrowRight"],
+    repeat: true,
+    does: { type: "seekBy", seconds: SEEK_SMALL },
+  },
+  {
+    id: "back10",
+    label: `Back ${SEEK_LARGE} seconds`,
+    keys: ["J"],
+    repeat: true,
+    does: { type: "seekBy", seconds: -SEEK_LARGE },
+  },
+  {
+    id: "forward10",
+    label: `Forward ${SEEK_LARGE} seconds`,
+    keys: ["L"],
+    repeat: true,
+    does: { type: "seekBy", seconds: SEEK_LARGE },
+  },
+  {
+    id: "skip",
+    label: `Skip ${SKIP_SECONDS} seconds (an opening)`,
+    keys: ["S"],
+    does: { type: "seekBy", seconds: SKIP_SECONDS },
+  },
+  {
+    id: "volumeUp",
+    label: "Volume up",
+    keys: ["ArrowUp"],
+    repeat: true,
+    does: { type: "volumeBy", step: VOLUME_STEP },
+  },
+  {
+    id: "volumeDown",
+    label: "Volume down",
+    keys: ["ArrowDown"],
+    repeat: true,
+    does: { type: "volumeBy", step: -VOLUME_STEP },
+  },
+  { id: "mute", label: "Mute", keys: ["M"], does: { type: "toggleMute" } },
+  { id: "fullscreen", label: "Fullscreen", keys: ["F"], does: { type: "toggleFullscreen" } },
+  {
+    id: "nextEpisode",
+    label: "Next episode",
+    keys: ["Shift+N"],
+    does: { type: "episode", step: 1 },
+  },
+  {
+    id: "previousEpisode",
+    label: "Previous episode",
+    keys: ["Shift+P"],
+    does: { type: "episode", step: -1 },
+  },
+  {
+    id: "nextChapter",
+    label: "Next chapter",
+    keys: ["PageDown"],
+    does: { type: "chapter", step: 1 },
+  },
+  {
+    id: "previousChapter",
+    label: "Previous chapter",
+    keys: ["PageUp"],
+    does: { type: "chapter", step: -1 },
+  },
+  { id: "slower", label: "Slower", keys: ["["], does: { type: "speedStep", step: -1 } },
+  { id: "faster", label: "Faster", keys: ["]"], does: { type: "speedStep", step: 1 } },
+  { id: "normalSpeed", label: "Normal speed", keys: ["Backspace"], does: { type: "speedReset" } },
+  {
+    id: "subtitlesEarlier",
+    label: "Subtitles earlier",
+    keys: ["Z"],
+    repeat: true,
+    does: { type: "subtitleDelayBy", seconds: -SUB_DELAY_STEP },
+  },
+  {
+    id: "subtitlesLater",
+    label: "Subtitles later",
+    keys: ["X"],
+    repeat: true,
+    does: { type: "subtitleDelayBy", seconds: SUB_DELAY_STEP },
+  },
+] as const satisfies readonly (ShortcutAction & { does: PlayerAction })[];
+
+export type PlayerShortcutId = (typeof PLAYER_SHORTCUTS)[number]["id"];
+
+/** The keys that always do the same in the player: Esc and the media keys. */
+export function fixedKeyAction(e: Pick<KeyPress, "key">): PlayerAction | null {
   switch (e.key) {
-    case " ":
-    case "k":
-    case "K":
-    case "MediaPlayPause":
-      return { type: "togglePause" };
-    case "ArrowLeft":
-      return { type: "seekBy", seconds: -SEEK_SMALL };
-    case "ArrowRight":
-      return { type: "seekBy", seconds: SEEK_SMALL };
-    case "j":
-    case "J":
-      return { type: "seekBy", seconds: -SEEK_LARGE };
-    case "l":
-    case "L":
-      return { type: "seekBy", seconds: SEEK_LARGE };
-    case "s":
-    case "S":
-      return { type: "seekBy", seconds: SKIP_SECONDS };
-    case "ArrowUp":
-      return { type: "volumeBy", step: VOLUME_STEP };
-    case "ArrowDown":
-      return { type: "volumeBy", step: -VOLUME_STEP };
-    case "m":
-    case "M":
-      return { type: "toggleMute" };
-    case "f":
-    case "F":
-      return { type: "toggleFullscreen" };
     case "Escape":
       return { type: "escape" };
-    case "N":
-      return e.shiftKey ? { type: "episode", step: 1 } : null;
-    case "P":
-      return e.shiftKey ? { type: "episode", step: -1 } : null;
+    case "MediaPlayPause":
+      return { type: "togglePause" };
     case "MediaTrackNext":
       return { type: "episode", step: 1 };
     case "MediaTrackPrevious":
       return { type: "episode", step: -1 };
-    case "PageDown":
-      return { type: "chapter", step: 1 };
-    case "PageUp":
-      return { type: "chapter", step: -1 };
-    case "z":
-    case "Z":
-      return { type: "subtitleDelayBy", seconds: -SUB_DELAY_STEP };
-    case "x":
-    case "X":
-      return { type: "subtitleDelayBy", seconds: SUB_DELAY_STEP };
-    case "[":
-      return { type: "speedStep", step: -1 };
-    case "]":
-      return { type: "speedStep", step: 1 };
-    case "Backspace":
-      return { type: "speedReset" };
     default:
       return null;
   }
+}
+
+/** What a shortcut does in the player. */
+export function shortcutAction(id: string): PlayerAction | null {
+  return PLAYER_SHORTCUTS.find((s) => s.id === id)?.does ?? null;
+}
+
+/** The chapter playing at [seconds]: its index, or null before the first one (or without chapters). */
+export function chapterAt(
+  chapters: readonly PlaybackChapter[],
+  seconds: number | null,
+): number | null {
+  if (seconds === null) return null;
+  // a seek to a chapter can land a frame before it
+  let at: number | null = null;
+  chapters.forEach((c, i) => {
+    if (c.timeSeconds <= seconds + 0.1) at = i;
+  });
+  return at;
+}
+
+/** How far into a chapter "previous chapter" goes back to its start rather than to the one before, as in mpv. */
+const CHAPTER_START_SECONDS = 5;
+
+/** Where the next or previous chapter starts, from [seconds]; null when there is none that way. */
+export function chapterStepTarget(
+  chapters: readonly PlaybackChapter[],
+  seconds: number,
+  step: 1 | -1,
+): number | null {
+  const at = chapterAt(chapters, seconds);
+  if (step > 0) return chapters[at === null ? 0 : at + 1]?.timeSeconds ?? null;
+  if (at === null) return null;
+  const start = chapters[at].timeSeconds;
+  return seconds - start > CHAPTER_START_SECONDS ? start : (chapters[at - 1]?.timeSeconds ?? start);
 }
 
 /** "m:ss", or "h:mm:ss" from an hour; "--:--" while unknown. */

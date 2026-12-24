@@ -31,6 +31,7 @@ const SETTINGS: Record<string, string> = {
   "settings-backup": "backups",
   "settings-player": "watching-anime#player-settings",
   "settings-reader": "reading-manga#reader-settings",
+  "settings-shortcuts": "watching-anime#keyboard-shortcuts",
   "settings-backend": "troubleshooting",
   "settings-sources": "browse-and-library#source-settings",
 };
