@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   anchorAt,
   atStripEnd,
+  autoScrollLimit,
   createEdgeWheel,
   DEFAULT_PAGE_RATIO,
   estimateRatio,
@@ -9,7 +10,7 @@ import {
   itemsBetween,
   itemStart,
   maxScroll,
-  pageHeights,
+  pageBoxes,
   positionAt,
   scrollAmount,
   scrollForAnchor,
@@ -35,7 +36,10 @@ function strip(heights: number[], previous = false, gap = 0) {
   return stripLayout({ pageHeights: heights, hasPrevious: previous, endHeight: VH, gap });
 }
 
-describe("page heights", () => {
+describe("page sizes", () => {
+  const heights = (...args: Parameters<typeof pageBoxes>) =>
+    pageBoxes(...args).map((b) => b.height);
+
   it("fits the strip to the window, at most 800 px", () => {
     expect(stripWidth(1920)).toBe(800);
     expect(stripWidth(640)).toBe(640);
@@ -48,15 +52,60 @@ describe("page heights", () => {
       [2, { width: 800, height: 2000 }],
       [3, { width: 800, height: 1200 }],
     ]);
-    expect(pageHeights(5, 800, (i) => sizes.get(i))).toEqual([1280, 1280, 2000, 1200, 1280]);
+    expect(heights(5, 800, (i) => sizes.get(i))).toEqual([1280, 1280, 2000, 1200, 1280]);
     // scaled to the strip's width
-    expect(pageHeights(1, 400, (i) => sizes.get(i))).toEqual([640]);
+    expect(heights(1, 400, (i) => sizes.get(i))).toEqual([640]);
   });
 
   it("uses a manga page's ratio before any size is known, and ignores sizes that can't be ratios", () => {
     expect(estimateRatio([])).toBe(DEFAULT_PAGE_RATIO);
     expect(estimateRatio([1, 3])).toBe(2);
-    expect(pageHeights(2, 800, () => ({ width: 0, height: 100 }))).toEqual([1200, 1200]);
+    expect(heights(2, 800, () => ({ width: 0, height: 100 }))).toEqual([1200, 1200]);
+  });
+
+  describe("with spreads at full size (Long Strip (Manga))", () => {
+    const page = { width: 1000, height: 1450 };
+    const spread = { width: 2000, height: 1450 };
+    const sizes =
+      (...all: (PageSize | undefined)[]) =>
+      (i: number) =>
+        all[i];
+
+    it("makes a spread as tall as the normal pages, and as wide as that takes", () => {
+      expect(pageBoxes(3, 800, sizes(page, spread, page), 1920)).toEqual([
+        { width: 800, height: 1160 },
+        { width: 1600, height: 1160 },
+        { width: 800, height: 1160 },
+      ]);
+    });
+
+    it("keeps it between the strip's width and the window's", () => {
+      expect(pageBoxes(2, 800, sizes(page, spread), 1200)[1]).toEqual({ width: 1200, height: 870 });
+      // no room to grow (a narrow window, or Strip width at "Window width"): as without
+      expect(pageBoxes(2, 800, sizes(page, spread), 800)[1]).toEqual({ width: 800, height: 580 });
+      // normal pages only just taller than wide, and a spread nearly square: never narrower
+      const square = { width: 1000, height: 1000 };
+      const nearly = { width: 1000, height: 999 };
+      expect(pageBoxes(2, 800, sizes(square, nearly), 1920)[1]!.width).toBeGreaterThanOrEqual(800);
+    });
+
+    it("leaves the spreads out of the typical ratio, also for the pages not loaded yet", () => {
+      const boxes = pageBoxes(5, 800, sizes(spread, spread, page, spread, undefined), 1920);
+      expect(boxes.map((b) => b.height)).toEqual([1160, 1160, 1160, 1160, 1160]);
+      // only spreads known: a manga page's ratio
+      expect(pageBoxes(2, 800, sizes(spread), 1920)).toEqual([
+        { width: 1655, height: 1200 },
+        { width: 800, height: 1200 },
+      ]);
+    });
+
+    it("leaves a wide image as wide as the strip in the webtoon strip, and in its median", () => {
+      expect(pageBoxes(3, 800, sizes(page, spread))).toEqual([
+        { width: 800, height: 1160 },
+        { width: 800, height: 580 },
+        { width: 800, height: 870 },
+      ]);
+    });
   });
 });
 
@@ -188,8 +237,12 @@ describe("the keys", () => {
     expect(webtoonKeyAction({ key: "ArrowUp" })).toBe("lineUp");
     expect(webtoonKeyAction({ key: "PageDown" })).toBe("screenDown");
     expect(webtoonKeyAction({ key: "PageUp" })).toBe("screenUp");
-    expect(webtoonKeyAction({ key: " " })).toBe("screenDown");
-    expect(webtoonKeyAction({ key: " ", shiftKey: true })).toBe("screenUp");
+    expect(webtoonKeyAction({ key: "s" })).toBe("screenDown");
+    expect(webtoonKeyAction({ key: "S", shiftKey: true })).toBe("screenUp");
+    expect(webtoonKeyAction({ key: "S" })).toBe("screenDown"); // Caps Lock
+    expect(webtoonKeyAction({ key: " " })).toBe("autoScroll");
+    expect(webtoonKeyAction({ key: " ", shiftKey: true })).toBeNull();
+    expect(webtoonKeyAction({ key: "s", ctrlKey: true })).toBeNull();
     expect(webtoonKeyAction({ key: "ArrowLeft" })).toBeNull();
     expect(webtoonKeyAction({ key: "ArrowRight" })).toBeNull();
   });
@@ -256,5 +309,33 @@ describe("stripWindow and the preload count", () => {
     expect(stripWindow(900, 2).minAhead).toBe(2);
     expect(stripWindow(900, 8)).toEqual({ behind: 900, ahead: 1800, minAhead: 6, max: 16 });
     expect(stripWindow(900, 12)).toEqual({ behind: 900, ahead: 1800, minAhead: 10, max: 16 });
+  });
+});
+
+describe("how far auto-scroll may go", () => {
+  // Pages of 1200 px, a viewport of 900: its middle is 450 below its top.
+  const l = strip([1200, 1200, 1200]);
+  type Status = "loading" | "loaded" | "error" | undefined;
+  const limit = (y: number, ...status: Status[]) => autoScrollLimit(l, y, VH, (i) => status[i]);
+
+  it("goes to the strip's end when the pages in view are loaded", () => {
+    expect(limit(0, "loaded")).toBe(3600);
+    expect(limit(2600, "loading", "loading", "loaded")).toBe(3600);
+  });
+
+  it("stops with a loading page's top at the middle, and stays while the page covers it", () => {
+    expect(limit(500, "loaded", "loading")).toBe(750);
+    expect(limit(750, "loaded", undefined)).toBe(750);
+    expect(limit(1300, "loaded", "loading")).toBe(1300);
+    expect(limit(0, "loading")).toBe(0);
+  });
+
+  it("stops with a failed page's message at the middle, and goes on once the user is past it", () => {
+    expect(limit(500, "loaded", "error")).toBe(1350);
+    expect(limit(1400, "loaded", "error", "loaded")).toBe(3600);
+  });
+
+  it("goes on past a loading page the user has scrolled to the end of", () => {
+    expect(limit(2000, "loaded", "loading", "loaded")).toBe(3600);
   });
 });

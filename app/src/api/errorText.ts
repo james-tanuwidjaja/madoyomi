@@ -31,6 +31,8 @@ const HINTS: Record<string, string> = {
   PLAYER_FAILED: "mpv couldn't be started. The backend's log has the details.",
   DOWNLOADS_UNREACHABLE:
     "The downloads folder isn't reachable. Plug its drive back in, or choose another folder in Settings → Downloads.",
+  LOCAL_VIDEOS_UNREACHABLE:
+    "The folder of these videos isn't reachable. Plug its drive back in, or change the folder in Settings, Local videos.",
   NOT_FOUND: "It no longer exists on the backend.",
   BAD_REQUEST: "The backend refused the request.",
   UNAUTHORIZED: "The backend refused the app's token.",

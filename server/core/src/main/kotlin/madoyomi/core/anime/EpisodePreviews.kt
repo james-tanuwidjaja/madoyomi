@@ -14,6 +14,8 @@ import madoyomi.core.anime.model.table.AnimeTable
 import madoyomi.core.anime.model.table.EpisodeTable
 import madoyomi.core.error.ErrorCode
 import madoyomi.core.error.MadoyomiException
+import madoyomi.core.local.LocalVideoImages
+import madoyomi.core.local.LocalVideoSource
 import okhttp3.CacheControl
 import okhttp3.Response
 import suwayomi.tachidesk.manga.impl.util.storage.ImageResponse
@@ -27,7 +29,8 @@ import kotlin.coroutines.cancellation.CancellationException
  * `GET /api/v1/episode/{id}/preview`, as [AnimeThumbnails] serves an entry's: fetched with the source's own client and
  * headers (the plain client when the source can't be used, so no extension code runs then), and kept in upstream's
  * thumbnail cache as `episode-<id>-<hash of the URL>`, so a new URL from the source is fetched again and "Clear
- * cached images" clears them too. Since 0.4.0.
+ * cached images" clears them too. Since 0.4.0. An episode of the user's own videos has its picture from the disk
+ * ([LocalVideoImages]).
  */
 object EpisodePreviews {
     private val applicationDirs: ApplicationDirs by injectLazy()
@@ -40,6 +43,9 @@ object EpisodePreviews {
             episode[EpisodeTable.previewUrl]?.takeIf { it.isNotBlank() }
                 ?: throw MadoyomiException(ErrorCode.NOT_FOUND, "Episode $episodeId has no preview", mapOf("episodeId" to episodeId))
         val anime = AnimeEntries.animeRow(episode[EpisodeTable.anime].value)
+        if (anime[AnimeTable.sourceReference] == LocalVideoSource.ID) {
+            return LocalVideoImages.preview(episodeId, episode[EpisodeTable.url], anime[AnimeTable.url], url)
+        }
         val source = usableSource(anime[AnimeTable.sourceReference])
         val name = "episode-$episodeId-${Integer.toHexString(url.hashCode())}"
         return ImageResponse.getImageResponse(applicationDirs.tempThumbnailCacheRoot, name) {

@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import type { PageSize, PageState } from "../../composables/usePageLoader";
+import type { AutoScrollStep } from "../../utils/autoScroll";
 import {
   anchorAt,
   atStripEnd,
+  autoScrollLimit,
   itemHeight,
   itemsBetween,
   itemStart,
   MAX_STRIP_WIDTH,
-  pageHeights,
+  pageBoxes,
   scrollAmount,
   scrollForAnchor,
   shownPosition,
@@ -37,6 +39,14 @@ import PageFailure from "./PageFailure.vue";
  * `edges()` says whether it is at its top or bottom, for the reader's wheel past the ends (the seamless
  * next chapter); the reader keys the strip by chapter, so each chapter gets a new one.
  *
+ * It is both Long Strip modes: they differ in the `gap` and in `wideSpreads` (a two-page spread as tall as the pages
+ * around it, wider than the strip on both sides, up to the window's width), so switching between them is a new layout
+ * of the same strip and keeps the place.
+ *
+ * `autoScroll(px)` is one frame of the reader's auto-scroll. Its scroll is a third kind: it moves the anchor as the
+ * user's does (else the strip would jump back when a page's size arrives), but isn't reported as `scrolled` (the toolbar
+ * can stay open meanwhile). It waits for a page that isn't loaded, and while the user scrolls, then goes on from there.
+ *
  * The width (`maxWidth`) and the load window (`preload`) are settings. A new width is a new layout, so the
  * anchor holds the point at the viewport's centre as it does for a resize. The colours follow the reader's background
  * (`--reader-fg`).
@@ -48,6 +58,8 @@ const props = defineProps<{
   pageSize: (index: number) => PageSize | undefined;
   /** Between items, px. */
   gap: number;
+  /** Two-page spreads keep their size: as tall as the other pages, wider than the strip. */
+  wideSpreads?: boolean;
   /** The strip's widest, px; 0 is the window's width (a reader setting; 800 by default). */
   maxWidth?: number;
   /** The preload count: the strip keeps at least `preload − 2` pages past the viewport loaded. */
@@ -84,9 +96,17 @@ const loadWindow = computed(() => stripWindow(viewport.height, props.preload));
 /** Set once the strip is measured and scrolled to its first position: nothing is reported before. */
 const started = ref(false);
 const ready = computed(() => started.value && viewport.height > 0 && width.value > 0);
+const boxes = computed(() =>
+  pageBoxes(
+    props.pageCount,
+    width.value,
+    props.pageSize,
+    props.wideSpreads ? viewport.width : null,
+  ),
+);
 const layout = computed(() =>
   stripLayout({
-    pageHeights: pageHeights(props.pageCount, width.value, props.pageSize),
+    pageHeights: boxes.value.map((b) => b.height),
     hasPrevious: props.previousName !== null,
     endHeight: viewport.height,
     gap: props.gap,
@@ -118,9 +138,17 @@ const band = computed((): [number, number] => {
 const renderFrom = computed(() => band.value[0]);
 const renderTo = computed(() => band.value[1]);
 const items = computed(() => {
-  const out: { position: number; top: number; height: number }[] = [];
+  const out: { position: number; top: number; height: number; left: number; width: number }[] = [];
   for (let p = renderFrom.value; p <= renderTo.value; p++) {
-    out.push({ position: p, top: itemStart(layout.value, p), height: itemHeight(layout.value, p) });
+    // The panels are as wide as the strip; a page wider than it extends evenly on both sides.
+    const w = boxes.value[p]?.width ?? width.value;
+    out.push({
+      position: p,
+      top: itemStart(layout.value, p),
+      height: itemHeight(layout.value, p),
+      left: (width.value - w) / 2,
+      width: w,
+    });
   }
   return out;
 });
@@ -160,6 +188,44 @@ function seek(position: number) {
   applyAnchor();
 }
 
+/**
+ * Auto-scroll keeps off until then (performance.now()): the wheel and the keys scroll smoothly, over several frames,
+ * and a scrollTop set meanwhile would cut that short.
+ */
+let userScrollUntil = -Infinity;
+const USER_SCROLL_MS = 150;
+
+function userScrolls() {
+  userScrollUntil = performance.now() + USER_SCROLL_MS;
+}
+
+/** Auto-scroll's exact place: the browser rounds scrollTop to device pixels, so slow steps added to that would stall. */
+let exact = 0;
+
+/** Scrolls on by `px`, up to a page that has to be waited for. */
+function autoScroll(px: number): AutoScrollStep {
+  const el = scroller.value;
+  if (!el || !ready.value || performance.now() < userScrollUntil) return "waiting";
+  if (atStripEnd(layout.value, scrollTop.value, viewport.height)) return "end";
+  // Not where it left the strip: the user scrolled, or the anchor moved it when a page's size arrived.
+  if (Math.abs(el.scrollTop - exact) > 1.5) exact = el.scrollTop;
+  const limit = autoScrollLimit(
+    layout.value,
+    exact,
+    viewport.height,
+    (i) => props.pageState(i)?.status,
+  );
+  const to = Math.min(exact + px, limit);
+  if (to <= exact) return "waiting";
+  exact = to;
+  const before = el.scrollTop;
+  el.scrollTop = to;
+  if (el.scrollTop !== before) programmatic = el.scrollTop;
+  scrollTop.value = el.scrollTop;
+  anchor = anchorAt(layout.value, el.scrollTop, viewport.height, 0.5);
+  return "moved";
+}
+
 function onScroll() {
   const el = scroller.value;
   if (!el) return;
@@ -168,6 +234,7 @@ function onScroll() {
   programmatic = null;
   scrollTop.value = y;
   if (own) return;
+  userScrolls();
   anchor = anchorAt(layout.value, y, viewport.height, 0.5);
   emit("scrolled");
 }
@@ -189,6 +256,7 @@ function scrollStep(kind: "line" | "screen", dir: 1 | -1): boolean {
   if (dir > 0 && atStripEnd(layout.value, scrollTop.value, viewport.height)) return false;
   if (dir < 0 && scrollTop.value <= 1) return false;
   const top = dir * scrollAmount(kind, viewport.height);
+  userScrolls();
   if (typeof el.scrollBy === "function") el.scrollBy({ top, behavior: "smooth" });
   else {
     el.scrollTop = el.scrollTop + top;
@@ -206,7 +274,7 @@ function edges(): { top: boolean; bottom: boolean } {
   };
 }
 
-defineExpose({ scrollStep, edges });
+defineExpose({ scrollStep, edges, autoScroll });
 
 // The pages' sizes, the window or the gap changed: the anchor goes back on its line. The strip's own scrollTop moves
 // at once (so the page shown is never read from the old offset in the new layout), the element's once the DOM has
@@ -267,6 +335,7 @@ onBeforeUnmount(() => observer?.disconnect());
     :data-shown="shown"
     :data-blank="blank"
     @scroll.passive="onScroll"
+    @wheel.passive="userScrolls"
     @click="emit('menu')"
   >
     <div class="sizer" :style="{ width: `${width}px`, height: `${layout.total}px` }">
@@ -276,7 +345,12 @@ onBeforeUnmount(() => observer?.disconnect());
         class="item"
         :class="{ page: isPage(item.position) }"
         :data-position="item.position"
-        :style="{ top: `${item.top}px`, height: `${item.height}px` }"
+        :style="{
+          top: `${item.top}px`,
+          left: `${item.left}px`,
+          width: `${item.width}px`,
+          height: `${item.height}px`,
+        }"
       >
         <template v-if="isPage(item.position)">
           <img
@@ -333,11 +407,9 @@ onBeforeUnmount(() => observer?.disconnect());
 
 .item {
   position: absolute;
-  left: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 100%;
   contain: strict;
 }
 

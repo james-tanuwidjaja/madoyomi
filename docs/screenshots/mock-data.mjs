@@ -100,6 +100,9 @@ function source(kind, id, name, pkg) {
   };
 }
 
+/** The app's `LOCAL_VIDEOS_SOURCE_ID`. */
+export const LOCAL_VIDEOS_ID = "1883143175514989321";
+
 const FILTERS = [
   { __typename: "HeaderFilter", name: "Narrow the results down" },
   {
@@ -168,6 +171,33 @@ export const sources = [
   source("anime", "1002", "Example Source", "org.example.anime.example"),
   source("manga", "2001", "Sample Source", "org.example.manga.sample"),
   source("manga", "2002", "Example Source", "org.example.manga.example"),
+  {
+    ...source("anime", LOCAL_VIDEOS_ID, "Local videos", "madoyomi.core.local"),
+    lang: "localsourcelang",
+    baseUrl: null,
+    isConfigurable: false,
+    extension: {
+      pkgName: "madoyomi.core.local",
+      name: "Local videos",
+      isTrusted: false,
+      isLoaded: true,
+    },
+    filters: [
+      {
+        __typename: "SortFilter",
+        name: "Sort by",
+        values: ["Folder order", "Title", "Date added"],
+        default: { index: 0, ascending: true },
+      },
+      {
+        __typename: "SelectFilter",
+        name: "Folder",
+        values: ["All folders", "Family", "Short films"],
+        default: 0,
+      },
+    ],
+    preferences: [],
+  },
 ];
 
 /* --- titles --- */
@@ -246,6 +276,33 @@ export const anime = ANIME_TITLES.map((title, i) => ({
   seasonNumber: -1,
   parentId: null,
 }));
+
+/** What the made-up folders of local videos hold. */
+export const localVideos = [
+  "Garden in Spring",
+  "Harbor Walk",
+  "Kitchen Experiments",
+  "Lantern Parade",
+  "Night Train Window",
+  "Our Boat Trip",
+  "Paper Theatre",
+  "Rain on the Roof",
+  "Snow Day",
+  "The Clay Fox",
+].map((title, i) => ({
+  ...anime[0],
+  id: 301 + i,
+  sourceId: LOCAL_VIDEOS_ID,
+  url: `Videos/${title}`,
+  title,
+  thumbnailUrl: cover(`a${301 + i}`),
+  inLibrary: i === 5,
+}));
+
+export const localVideoFolders = [
+  { key: "Videos", path: "D:\\Videos", reachable: true },
+  { key: "Family", path: "E:\\Family", reachable: true },
+];
 
 export const manga = MANGA_TITLES.map((title, i) => ({
   id: 101 + i,
@@ -529,11 +586,12 @@ export const libraryCheck = {
   newEpisodes: 3,
   newChapters: 4,
   cancelled: false,
-  nextScheduledAt: String(NOW + 22 * HOUR),
+  nextScheduledAt: String(NOW + 5.5 * HOUR), // midnight
 };
 
 export const libraryUpdateSettings = {
   intervalHours: 24,
+  checkOnOpen: true,
   skipCompleted: true,
   skipUnseen: false,
   skipNotStarted: false,
@@ -756,6 +814,92 @@ export function backupReport(name) {
     missingSources: [],
     settingsFiles: ["player", "reader", "downloads", "updates"],
     sourcePreferences: 3,
+  };
+}
+
+/* An Aniyomi backup and what "Find extensions" finds for it (the backup-extensions shot). */
+
+export const TACHIBK = "aniyomi-library.tachibk";
+
+export const tachibkFile = {
+  name: TACHIBK,
+  path: `${ROAMING}\\backups\\${TACHIBK}`,
+  size: String(96_512),
+  modifiedAt: String(NOW - HOUR),
+  automatic: false,
+  format: "TACHIYOMI",
+};
+
+const missing = (id, kind, name, entries) => ({
+  id,
+  kind,
+  name,
+  entries,
+  extension: null,
+  builtIn: false,
+});
+const PLACEHOLDER_TV = missing("101", "ANIME", "Placeholder TV", 6);
+const TEST_COMICS = missing("202", "MANGA", "Test Comics", 14);
+const CLOSED_COMICS = missing("203", "MANGA", "Closed Comics", 1);
+
+export function tachibkReport() {
+  return {
+    ...backupReport(TACHIBK),
+    format: "TACHIYOMI",
+    createdAt: null,
+    appVersion: null,
+    repos: [
+      {
+        indexUrl: REPO_URL,
+        kind: "MANGA",
+        name: "Sample Manga Repo",
+        signingKey: HASH_B,
+        added: false,
+      },
+    ],
+    certificates: [],
+    extensions: [],
+    missingSources: [PLACEHOLDER_TV, CLOSED_COMICS, TEST_COMICS],
+    settingsFiles: [],
+    sourcePreferences: 0,
+  };
+}
+
+export function extensionSearch(repos) {
+  const picked = repos?.includes(REPO_URL);
+  const repo = (kind, name, signingKey, added) => ({
+    indexUrl: REPO_URL,
+    kind,
+    name,
+    signingKey,
+    added,
+    error: null,
+    extensionsWithoutSources: 0,
+  });
+  const match = (source, pkgName, repoName, repoAdded) => ({
+    pkgName,
+    kind: source.kind,
+    name: source.name,
+    versionName: "1.4.2",
+    repoUrl: REPO_URL,
+    repoName,
+    repoAdded,
+    trusted: true,
+    sources: [source],
+  });
+  const none = (s) => ({ id: s.id, kind: s.kind, reason: "NOT_LISTED", extension: null });
+  return {
+    repos: [
+      repo("ANIME", "Sample Repo", HASH_A, true),
+      ...(picked ? [repo("MANGA", "Sample Manga Repo", HASH_B, false)] : []),
+    ],
+    matches: [
+      match(PLACEHOLDER_TV, "org.example.anime.placeholder", "Sample Repo", true),
+      ...(picked
+        ? [match(TEST_COMICS, "org.example.manga.testcomics", "Sample Manga Repo", false)]
+        : []),
+    ],
+    unmatched: [none(CLOSED_COMICS), ...(picked ? [] : [none(TEST_COMICS)])],
   };
 }
 

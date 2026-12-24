@@ -25,7 +25,7 @@ const ABSTRACT = new Set(["Filter", "Preference"]);
  * What the capture can switch (POST /__mock/state): a playing episode ("APP" or "SEPARATE"), a running library
  * update, and `empty` (a first start: no repo, extension, source or library yet; adding a repo ends it).
  */
-const state = { playing: null, updating: false, empty: false };
+const state = { playing: null, updating: false, empty: false, tachibk: false };
 
 /** The answers of a first start, over `root`'s while `state.empty`. */
 const EMPTY_QUEUE = {
@@ -74,7 +74,8 @@ const sourcesOf = (kind, id) =>
   data.sources.filter((s) => s.kind === kind && (id == null || String(s.id) === String(id)));
 
 function browse(kind, input) {
-  const list = kind === "anime" ? data.anime : data.manga;
+  const local = kind === "anime" && String(input?.source) === data.LOCAL_VIDEOS_ID;
+  const list = local ? data.localVideos : kind === "anime" ? data.anime : data.manga;
   const page = input?.page ?? 1;
   let items = input?.type === "LATEST" ? [...list].reverse() : list;
   // a search is the source's own (global search asks each source in turn)
@@ -130,6 +131,7 @@ const root = {
     const r = browse("manga", input);
     return { hasNextPage: r.hasNextPage, mangas: r.items };
   },
+  localVideoFolders: () => data.localVideoFolders,
   updateAnimeSourcePreference: () => ({
     preferences: data.sources[0].preferences,
     source: data.sources[0],
@@ -240,9 +242,11 @@ const root = {
   mpvCheck: () => data.mpvCheck,
 
   // backups
-  madoyomiBackups: () => data.backups,
+  madoyomiBackups: () => (state.tachibk ? [data.tachibkFile, ...data.backups] : data.backups),
   madoyomiBackupSettings: () => data.backupSettings,
-  validateMadoyomiBackup: ({ name }) => data.backupReport(name),
+  validateMadoyomiBackup: ({ name }) =>
+    name === data.TACHIBK ? data.tachibkReport() : data.backupReport(name),
+  findMadoyomiBackupExtensions: ({ repos }) => data.extensionSearch(repos),
   madoyomiRestoreStatus: () => data.restoreIdle,
 };
 
@@ -350,7 +354,7 @@ function send(res, status, type, body) {
 function asset(path) {
   let m;
   if ((m = path.match(/^\/api\/v1\/mock\/cover\/([am])(\d+)\.svg$/))) {
-    const list = m[1] === "a" ? data.anime : data.manga;
+    const list = m[1] === "a" ? [...data.anime, ...data.localVideos] : data.manga;
     return coverSvg(byId(list, m[2])?.title ?? "Sample Title", `${m[1]}${m[2]}`);
   }
   if ((m = path.match(/^\/api\/v1\/mock\/page\/(\d+)\/(\d+)\.svg$/)))

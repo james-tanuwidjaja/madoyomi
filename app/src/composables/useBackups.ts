@@ -6,6 +6,7 @@ import {
   fetchBackups,
   fetchBackupSettings,
   fetchRestoreStatus,
+  findBackupExtensions,
   restoreBackup,
   setBackupSettings,
   uploadBackup,
@@ -108,6 +109,14 @@ export function useRestoreStatus() {
     queryKey: queryKeys.restoreStatus(),
     queryFn: ({ signal }) => fetchRestoreStatus(signal),
     enabled: computed(() => backend.ready),
+  });
+}
+
+/** Looks for the extensions a backup's sources need; contacts `repos` (the backup's) only because the user picked them. */
+export function useFindBackupExtensions() {
+  return useMutation({
+    mutationFn: ({ name, repos }: { name: string; repos: string[] }) =>
+      findBackupExtensions(name, repos),
   });
 }
 

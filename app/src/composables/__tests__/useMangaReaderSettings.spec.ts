@@ -104,6 +104,26 @@ describe("useMangaReaderSettings", () => {
     expect(again.s.fallbackMode.value).toBe("webtoon");
   });
 
+  it("follows the mode for webtoons and the detection switch as they change", async () => {
+    const { s } = setup(makeManga({ genre: ["Manhwa"] }));
+    await flushPromises();
+    const store = useReaderStore();
+    store.set({ mode: "double", webtoonMode: "longstrip-manga" });
+    expect(s.mode.value).toBe("longstrip-manga");
+    expect(s.fallbackMode.value).toBe("longstrip-manga");
+    expect(s.origin.value).toEqual({ kind: "genre", genre: "Manhwa" });
+
+    store.set({ detectWebtoons: false });
+    expect(s.mode.value).toBe("double");
+    expect(s.fallbackMode.value).toBe("double");
+    expect(s.origin.value).toEqual({ kind: "default" });
+
+    void s.setMode("webtoon");
+    expect(s.mode.value).toBe("webtoon");
+    expect(s.origin.value).toEqual({ kind: "manga" });
+    await flushPromises();
+  });
+
   it("saves the manga's own mode and direction in its meta, shown at once, and reads them back", async () => {
     const { s } = setup(makeManga({ genre: ["Manhwa"] }));
     await flushPromises();

@@ -124,7 +124,13 @@ async function main() {
   let failed = 0;
   try {
     for (const shot of todo) {
-      await setState({ playing: null, updating: false, empty: false, ...shot.state });
+      await setState({
+        playing: null,
+        updating: false,
+        empty: false,
+        tachibk: false,
+        ...shot.state,
+      });
       const context = await browser.newContext({
         viewport: shot.viewport ?? VIEWPORT,
         deviceScaleFactor: 1,

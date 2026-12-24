@@ -1,3 +1,4 @@
+import { isWide } from "./doublePage";
 import { keyAction, type KeyAction, type KeyLike } from "./pagedNav";
 
 /*
@@ -6,8 +7,8 @@ import { keyAction, type KeyAction, type KeyLike } from "./pagedNav";
  * The strip is a column of items: the "Previous: …" panel (only when there is a previous chapter), the pages, and the
  * end panel. Items are addressed by their position, as in the paged reader: -1 the previous panel, 0 to
  * pageCount - 1 the pages, pageCount the end panel. Every page is as wide as the strip and as tall as its image's
- * ratio makes it; a page whose image hasn't loaded yet is given the median ratio of the pages known so far, so the
- * strip's height is computed, never measured. When a page's real size arrives, the view keeps an anchor still (a
+ * ratio makes it (in Long Strip (Manga), a two-page spread is wider: `pageBoxes`); a page whose image hasn't loaded yet
+ * is given the median ratio of the pages known so far, so the strip's height is computed, never measured. When a page's real size arrives, the view keeps an anchor still (a
  * point of one item at a line of the viewport), so what the reader looks at doesn't move.
  *
  * The page "shown" (saved as progress, in the slider and the URL) is the one at the viewport's top edge: a page
@@ -21,7 +22,7 @@ export const DEFAULT_PAGE_RATIO = 1.5;
 /** The strip's widest (Webtoons' own images are 800 px wide); narrower windows fit it to their width. */
 export const MAX_STRIP_WIDTH = 800;
 export const PREVIOUS_PANEL_HEIGHT = 240;
-/** The page gap when it is on (the toolbar's toggle). */
+/** The space between pages in Long Strip (Manga), px; Long Strip (Webtoon) has none. */
 export const PAGE_GAP = 16;
 
 export interface PageSize {
@@ -55,15 +56,35 @@ function ratioOf(size: PageSize | undefined): number | null {
   return size && size.width > 0 && size.height > 0 ? size.height / size.width : null;
 }
 
-/** Each page's height at `width`: by its own ratio when its size is known, else by the estimate. */
-export function pageHeights(
+/**
+ * Each page's size in a strip `width` px wide: the strip's width, and as tall as its own ratio makes it when its size
+ * is known, else the estimate.
+ *
+ * With `spreadMax` (Long Strip (Manga)), a page wider than tall is a two-page spread: it is as tall as the chapter's
+ * normal pages, so its art and text keep their size, and as wide as that makes it, from the strip's width up to
+ * `spreadMax`. The estimate then counts only the normal pages. Without it (Long Strip (Webtoon)) a wide image can be a
+ * slice of a long panel, so it stays as wide as the strip.
+ */
+export function pageBoxes(
   pageCount: number,
   width: number,
   sizeOf: (index: number) => PageSize | undefined,
-): number[] {
-  const ratios = Array.from({ length: pageCount }, (_, i) => ratioOf(sizeOf(i)));
-  const estimate = estimateRatio(ratios.filter((r): r is number => r !== null));
-  return ratios.map((r) => Math.max(1, Math.round(width * (r ?? estimate))));
+  spreadMax: number | null = null,
+): PageSize[] {
+  const pages = Array.from({ length: pageCount }, (_, i) => {
+    const size = sizeOf(i);
+    return { ratio: ratioOf(size), spread: spreadMax !== null && isWide(size) };
+  });
+  const estimate = estimateRatio(
+    pages.flatMap((p) => (p.ratio !== null && !p.spread ? [p.ratio] : [])),
+  );
+  return pages.map(({ ratio, spread }) => {
+    const r = ratio ?? estimate;
+    const w = spread
+      ? Math.max(width, Math.min(Math.round((width * estimate) / r), spreadMax ?? width))
+      : width;
+    return { width: w, height: Math.max(1, Math.round(w * r)) };
+  });
 }
 
 export function stripLayout(opts: {
@@ -258,6 +279,32 @@ export function stripPagesToLoad(
   return out;
 }
 
+/**
+ * How far auto-scroll may go now: to the strip's end, or to where the first page in view that isn't loaded has to be
+ * waited for. A loading page waits with its top at the viewport's middle (or where it is, once it covers the middle),
+ * a failed one with its message, in the page's middle, there. One the user has scrolled past holds nothing up.
+ */
+export function autoScrollLimit(
+  layout: StripLayout,
+  scrollTop: number,
+  viewportHeight: number,
+  statusOf: (index: number) => "loading" | "loaded" | "error" | undefined,
+): number {
+  const half = viewportHeight / 2;
+  const middle = scrollTop + half;
+  const [a, b] = itemsBetween(layout, scrollTop, scrollTop + viewportHeight);
+  for (let p = Math.max(a, 0); p <= Math.min(b, layout.pageCount - 1); p++) {
+    const status = statusOf(p);
+    if (status === "loaded") continue;
+    const start = itemStart(layout, p);
+    const height = itemHeight(layout, p);
+    const line = status === "error" ? start + height / 2 : start;
+    if (line >= middle - 1) return Math.max(line - half, scrollTop);
+    if (status !== "error" && start + height > middle) return scrollTop;
+  }
+  return maxScroll(layout, viewportHeight);
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Keys
 
@@ -265,9 +312,9 @@ export type WebtoonKeyAction =
   Exclude<KeyAction, "next" | "previous"> | "lineDown" | "lineUp" | "screenDown" | "screenUp";
 
 /**
- * The keys in the strip: ↓ and ↑ scroll a little, Page Down, Page Up and Space (Shift+Space back) a screen; Home and
- * End go to the first and last page, [ and ] to the previous and next chapter, M toggles the toolbar, F fullscreen,
- * Esc out (the paged reader's). ← and → do nothing here: the strip has no reading direction.
+ * The keys in the strip: Down and Up scroll a little, Page Down, Page Up and S (Shift+S back) a screen; Home and End go
+ * to the first and last page, [ and ] to the previous and next chapter, Space starts and pauses auto-scroll, M toggles
+ * the toolbar, F fullscreen, Esc out (the paged reader's). Left and Right do nothing here: the strip has no reading direction.
  */
 export function webtoonKeyAction(e: KeyLike): WebtoonKeyAction | null {
   if (e.ctrlKey || e.altKey || e.metaKey) return null;
@@ -280,8 +327,8 @@ export function webtoonKeyAction(e: KeyLike): WebtoonKeyAction | null {
       return "screenDown";
     case "PageUp":
       return "screenUp";
-    case " ":
-    case "Spacebar":
+    case "s":
+    case "S":
       return e.shiftKey ? "screenUp" : "screenDown";
     case "ArrowLeft":
     case "ArrowRight":

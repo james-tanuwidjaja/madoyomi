@@ -8,7 +8,13 @@ import { useBackendStore } from "../stores/backend";
 import { useMediaKindStore } from "../stores/mediaKind";
 import { usePinnedSourcesStore } from "../stores/pinnedSources";
 import { formatLang } from "../utils/format";
-import { ACCESS_BADGE, canBrowse, sourceAccess, sourceSections } from "../utils/sources";
+import {
+  ACCESS_BADGE,
+  builtInText,
+  canBrowse,
+  sourceAccess,
+  sourceSections,
+} from "../utils/sources";
 import BrowseTabs from "../components/BrowseTabs.vue";
 import PageLayout from "../components/PageLayout.vue";
 import ErrorNotice from "../components/ErrorNotice.vue";
@@ -16,7 +22,7 @@ import GlobalSearchBox from "../components/GlobalSearchBox.vue";
 
 /*
  * Browse: the current kind's installed sources, the pinned ones first, then by language, and
- * upstream's built-in Local source last. A source opens its page (SourceView) only when the backend can use it;
+ * the built-in source (Local source, or Local videos) last. A source opens its page (SourceView) only when the backend can use it;
  * an untrusted or unloadable one points to Extensions, where the trust prompt and the install error are. The box at
  * the top searches all of the kind's sources at once (GlobalSearchView). The Migrate tab (MigrateSourcesView) lists
  * the library's titles by source.
@@ -29,6 +35,10 @@ const sources = useSources(() => mediaKind.kind);
 
 const sections = computed(() =>
   sourceSections(sources.data.value ?? [], pinned.pins[mediaKind.kind]),
+);
+/** No extension provides a source yet: at most the built-in one is there. */
+const noExtension = computed(() =>
+  (sources.data.value ?? []).every((s) => sourceAccess(s) === "builtIn"),
 );
 </script>
 
@@ -44,11 +54,11 @@ const sections = computed(() =>
     <p v-else-if="sources.isPending.value" class="muted">
       {{ backend.ready ? "Loading sources…" : "Waiting for the backend…" }}
     </p>
-    <p v-else-if="sections.length === 0" class="muted" data-testid="sources-empty">
-      No {{ mediaKind.kind }} sources yet. Install an extension in
-      <RouterLink to="/extensions">Extensions</RouterLink>.
-    </p>
     <template v-else>
+      <p v-if="noExtension" class="muted" data-testid="sources-empty">
+        No {{ mediaKind.kind }} extensions yet. Install one in
+        <RouterLink to="/extensions">Extensions</RouterLink>.
+      </p>
       <section
         v-for="g in sections"
         :key="g.key"
@@ -87,9 +97,7 @@ const sections = computed(() =>
               <span class="row-main">
                 <span class="row-title">{{ s.name }}</span>
                 <span class="row-sub">
-                  {{
-                    sourceAccess(s) === "builtIn" ? "Files in your data folder" : s.extension.name
-                  }}
+                  {{ sourceAccess(s) === "builtIn" ? builtInText(s) : s.extension.name }}
                   <template v-if="g.key === 'pinned'"> · {{ formatLang(s.lang) }}</template>
                 </span>
               </span>

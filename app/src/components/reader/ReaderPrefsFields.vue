@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { useReaderStore } from "../../stores/reader";
+import { AUTO_SCROLL_SPEED, PAGE_TIMER } from "../../utils/autoScroll";
 import type { ReadingDirection } from "../../utils/pagedNav";
 import {
   BACKGROUND_LABELS,
   DIRECTION_LABELS,
   FIT_LABELS,
-  MODE_LABELS,
+  modeOptionLabel,
   PAGE_FITS,
   PRELOAD_COUNTS,
   READER_BACKGROUNDS,
@@ -19,25 +20,43 @@ import {
 } from "../../utils/readerSettings";
 
 /**
- * The reader's global settings, kept on this device (`stores/reader.ts`): in Settings → Reader and
- * in the reader's settings sheet ("All manga"). A manga's own mode and direction come first (its meta), and for its
- * mode, its genres and its source's name.
+ * The reader's global settings, kept on this device (`stores/reader.ts`): in Settings -> Reader and
+ * in the reader's settings sheet ("All manga"). A manga's own mode and direction come first (its meta). Without its own
+ * mode, it opens in the mode for webtoons when it is detected as one, else in the mode for manga.
  */
 const props = defineProps<{ idPrefix: string }>();
 const reader = useReaderStore();
 
 const id = (name: string) => `${props.idPrefix}-${name}`;
-const value = (e: Event) => (e.target as HTMLSelectElement).value;
+const value = (e: Event) => (e.target as HTMLSelectElement | HTMLInputElement).value;
 </script>
 
 <template>
   <div class="prefs" data-testid="reader-prefs">
     <div class="row">
-      <label class="text" :for="id('mode')">
-        <span>Default mode</span>
+      <label class="text" :for="id('detect-webtoons')">
+        <span>Detect webtoons automatically</span>
         <span class="summary">
-          For a manga with no mode of its own. Long Strip, Webtoon, Manhwa and Manhua titles, and
-          webtoon sites, open in Webtoon.
+          Titles with the genre Long Strip, Webtoon, Manhwa or Manhua, and titles from webtoon
+          sites, open in the mode for webtoons.
+        </span>
+      </label>
+      <input
+        :id="id('detect-webtoons')"
+        type="checkbox"
+        class="check"
+        data-pref="detectWebtoons"
+        :checked="reader.prefs.detectWebtoons"
+        @change="reader.set({ detectWebtoons: ($event.target as HTMLInputElement).checked })"
+      />
+    </div>
+    <div class="row mode">
+      <label class="text" :for="id('mode')">
+        <span>Reading mode for manga</span>
+        <span class="summary" data-testid="manga-mode-summary">
+          For every title with no mode of its own{{
+            reader.prefs.detectWebtoons ? " that isn't detected as a webtoon" : ""
+          }}.
         </span>
       </label>
       <select
@@ -47,7 +66,30 @@ const value = (e: Event) => (e.target as HTMLSelectElement).value;
         :value="reader.prefs.mode"
         @change="reader.set({ mode: value($event) as ReaderMode })"
       >
-        <option v-for="m in READER_MODES" :key="m" :value="m">{{ MODE_LABELS[m] }}</option>
+        <option v-for="m in READER_MODES" :key="m" :value="m">{{ modeOptionLabel(m) }}</option>
+      </select>
+    </div>
+    <div class="row mode">
+      <label class="text" :for="id('webtoon-mode')">
+        <span>Reading mode for webtoons</span>
+        <span class="summary" data-testid="webtoon-mode-summary">
+          <template v-if="reader.prefs.detectWebtoons">
+            For titles detected as webtoons, with no mode of their own.
+          </template>
+          <template v-else>
+            Off, because webtoons aren't detected: they open in the mode for manga.
+          </template>
+        </span>
+      </label>
+      <select
+        :id="id('webtoon-mode')"
+        class="field"
+        data-pref="webtoonMode"
+        :value="reader.prefs.webtoonMode"
+        :disabled="!reader.prefs.detectWebtoons"
+        @change="reader.set({ webtoonMode: value($event) as ReaderMode })"
+      >
+        <option v-for="m in READER_MODES" :key="m" :value="m">{{ modeOptionLabel(m) }}</option>
       </select>
     </div>
     <div class="row">
@@ -89,7 +131,10 @@ const value = (e: Event) => (e.target as HTMLSelectElement).value;
     <div class="row">
       <label class="text" :for="id('strip-width')">
         <span>Strip width</span>
-        <span class="summary">Webtoon: the widest the pages get; narrower windows fit them.</span>
+        <span class="summary">
+          Long Strip: how wide the pages get; narrower windows fit them. In Long Strip (Manga), a
+          two-page spread can be wider, up to the window's width.
+        </span>
       </label>
       <select
         :id="id('strip-width')"
@@ -100,20 +145,6 @@ const value = (e: Event) => (e.target as HTMLSelectElement).value;
       >
         <option v-for="w in STRIP_WIDTHS" :key="w" :value="w">{{ stripWidthLabel(w) }}</option>
       </select>
-    </div>
-    <div class="row">
-      <label class="text" :for="id('page-gap')">
-        <span>Page gap</span>
-        <span class="summary">Webtoon: a space between pages.</span>
-      </label>
-      <input
-        :id="id('page-gap')"
-        type="checkbox"
-        class="check"
-        data-pref="pageGap"
-        :checked="reader.prefs.pageGap"
-        @change="reader.set({ pageGap: ($event.target as HTMLInputElement).checked })"
-      />
     </div>
     <div class="row">
       <label class="text" :for="id('background')">
@@ -150,6 +181,65 @@ const value = (e: Event) => (e.target as HTMLSelectElement).value;
       </select>
     </div>
     <div class="row">
+      <label class="text" :for="id('auto-scroll-speed')">
+        <span>Auto-scroll speed</span>
+        <span class="summary">Long Strip: Space starts and pauses it.</span>
+      </label>
+      <span class="range">
+        <input
+          :id="id('auto-scroll-speed')"
+          type="range"
+          data-pref="autoScrollSpeed"
+          :min="AUTO_SCROLL_SPEED.min"
+          :max="AUTO_SCROLL_SPEED.max"
+          :step="AUTO_SCROLL_SPEED.step"
+          :value="reader.prefs.autoScrollSpeed"
+          :aria-valuetext="`${reader.prefs.autoScrollSpeed} pixels per second`"
+          @input="reader.set({ autoScrollSpeed: Number(value($event)) })"
+        />
+        <span class="amount">{{ reader.prefs.autoScrollSpeed }} px/s</span>
+      </span>
+    </div>
+    <div class="row">
+      <label class="text" :for="id('page-seconds')">
+        <span>Page timer</span>
+        <span class="summary">
+          Single and Double pages: Space starts and pauses turning the page by itself.
+        </span>
+      </label>
+      <span class="range">
+        <input
+          :id="id('page-seconds')"
+          type="range"
+          data-pref="pageSeconds"
+          :min="PAGE_TIMER.min"
+          :max="PAGE_TIMER.max"
+          :step="PAGE_TIMER.step"
+          :value="reader.prefs.pageSeconds"
+          :aria-valuetext="`${reader.prefs.pageSeconds} seconds per page`"
+          @input="reader.set({ pageSeconds: Number(value($event)) })"
+        />
+        <span class="amount">{{ reader.prefs.pageSeconds }} s</span>
+      </span>
+    </div>
+    <div class="row">
+      <label class="text" :for="id('auto-next-chapter')">
+        <span>Go on into the next chapter</span>
+        <span class="summary">
+          Auto-scroll and the page timer wait a moment at a chapter's end, then open the next one.
+          Off, they stop there.
+        </span>
+      </label>
+      <input
+        :id="id('auto-next-chapter')"
+        type="checkbox"
+        class="check"
+        data-pref="autoNextChapter"
+        :checked="reader.prefs.autoNextChapter"
+        @change="reader.set({ autoNextChapter: ($event.target as HTMLInputElement).checked })"
+      />
+    </div>
+    <div class="row">
       <div class="text">
         <span>Reset</span>
         <span class="summary">These settings back to their defaults. Each manga's own stay.</span>
@@ -178,6 +268,16 @@ const value = (e: Event) => (e.target as HTMLSelectElement).value;
   border-top: 1px solid var(--color-border);
 }
 
+/* The modes' names are long: the dropdown goes below its label when they don't fit side by side. */
+.row.mode {
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.row.mode .text {
+  flex: 1 1 200px;
+}
+
 .text {
   display: grid;
   gap: 2px;
@@ -193,7 +293,26 @@ const value = (e: Event) => (e.target as HTMLSelectElement).value;
   flex: none;
 }
 
+.range {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.range input {
+  width: 120px;
+  accent-color: var(--color-accent);
+}
+
+.amount {
+  min-width: 8ch;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 .check {
+  flex: none;
   width: 18px;
   height: 18px;
   accent-color: var(--color-accent);

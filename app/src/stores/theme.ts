@@ -12,12 +12,47 @@ export type ThemeChoice = "system" | "dark" | "light";
 
 export const THEME_CHOICES: readonly ThemeChoice[] = ["system", "dark", "light"];
 
+/**
+ * `localStorage` key of the colour theme, apart from {@link THEME_KEY}: a choice made before 0.6.0 stays as it is.
+ * index.html reads it too.
+ */
+export const COLOR_THEME_KEY = "madoyomi.colorTheme";
+
+/**
+ * The colour themes, in the picker's order, each with a dark and a light version (styles/themes.css). index.html
+ * repeats the ids, because it runs before any module.
+ */
+export const COLOR_THEMES = [
+  { id: "default", name: "Default" },
+  { id: "midnight", name: "Midnight" },
+  { id: "plum", name: "Plum" },
+  { id: "lagoon", name: "Lagoon" },
+  { id: "camellia", name: "Camellia" },
+  { id: "indigo", name: "Indigo" },
+  { id: "graphite", name: "Graphite" },
+] as const;
+
+export type ColorTheme = (typeof COLOR_THEMES)[number]["id"];
+
+function isColorTheme(v: unknown): v is ColorTheme {
+  return COLOR_THEMES.some((t) => t.id === v);
+}
+
 function stored(): ThemeChoice {
   try {
     const v = localStorage.getItem(THEME_KEY);
     return v === "dark" || v === "light" ? v : "system";
   } catch {
     return "system";
+  }
+}
+
+function storedColor(): ColorTheme {
+  try {
+    const v = localStorage.getItem(COLOR_THEME_KEY);
+    return isColorTheme(v) ? v : "default";
+  } catch {
+    return "default";
   }
 }
 
@@ -28,20 +63,45 @@ export function applyTheme(choice: ThemeChoice) {
   else root.dataset.theme = choice;
 }
 
-/** The app's theme (dark and light, following Windows unless chosen), kept across sessions. */
+/** Sets `<html data-color-theme>`, which styles/themes.css reads, or removes it for the default. */
+export function applyColorTheme(theme: ColorTheme) {
+  const root = document.documentElement;
+  if (theme === "default") delete root.dataset.colorTheme;
+  else root.dataset.colorTheme = theme;
+}
+
+/** Keeps `value` under `key`, or removes the key for the default (null). */
+function keep(key: string, value: string | null) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    // storage full or disabled: kept for this session
+  }
+}
+
+/**
+ * The app's theme, kept across sessions: dark or light (following Windows unless chosen), and the colour theme, which
+ * works with either.
+ */
 export const useThemeStore = defineStore("theme", () => {
   const choice = ref<ThemeChoice>(stored());
+  const color = ref<ColorTheme>(storedColor());
 
   watch(
     choice,
     (c) => {
       applyTheme(c);
-      try {
-        if (c === "system") localStorage.removeItem(THEME_KEY);
-        else localStorage.setItem(THEME_KEY, c);
-      } catch {
-        // storage full or disabled: kept for this session
-      }
+      keep(THEME_KEY, c === "system" ? null : c);
+    },
+    { immediate: true, flush: "sync" },
+  );
+
+  watch(
+    color,
+    (c) => {
+      applyColorTheme(c);
+      keep(COLOR_THEME_KEY, c === "default" ? null : c);
     },
     { immediate: true, flush: "sync" },
   );
@@ -50,5 +110,9 @@ export const useThemeStore = defineStore("theme", () => {
     if (THEME_CHOICES.includes(next)) choice.value = next;
   }
 
-  return { choice, set };
+  function setColor(next: ColorTheme) {
+    if (isColorTheme(next)) color.value = next;
+  }
+
+  return { choice, set, color, setColor };
 });

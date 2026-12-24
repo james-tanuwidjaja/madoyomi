@@ -22,7 +22,7 @@ import { DEFAULT_LIBRARY_UPDATE_SETTINGS } from "../../composables/useLibraryUpd
 import { DEFAULT_PLAYER_SETTINGS } from "../../composables/usePlayerSettings";
 import { useBackendStore } from "../../stores/backend";
 import { AUTO_PLAY_NEXT_KEY } from "../../stores/playerPrefs";
-import { THEME_KEY } from "../../stores/theme";
+import { COLOR_THEMES, COLOR_THEME_KEY, THEME_KEY } from "../../stores/theme";
 import { makeLibraryCheck, makeSource } from "../../test/fixtures";
 import { mountView, setBackendReady } from "../../test/mountView";
 
@@ -57,6 +57,8 @@ const ops = vi.hoisted(() => ({
   fetchDownloadsFolder: vi.fn(),
   setDownloadsFolder: vi.fn(),
   fetchDiagnostics: vi.fn(),
+  fetchLocalVideoFolders: vi.fn(),
+  changeLocalVideoFolders: vi.fn(),
 }));
 vi.mock("../../api/operations", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -131,6 +133,7 @@ const themeOption = (c: string) => wrapper.find(`[data-theme-choice="${c}"]`);
 beforeEach(() => {
   localStorage.clear();
   delete html().dataset.theme;
+  delete html().dataset.colorTheme;
   pinia = createPinia();
   setActivePinia(pinia);
   queryClient = createQueryClient();
@@ -228,6 +231,7 @@ beforeEach(() => {
     change: null,
   };
   ops.fetchDownloadsFolder.mockImplementation(async () => folder);
+  ops.fetchLocalVideoFolders.mockResolvedValue([]);
   ops.fetchDiagnostics.mockResolvedValue('{"backend":{}}');
   setBackendReady();
   useBackendStore().mode = "tauri";
@@ -238,6 +242,7 @@ afterEach(() => {
   queryClient.clear();
   vi.clearAllMocks();
   delete html().dataset.theme;
+  delete html().dataset.colorTheme;
   localStorage.clear();
 });
 
@@ -269,6 +274,28 @@ describe("SettingsView", () => {
     await mountSettings();
     expect(themeOption("light").attributes("data-state")).toBe("on");
     expect(html().dataset.theme).toBe("light");
+  });
+
+  it("lists the colour themes by name, and applies and keeps the picked one", async () => {
+    localStorage.setItem(THEME_KEY, "dark");
+    await mountSettings();
+    const picker = wrapper.find('[data-testid="color-theme-picker"]');
+    expect(picker.attributes("role")).toBe("radiogroup");
+    expect(wrapper.find(`#${picker.attributes("aria-labelledby")}`).text()).toBe("Colour theme");
+    const options = picker.findAll('[role="radio"]');
+    expect(options.map((o) => o.text())).toEqual(COLOR_THEMES.map((t) => t.name));
+    const option = (id: string) => picker.find(`[data-color-choice="${id}"]`);
+    expect(option("default").attributes("aria-checked")).toBe("true");
+
+    await option("plum").trigger("click");
+    expect(option("plum").attributes("aria-checked")).toBe("true");
+    expect(html().dataset.colorTheme).toBe("plum");
+    expect(html().dataset.theme).toBe("dark");
+    expect(localStorage.getItem(COLOR_THEME_KEY)).toBe("plum");
+
+    await option("default").trigger("click");
+    expect(html().dataset.colorTheme).toBeUndefined();
+    expect(localStorage.getItem(COLOR_THEME_KEY)).toBeNull();
   });
 
   it("switches auto-play of the next episode, on by default, and keeps the choice", async () => {
@@ -535,14 +562,11 @@ describe("SettingsView: Reader settings on this device", () => {
     const prefs = wrapper.find('[data-testid="reader-prefs-card"]');
     expect(prefs.exists()).toBe(true);
     const value = (p: string) => prefs.find<HTMLSelectElement>(`[data-pref="${p}"]`).element.value;
-    expect(["mode", "direction", "fit", "stripWidth", "background", "preload"].map(value)).toEqual([
-      "paged",
-      "rtl",
-      "screen",
-      "800",
-      "dark",
-      "4",
-    ]);
+    expect(
+      ["mode", "webtoonMode", "direction", "fit", "stripWidth", "background", "preload"].map(value),
+    ).toEqual(["paged", "webtoon", "rtl", "screen", "800", "dark", "4"]);
+    const detect = prefs.find<HTMLInputElement>('[data-pref="detectWebtoons"]');
+    expect(detect.element.checked).toBe(true);
     expect(
       prefs
         .find('[data-pref="fit"]')
@@ -550,10 +574,14 @@ describe("SettingsView: Reader settings on this device", () => {
         .map((o) => o.text()),
     ).toEqual(["Fit screen", "Fit width", "Fit height", "Original size"]);
 
-    await prefs.find('[data-pref="mode"]').setValue("webtoon");
+    await prefs.find('[data-pref="mode"]').setValue("longstrip-manga");
+    await prefs.find('[data-pref="webtoonMode"]').setValue("double");
+    await detect.setValue(false);
     await prefs.find('[data-pref="stripWidth"]').setValue("0");
     expect(JSON.parse(localStorage.getItem("madoyomi.reader")!)).toMatchObject({
-      mode: "webtoon",
+      mode: "longstrip-manga",
+      webtoonMode: "double",
+      detectWebtoons: false,
       stripWidth: 0,
     });
     expect(prefs.find('[data-pref="stripWidth"] option:checked').text()).toBe("Window width");
@@ -581,6 +609,7 @@ describe("SettingsView: Updates", () => {
       "Every 24 hours",
     ]);
     const state = (id: string) => wrapper.find(`[data-testid="${id}"]`).attributes("data-state");
+    expect(state("check-on-open-switch")).toBe("unchecked");
     expect(state("skip-completed-switch")).toBe("checked");
     expect(state("skip-unseen-switch")).toBe("unchecked");
     expect(state("skip-not-started-switch")).toBe("unchecked");
@@ -593,6 +622,10 @@ describe("SettingsView: Updates", () => {
     expect(ops.setLibraryUpdateSettings).toHaveBeenLastCalledWith({ intervalHours: 12 });
     await flushPromises();
     expect(section.text()).toContain("Next check at 6:00 PM.");
+    expect(section.text()).toContain("both anime and manga, at midnight and noon.");
+    await choose("interval-select", "6");
+    expect(section.text()).toContain("at midnight, 6 AM, noon and 6 PM.");
+    await choose("interval-select", "12");
 
     await wrapper.find('[data-testid="notify-switch"]').trigger("click");
     await flushPromises();
@@ -602,6 +635,23 @@ describe("SettingsView: Updates", () => {
     expect(ops.setLibraryUpdateSettings).toHaveBeenLastCalledWith({ skipCompleted: false });
     expect(updateSettings).toMatchObject({ intervalHours: 12, notify: true, skipCompleted: false });
     expect(state("notify-switch")).toBe("checked");
+  });
+
+  it("turns the check when the app opens on by itself, whatever the schedule, and starts nothing", async () => {
+    await mountSettings();
+    const toggle = wrapper.find('[data-testid="check-on-open-switch"]');
+    const label = document.getElementById(toggle.attributes("aria-labelledby")!)!;
+    expect(label.textContent).toBe("Check when Madoyomi opens");
+    expect(label.nextElementSibling!.textContent).toContain(
+      "Starts with the next time you open it",
+    );
+
+    await toggle.trigger("click");
+    await flushPromises();
+    expect(ops.setLibraryUpdateSettings).toHaveBeenLastCalledWith({ checkOnOpen: true });
+    expect(updateSettings).toMatchObject({ checkOnOpen: true, intervalHours: 0 });
+    expect(toggle.attributes("data-state")).toBe("checked");
+    expect(el<HTMLSelectElement>("interval-select").value).toBe("0");
   });
 });
 

@@ -6,6 +6,21 @@ While pull requests come in, each change a user would notice gets a line under *
 
 ## Unreleased
 
+## 0.6.0
+
+- Colour themes (Settings → General): Midnight, Plum, Lagoon, Camellia, Indigo and Graphite, besides the default. Each has a dark and a light version, so following Windows' dark or light mode keeps working. Midnight's dark version is pure black, for OLED screens.
+- Two Long Strip modes in the reader: Long Strip (Webtoon), where pages run together, and Long Strip (Manga), with a space between pages. They replace Webtoon and its Page gap setting. If Webtoon with Page gap on was your default mode, it is now Long Strip (Manga). A manga you had set to Webtoon yourself, or one detected as a webtoon, opens without the gap until you pick another mode for it or for webtoons.
+- In Long Strip (Manga), a two-page spread is as tall as the pages around it and wider than the strip, so its text stays readable.
+- A reading mode each for manga and for webtoons (Settings → Reader), and a switch to turn off detecting webtoons automatically.
+- Read hands-free: auto-scroll in the Long Strip modes, at a speed you can change while it runs, and a page timer that turns the page in Single and Double. Space or the button in the reader's top bar starts and pauses it, and it goes on into the next chapter unless you turn that off. The screen stays on meanwhile.
+- The reader's keys changed: Space now starts and pauses auto-scroll or the page timer, and S does what Space did (the next page, or a screen down in a Long Strip; Shift+S goes back).
+- Restoring a Mihon, Komikku or Aniyomi backup can bring its extensions too: "Find extensions" in the restore dialog looks for the sources your titles need, in the repos you added and in those of the backup's you tick. Nothing from the backup is contacted, added or installed unless you pick it.
+- Restoring a backup no longer adds a repo whose signing key isn't the one in the backup any more; it tells you instead.
+- Your own video files in your library: choose their folders under Settings → Local videos, then find them in Browse → Local videos (on the anime side). They play with resume, history and watched marks like anything else, with the subtitle files next to them. Madoyomi only reads your files and never changes or deletes them.
+- Check for new episodes and chapters when Madoyomi opens (Settings → Updates, off by default). It works with the schedule on or off, and is skipped if a check finished in the last hour.
+- The schedule now checks at fixed times by your PC's clock instead of counting from the last check: every 6 hours is midnight, 6 AM, noon and 6 PM, every 12 hours is midnight and noon, and every 24 hours is midnight. A time that passed while Madoyomi was closed is still caught up once, shortly after it opens.
+- Manga extensions updated since December for the newest extension version open their titles and chapters again.
+
 ## 0.5.1
 
 - Reinstalling an extension right after uninstalling it works without restarting Madoyomi.

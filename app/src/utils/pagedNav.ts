@@ -80,7 +80,8 @@ export type KeyAction =
   | "fullscreen"
   | "escape"
   | "nextChapter"
-  | "previousChapter";
+  | "previousChapter"
+  | "autoScroll";
 
 export interface KeyLike {
   key: string;
@@ -92,9 +93,9 @@ export interface KeyLike {
 
 /**
  * The keys: the arrows follow the reading direction (→ is forward left to right, ← right to left); ↓, Page Down and
- * Space always go forward, ↑, Page Up and Shift+Space back; Home and End the first and last page; [ and ] the
- * previous and next chapter; M the toolbar, F fullscreen, Esc out. With Ctrl, Alt or the Windows key: nothing (the
- * webview's own shortcuts, and zoom later).
+ * S always go forward, Up, Page Up and Shift+S back; Home and End the first and last page; [ and ] the previous and
+ * next chapter; Space starts and pauses the page timer (auto-scroll in the strip); M the toolbar, F fullscreen, Esc
+ * out. With Ctrl, Alt or the Windows key: nothing (the webview's own shortcuts, and zoom later).
  */
 export function keyAction(e: KeyLike, direction: ReadingDirection): KeyAction | null {
   if (e.ctrlKey || e.altKey || e.metaKey) return null;
@@ -109,9 +110,12 @@ export function keyAction(e: KeyLike, direction: ReadingDirection): KeyAction | 
     case "ArrowUp":
     case "PageUp":
       return "previous";
+    case "s":
+    case "S":
+      return e.shiftKey ? "previous" : "next";
     case " ":
     case "Spacebar":
-      return e.shiftKey ? "previous" : "next";
+      return e.shiftKey ? null : "autoScroll";
     case "Home":
       return "first";
     case "End":

@@ -94,26 +94,19 @@ class RepoService(
      * Adds (or re-adds) the repo at [indexUrl] as a [kind] repo and returns its `EXTENSIONSTORE` row. The stored URL
      * is where the index resolved to (e.g. `index.min.json` → `index.pb` with [RepoIndexFormat.AUTO]).
      *
-     * [syncPrefs] = false is for upstream's own settings sync, which updates the setting itself.
+     * [syncPrefs] = false is for upstream's own settings sync, which updates the setting itself. With [expectedKey]
+     * (a backup's repo), a repo that names another signing key is refused before anything is stored or trusted.
      */
     suspend fun add(
         indexUrl: String,
         kind: ExtensionKind,
         format: RepoIndexFormat = RepoIndexFormat.AUTO,
         syncPrefs: Boolean = true,
+        expectedKey: String? = null,
     ): ResultRow {
         val row =
             mutex.withLock {
-                val fetched = fetcher.fetch(indexUrl.trim(), format, kind)
-                val mismatched = fetched.extensions.filterNot { kind.matchesPackage(it.pkg) }
-                if (mismatched.isNotEmpty()) {
-                    throw MadoyomiException(
-                        ErrorCode.REPO_TYPE_MISMATCH,
-                        "${mismatched.size} of ${fetched.extensions.size} extensions in ${fetched.indexUrl} are not " +
-                            "${kind.name.lowercase()} extensions, e.g. ${mismatched.take(3).joinToString { it.pkg }}",
-                        mapOf("indexUrl" to fetched.indexUrl, "type" to kind.name, "packages" to mismatched.take(10).map { it.pkg }),
-                    )
-                }
+                val fetched = preview(indexUrl, kind, format, expectedKey)
 
                 val storeId =
                     transaction {
@@ -168,6 +161,72 @@ class RepoService(
         if (kind == ExtensionKind.MANGA && syncPrefs) ExtensionStoreService.syncDbToPrefs()
         return row
     }
+
+    /**
+     * Reads the repo at [indexUrl] and checks it as [add] does (its packages' kind, and its key against [expectedKey]
+     * unless that is blank), without adding or trusting anything.
+     */
+    suspend fun preview(
+        indexUrl: String,
+        kind: ExtensionKind,
+        format: RepoIndexFormat = RepoIndexFormat.AUTO,
+        expectedKey: String? = null,
+    ): FetchedRepo {
+        val fetched = fetcher.fetch(indexUrl.trim(), format, kind)
+        val expected = normalizeSigningKey(expectedKey)
+        val served = fetched.meta.normalizedSigningKey()
+        if (expected != null && expected != served) {
+            throw MadoyomiException(
+                ErrorCode.SIGNATURE_CHANGED,
+                "Its signing key is ${served?.let { it.take(KEY_SHOWN) + "..." } ?: "missing"} now, not the expected " +
+                    "${expected.take(KEY_SHOWN)}..., so it isn't trusted",
+                mapOf("indexUrl" to fetched.indexUrl, "expectedKey" to expected, "signingKey" to served),
+            )
+        }
+        val mismatched = fetched.extensions.filterNot { kind.matchesPackage(it.pkg) }
+        if (mismatched.isNotEmpty()) {
+            throw MadoyomiException(
+                ErrorCode.REPO_TYPE_MISMATCH,
+                "${mismatched.size} of ${fetched.extensions.size} extensions in ${fetched.indexUrl} are not " +
+                    "${kind.name.lowercase()} extensions, e.g. ${mismatched.take(3).joinToString { it.pkg }}",
+                mapOf("indexUrl" to fetched.indexUrl, "type" to kind.name, "packages" to mismatched.take(10).map { it.pkg }),
+            )
+        }
+        return fetched
+    }
+
+    /**
+     * Lists [packages] in `EXTENSION` as the added repo [indexUrl] has them, so that installing one takes it from
+     * this repo even when another lists it too. Installed extensions are left alone. Returns the names of those the
+     * repo lists, by package.
+     */
+    suspend fun listFrom(
+        indexUrl: String,
+        kind: ExtensionKind,
+        packages: Set<String>,
+    ): Map<String, String> =
+        mutex.withLock {
+            val store =
+                transaction { storeByUrl(indexUrl)?.takeIf { it[ExtensionStoreTable.type] == kind } }
+                    ?: throw MadoyomiException(ErrorCode.NOT_FOUND, "Its repo $indexUrl isn't added", mapOf("indexUrl" to indexUrl))
+            val fetched = fetcher.fetch(indexUrl, store[ExtensionStoreTable.format], kind)
+            refreshFailure(store, fetched)?.let { throw it }
+            val listed = fetched.extensions.filter { it.pkg in packages && kind.matchesPackage(it.pkg) }
+            val installed =
+                transaction {
+                    ExtensionTable
+                        .selectAll()
+                        .where { (ExtensionTable.type eq kind) and (ExtensionTable.isInstalled eq true) }
+                        .map { it[ExtensionTable.pkgName] }
+                        .toSet()
+                }
+            ExtensionsList.updateExtensionDatabase(
+                listed.filter { it.pkg !in installed }.map { it.toExtensionInfo(indexUrl) },
+                kind,
+                prune = false,
+            )
+            listed.associate { it.pkg to it.name }
+        }
 
     /** Removes the repo stored under [indexUrl] and returns its row as it was. */
     suspend fun remove(indexUrl: String): ResultRow {
@@ -410,8 +469,31 @@ class RepoService(
 
     companion object {
         private const val MAX_ERROR_LENGTH = 2000
+        private const val KEY_SHOWN = 16
 
         /** The service on the app's network stack. */
         val default by lazy { RepoService(RepoIndexFetcher.network) }
+
+        /**
+         * The [stores] row (`EXTENSIONSTORE`) of the [kind] repo at [indexUrl], or null, without asking the network: the
+         * same URL, or the same folder with the same [signingKey], since the stored URL is where the index resolved to
+         * (`index.min.json` is stored as `repo.json` or `index.pb`). The key alone isn't enough: repos can share one.
+         */
+        fun findAdded(
+            stores: List<ResultRow>,
+            indexUrl: String,
+            kind: ExtensionKind,
+            signingKey: String?,
+        ): ResultRow? {
+            val key = normalizeSigningKey(signingKey)
+            val ofKind = stores.filter { it[ExtensionStoreTable.type] == kind }
+            return ofKind.firstOrNull { it[ExtensionStoreTable.indexUrl] == indexUrl }
+                ?: ofKind.firstOrNull {
+                    key != null && folderOf(it[ExtensionStoreTable.indexUrl]) == folderOf(indexUrl) &&
+                        normalizeSigningKey(it[ExtensionStoreTable.signingKey]) == key
+                }
+        }
+
+        private fun folderOf(url: String) = url.substringBefore('?').substringBeforeLast('/')
     }
 }

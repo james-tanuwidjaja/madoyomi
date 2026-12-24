@@ -44,6 +44,7 @@ export const SERVER_ERROR_CODES = [
   "PLAYER_NOT_FOUND",
   "PLAYER_FAILED",
   "DOWNLOADS_UNREACHABLE",
+  "LOCAL_VIDEOS_UNREACHABLE",
   "BAD_REQUEST",
   "UNAUTHORIZED",
   "FORBIDDEN",
@@ -190,6 +191,21 @@ export interface SourceBase {
 
 /** Upstream's built-in Local source (manga): its fake extension has no signature, but it is always usable. */
 export const LOCAL_SOURCE_ID = "0";
+
+/**
+ * Madoyomi's built-in "Local videos" source (anime, `madoyomi.core.local.LocalVideoSource`): the user's own video files,
+ * in the folders chosen in Settings. Its episodes play from their files, and there is nothing to download.
+ */
+export const LOCAL_VIDEOS_SOURCE_ID = "1883143175514989321";
+
+/** A chosen folder of the user's own videos (`localVideoFolders`). */
+export interface LocalVideoFolder {
+  /** What its titles are stored under; it stays when the folder is changed. */
+  key: string;
+  path: string;
+  /** False when the folder isn't there (an unplugged drive). */
+  reachable: boolean;
+}
 
 export interface Source extends SourceBase {
   kind: MediaKind;
@@ -900,7 +916,7 @@ export interface LibraryCheckEntry {
  */
 export interface LibraryCheck {
   running: boolean;
-  trigger: "MANUAL" | "SCHEDULED" | null;
+  trigger: "MANUAL" | "SCHEDULED" | "APP_OPENED" | null;
   startedAt: LongString;
   finishedAt: LongString;
   total: number;
@@ -921,8 +937,10 @@ export interface LibraryCheck {
 
 /** Settings → Updates, kept by the backend for both kinds. */
 export interface LibraryUpdateSettings {
-  /** Hours between scheduled checks; 0: off. */
+  /** Hours between scheduled checks, at fixed times from midnight; 0: off. */
   intervalHours: 0 | 6 | 12 | 24;
+  /** Check when the app opens, unless a check finished in the last hour. */
+  checkOnOpen: boolean;
   skipCompleted: boolean;
   /** Skip entries with unwatched episodes or unread chapters. */
   skipUnseen: boolean;
@@ -1131,6 +1149,52 @@ export interface BackupSourceReport {
   entries: number;
   /** The backup's extension that provides it, if any. */
   extension: string | null;
+  /** Part of the app the backup came from (its local files, its merged entries): no extension provides it. */
+  builtIn: boolean;
+}
+
+/** A repo the extension search read: one added here, or one of the backup's that was picked. */
+export interface BackupSearchedRepo {
+  indexUrl: string;
+  kind: ExtensionKind;
+  name: string;
+  /** The key the repo names now; null when it names none or couldn't be read. */
+  signingKey: string | null;
+  added: boolean;
+  /** Why it couldn't be used: it didn't answer, or it names another signing key than the backup. */
+  error: string | null;
+  /** Extensions it lists without saying which sources they have: those can't be matched. */
+  extensionsWithoutSources: number;
+}
+
+/** An extension that has sources the backup's entries need. */
+export interface BackupExtensionMatch {
+  pkgName: string;
+  kind: ExtensionKind;
+  name: string;
+  versionName: string;
+  /** The `indexUrl` of the repo it comes from, which has to be added to install it. */
+  repoUrl: string;
+  repoName: string;
+  repoAdded: boolean;
+  /** Its repo's signing key is trusted here, or will be once the repo is added. */
+  trusted: boolean;
+  sources: Pick<BackupSourceReport, "id" | "name" | "entries">[];
+}
+
+export interface BackupUnmatchedSource {
+  id: LongString;
+  kind: ExtensionKind;
+  reason: "NOT_LISTED" | "NOT_IN_INSTALLED";
+  /** The installed extension that should have it, for NOT_IN_INSTALLED. */
+  extension: string | null;
+}
+
+/** The extensions found for a backup's sources (`findMadoyomiBackupExtensions`). */
+export interface BackupExtensionSearch {
+  repos: BackupSearchedRepo[];
+  matches: BackupExtensionMatch[];
+  unmatched: BackupUnmatchedSource[];
 }
 
 /** What a backup file holds, checked against this install (`validateMadoyomiBackup`). */
@@ -1185,7 +1249,7 @@ export interface RestoreStatus {
   finishedAt: number;
 }
 
-/** What to restore; only the repos, certificates and extensions listed are added, trusted or installed. */
+/** What to restore; only the repos, certificates, extensions and matches listed are added, trusted or installed. */
 export interface RestoreRequest {
   name: string;
   mode: RestoreMode;
@@ -1194,4 +1258,6 @@ export interface RestoreRequest {
   repos: string[];
   certificates: string[];
   extensions: string[];
+  /** Extensions found for a `.tachibk`'s sources, each installed from the repo it was found in. */
+  matches: Pick<BackupExtensionMatch, "pkgName" | "kind" | "repoUrl">[];
 }

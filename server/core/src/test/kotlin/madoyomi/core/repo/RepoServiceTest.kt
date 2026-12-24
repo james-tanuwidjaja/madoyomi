@@ -282,6 +282,97 @@ class RepoServiceTest {
         transaction { assertEquals(0, ExtensionStoreTable.selectAll().count()) }
     }
 
+    // --- a backup's repos ---
+
+    @Test
+    fun `a repo that names another key than expected is refused before anything is written`() {
+        mangaLegacyRoutes()
+        val e = failure { run { add(MANGA_LIST, ExtensionKind.MANGA, expectedKey = OTHER_KEY) } }
+        assertEquals(ErrorCode.SIGNATURE_CHANGED, e.code)
+        transaction { assertEquals(0, ExtensionStoreTable.selectAll().count()) }
+        assertTrue(extensions().isEmpty())
+        assertTrue(trust().isEmpty())
+        assertTrue(serverConfig.extensionStores.value.isEmpty())
+
+        mangaLegacyRoutes(key = "")
+        assertEquals(
+            ErrorCode.SIGNATURE_CHANGED,
+            failure { run { add(MANGA_LIST, ExtensionKind.MANGA, expectedKey = KEIYOUSHI_KEY) } }.code,
+            "a repo that dropped its key",
+        )
+
+        // the same key, written as a fingerprint
+        mangaLegacyRoutes()
+        val fingerprint = KEIYOUSHI_KEY.uppercase().chunked(2).joinToString(":")
+        run { add(MANGA_LIST, ExtensionKind.MANGA, expectedKey = fingerprint) }
+        assertEquals(setOf(KEIYOUSHI_KEY), trust().keys)
+    }
+
+    @Test
+    fun `a preview reads a repo and writes nothing`() {
+        http.routes += RepoFixtures.yuzonoRoutes()
+        val fetched = run { preview(YUZONO_LIST, ExtensionKind.ANIME, expectedKey = YUZONO_KEY) }
+        assertEquals(YUZONO_PB, fetched.indexUrl)
+        assertEquals(YUZONO_PKGS, fetched.extensions.map { it.pkg })
+        assertEquals(ErrorCode.REPO_TYPE_MISMATCH, failure { run { preview(YUZONO_LIST, ExtensionKind.MANGA) } }.code)
+        transaction { assertEquals(0, ExtensionStoreTable.selectAll().count()) }
+        assertTrue(extensions().isEmpty())
+        assertTrue(trust().isEmpty())
+    }
+
+    @Test
+    fun `listFrom takes an extension from the repo asked for, and leaves an installed one alone`() {
+        http.routes += RepoFixtures.yuzonoRoutes()
+        anime2Routes()
+        run { add(YUZONO_LIST, ExtensionKind.ANIME) }
+        run { add(ANIME2_LIST, ExtensionKind.ANIME) }
+        assertEquals(ANIME2_REPO, extensions().getValue(ONSEN)[ExtensionTable.storeIndexUrl])
+
+        val names = run { listFrom(YUZONO_PB, ExtensionKind.ANIME, setOf(ONSEN, "not.animeextension.listed")) }
+        assertEquals(setOf(ONSEN), names.keys)
+        assertEquals(YUZONO_PB, extensions().getValue(ONSEN)[ExtensionTable.storeIndexUrl])
+        assertEquals(5, extensions(ExtensionKind.ANIME).size, "nothing is pruned")
+
+        setExtension(ONSEN)
+        run { listFrom(ANIME2_REPO, ExtensionKind.ANIME, setOf(ONSEN)) }
+        assertEquals(YUZONO_PB, extensions().getValue(ONSEN)[ExtensionTable.storeIndexUrl])
+
+        assertEquals(
+            ErrorCode.NOT_FOUND,
+            failure { run { listFrom("https://example.org/not-added/repo.json", ExtensionKind.ANIME, setOf(ONSEN)) } }.code,
+        )
+        // an added repo that changed its key since
+        http.routes[ANIME2_REPO] =
+            http.routes
+                .getValue(ANIME2_REPO)
+                .decodeToString()
+                .replace(OTHER_KEY, YUZONO_KEY)
+                .toByteArray()
+        assertEquals(
+            ErrorCode.REPO_FETCH_FAILED,
+            failure { run { listFrom(ANIME2_REPO, ExtensionKind.ANIME, setOf(MISSAV)) } }.code,
+        )
+    }
+
+    @Test
+    fun `an added repo is recognised by its URL, or its folder and key, never by its key alone`() {
+        mangaLegacyRoutes()
+        run { add(MANGA_LIST, ExtensionKind.MANGA) }
+        val stores = transaction { ExtensionStoreTable.selectAll().toList() }
+
+        fun added(
+            url: String,
+            kind: ExtensionKind = ExtensionKind.MANGA,
+            key: String? = KEIYOUSHI_KEY,
+        ) = RepoService.findAdded(stores, url, kind, key) != null
+        assertTrue(added(MANGA_REPO, key = null))
+        assertTrue(added(MANGA_LIST), "stored as repo.json")
+        assertFalse(added(MANGA_LIST, key = OTHER_KEY))
+        assertFalse(added(MANGA_LIST, key = ""))
+        assertFalse(added(MANGA_LIST, kind = ExtensionKind.ANIME))
+        assertFalse(added("https://example.org/another-repo/index.min.json"), "the same key elsewhere is another repo")
+    }
+
     // --- refresh ---
 
     @Test

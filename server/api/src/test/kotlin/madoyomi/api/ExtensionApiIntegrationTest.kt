@@ -18,6 +18,7 @@ import madoyomi.core.extension.ExtensionLifecycleTest
 import madoyomi.core.extension.ExtensionUnloader
 import madoyomi.core.extension.TestApks
 import madoyomi.core.extension.TestRepo
+import madoyomi.core.local.LocalVideoSource
 import madoyomi.core.repo.ListingSource
 import madoyomi.core.repo.RepoService
 import madoyomi.exthost.ExtensionKind
@@ -393,7 +394,8 @@ class ExtensionApiIntegrationTest : ApiGraphQLTest() {
         updateExtension(apk.pkg, "uninstall").assertNoErrors()
 
         assertEquals(0L, transaction { AnimeSourceTable.selectAll().count() })
-        assertEquals(0, graphql("{ animeSources { totalCount } }").dataPath("animeSources", "totalCount"))
+        val left = graphql("{ animeSources { nodes { id } } }").assertNoErrors().dataPath("animeSources", "nodes")
+        assertEquals(listOf(mapOf("id" to "${LocalVideoSource.ID}")), left, "only the built-in local videos are left")
         assertFalse(ExtensionFiles.pkgDir(ExtensionKind.ANIME, apk.pkg).exists())
     }
 }

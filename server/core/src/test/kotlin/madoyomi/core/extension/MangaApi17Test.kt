@@ -18,6 +18,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 /**
  * The tachiyomix 1.7 members of the manga source API that extensions rebuilt against it use: what they keep in the
@@ -57,6 +58,53 @@ class MangaApi17Test {
     }
 
     @Test
+    fun `number is kept in chapter_number, both ways`() {
+        val chapter = SChapter.create()
+        assertEquals("nan", chapter.number)
+
+        val numbers = mapOf("12" to 12f, "1.5" to 1.5f, "1a" to 1.1f, "10.5b" to 10.5f, "0" to 0f, "-2" to -2f)
+        numbers.forEach { (text, value) ->
+            chapter.number = text
+            assertEquals(value, chapter.chapter_number, text)
+        }
+        // no number: -1, so it is read from the chapter's name
+        listOf(null, "", "nan", "one").forEach { text ->
+            chapter.chapter_number = 3f
+            chapter.number = text
+            assertEquals(-1f, chapter.chapter_number, "$text")
+        }
+
+        chapter.chapter_number = 7f
+        assertEquals("7", chapter.number)
+        chapter.chapter_number = 100.25f
+        assertEquals("100.25", chapter.number)
+        chapter.chapter_number = Float.NaN
+        assertEquals("nan", chapter.number)
+    }
+
+    @Test
+    fun `a chapter keeps its volume, language, access, note and counts`() {
+        val chapter = SChapter.create()
+        assertEquals("nan", chapter.volume)
+        assertNull(chapter.language)
+        assertEquals(SChapter.ContentAccess.Open, chapter.contentAccess)
+        assertNull(chapter.note)
+        assertEquals(SChapter.Stats(), chapter.stats)
+
+        val unlockAt = Instant.fromEpochSeconds(1_800_000_000)
+        chapter.volume = "2"
+        chapter.language = "en"
+        chapter.contentAccess = SChapter.ContentAccess.Scheduled(unlockAt)
+        chapter.note = "Free soon"
+        chapter.stats = SChapter.Stats(views = 10, likes = 2)
+        assertEquals("2", chapter.volume)
+        assertEquals("en", chapter.language)
+        assertEquals(SChapter.ContentAccess.Scheduled(unlockAt), chapter.contentAccess)
+        assertEquals("Free soon", chapter.note)
+        assertEquals(SChapter.Stats(10, 2), chapter.stats)
+    }
+
+    @Test
     fun `genres are kept in genre, both ways`() {
         val manga = SManga.create()
         assertEquals(emptyList(), manga.genres)
@@ -93,6 +141,41 @@ class MangaApi17Test {
         assertEquals(SManga.ReadingMode.LongStrip, copy.readingMode)
     }
 
+    @Test
+    fun `a manga keeps its other titles, languages, rating, links, information and counts, and copy keeps them`() {
+        val manga =
+            SManga.create().apply {
+                url = "/m/3"
+                title = "C"
+            }
+        assertEquals(emptyList(), manga.altTitles)
+        assertNull(manga.language)
+        assertNull(manga.originalLanguage)
+        assertNull(manga.rating)
+        assertEquals(emptyList(), manga.externalLinks)
+        assertEquals(emptyList(), manga.extraInfo)
+        assertEquals(SManga.Stats(), manga.stats)
+
+        manga.altTitles = listOf("C2")
+        manga.language = "en"
+        manga.originalLanguage = "ja"
+        manga.rating = SManga.Rating(87, 120)
+        manga.externalLinks = listOf(SManga.ExternalLink("Official site", "https://example.com/c"))
+        manga.extraInfo = listOf(SManga.ExtraInfo("Format", "One-shot"))
+        manga.stats = SManga.Stats(views = 5, followers = 1)
+
+        val copy = manga.copy()
+        assertEquals(listOf("C2"), copy.altTitles)
+        assertEquals("en", copy.language)
+        assertEquals("ja", copy.originalLanguage)
+        assertEquals(87, copy.rating?.score)
+        assertEquals(120, copy.rating?.votes)
+        assertEquals("https://example.com/c", copy.externalLinks.single().url)
+        assertNull(copy.externalLinks.single().language)
+        assertEquals("One-shot", copy.extraInfo.single().value)
+        assertEquals(SManga.Stats(5, null, 1), copy.stats)
+    }
+
     @Suppress("ktlint:standard:property-naming") // SManga's own snake_case names
     @Test
     fun `an extension's own 1_6 SManga class gets the defaults`() {
@@ -116,6 +199,10 @@ class MangaApi17Test {
         assertNull(own.contentRating)
         assertEquals(emptyMap(), own.trackers)
         assertNull(own.readingMode)
+        own.rating = SManga.Rating(50)
+        assertNull(own.rating)
+        assertEquals(emptyList(), own.altTitles)
+        assertEquals(SManga.Stats(), own.stats)
     }
 
     @Test

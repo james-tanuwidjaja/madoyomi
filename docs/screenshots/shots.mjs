@@ -139,7 +139,7 @@ export const shots = [
     setup: (page) =>
       page.waitForFunction(
         () =>
-          document.querySelectorAll("[data-testid=search-row]").length === 2 &&
+          document.querySelectorAll("[data-testid=search-row]").length === 3 &&
           !document.querySelector("[data-testid=search-row][data-state=loading]"),
       ),
   },
@@ -305,6 +305,19 @@ export const shots = [
     },
     settle: 600,
   },
+  {
+    name: "settings-local-videos",
+    path: "/settings",
+    storage: anime,
+    ready: "[data-testid=video-folder]",
+    clip: settingsSection("local-videos"),
+  },
+  {
+    name: "local-videos",
+    path: "/browse/1883143175514989321",
+    storage: anime,
+    ready: "[data-testid=results]",
+  },
 
   // Downloads
   {
@@ -354,6 +367,22 @@ export const shots = [
         .waitFor({ state: "detached" })
         .catch(() => {});
     },
+  },
+
+  {
+    name: "backup-extensions",
+    path: "/settings",
+    storage: anime,
+    state: { tachibk: true },
+    viewport: { width: 1280, height: 1240 },
+    ready: "section[aria-labelledby=settings-backup]",
+    setup: async (page) => {
+      await page.getByRole("button", { name: "Restore\u2026", exact: true }).first().click();
+      await page.getByRole("checkbox", { name: "Sample Manga Repo" }).check();
+      await page.getByRole("button", { name: "Find extensions" }).click();
+      await page.getByRole("checkbox", { name: "Test Comics" }).check();
+    },
+    clip: (page) => page.getByTestId("restore-dialog").boundingBox(),
   },
 
   // App updates and data

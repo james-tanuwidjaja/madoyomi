@@ -5,15 +5,21 @@ import type { QueryClient } from "@tanstack/vue-query";
 
 import { createQueryClient } from "../../api/realtime";
 import { ApiError } from "../../api/client";
-import type { Filter, Source } from "../../api/types";
+import {
+  LOCAL_VIDEOS_SOURCE_ID,
+  type Filter,
+  type LocalVideoFolder,
+  type Source,
+} from "../../api/types";
 import { serverFixtureFilters } from "../../test/filterFixtures";
-import { makePage, makeSource } from "../../test/fixtures";
+import { makeLocalVideos, makePage, makeSource } from "../../test/fixtures";
 import { mountView, setBackendReady } from "../../test/mountView";
 
 const ops = vi.hoisted(() => ({
   fetchSources: vi.fn(),
   fetchSourceFilters: vi.fn(),
   browseSource: vi.fn(),
+  fetchLocalVideoFolders: vi.fn(),
 }));
 
 vi.mock("../../api/operations", async (importOriginal) => ({
@@ -366,5 +372,61 @@ describe("SourceView", () => {
     await mountSource();
     await search("x");
     expect(lastBrowse()).toMatchObject({ query: "x", filters: undefined });
+  });
+
+  describe("local videos", () => {
+    const videos: LocalVideoFolder = { key: "Videos", path: "D:\\Videos", reachable: true };
+    const gone: LocalVideoFolder = { key: "More", path: "F:\\More", reachable: false };
+
+    beforeEach(() => {
+      sources = [makeLocalVideos()];
+      ops.fetchLocalVideoFolders.mockResolvedValue([videos]);
+    });
+
+    it("reads the folders again with Refresh and on each visit, and their filters with them", async () => {
+      await mountSource(LOCAL_VIDEOS_SOURCE_ID);
+      expect(cards()).toHaveLength(20);
+      expect(wrapper.text()).toContain("Your own video files");
+      expect(wrapper.find('[data-tab="POPULAR"]').text()).toBe("All");
+      expect(wrapper.find('[data-tab="LATEST"]').text()).toBe("Newest");
+      expect(wrapper.find('[data-testid="folders-gone"]').exists()).toBe(false);
+      const browsed = ops.browseSource.mock.calls.length;
+      const filtered = ops.fetchSourceFilters.mock.calls.length;
+
+      await wrapper.find('[data-action="refresh"]').trigger("click");
+      await flushPromises();
+      expect(ops.browseSource.mock.calls.length).toBeGreaterThan(browsed);
+      expect(ops.fetchSourceFilters.mock.calls.length).toBeGreaterThan(filtered);
+
+      wrapper.unmount();
+      const before = ops.browseSource.mock.calls.length;
+      await mountSource(LOCAL_VIDEOS_SOURCE_ID);
+      expect(ops.browseSource.mock.calls.length).toBeGreaterThan(before);
+    });
+
+    it("points to Settings while no folder is chosen", async () => {
+      ops.fetchLocalVideoFolders.mockResolvedValue([]);
+      ops.browseSource.mockResolvedValue(makePage(0, 0, false));
+      await mountSource(LOCAL_VIDEOS_SOURCE_ID);
+      const empty = wrapper.find('[data-testid="no-folders"]');
+      expect(empty.find("a").attributes("href")).toBe("/settings#settings-local-videos");
+      expect(wrapper.find('[data-testid="results-empty"]').exists()).toBe(false);
+    });
+
+    it("names a folder that is out of reach, and shows the others", async () => {
+      ops.fetchLocalVideoFolders.mockResolvedValue([videos, gone]);
+      await mountSource(LOCAL_VIDEOS_SOURCE_ID);
+      const note = wrapper.find('[data-testid="folders-gone"]').text();
+      expect(note).toContain("F:\\More");
+      expect(note).not.toContain("D:\\Videos");
+      expect(cards()).toHaveLength(20);
+    });
+
+    it("asks for no folders on another source, which has no Refresh", async () => {
+      sources = [aspenanime];
+      await mountSource();
+      expect(ops.fetchLocalVideoFolders).not.toHaveBeenCalled();
+      expect(wrapper.find('[data-action="refresh"]').exists()).toBe(false);
+    });
   });
 });

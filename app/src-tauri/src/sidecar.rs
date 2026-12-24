@@ -34,6 +34,9 @@
 //! in the same job and dies with the app too. The shell only tells the backend where mpv and its config dir are
 //! (`MADOYOMI_MPV`, `MADOYOMI_PLAYER_DIR`; see [`resolve_player`]), and which window mpv may draw into when
 //! episodes play in the Madoyomi window (`MADOYOMI_VIDEO_WID`, the handle of src/video_host.rs's window).
+//!
+//! The backend can check the library when the user opens the app. Only the shell can tell that from the restart of a
+//! crashed backend, so it sets [`APP_OPENED`] until a run has been healthy (see [`still_opening`]).
 
 use serde::Serialize;
 use std::fs::{self, File, OpenOptions};
@@ -50,6 +53,8 @@ use tauri::{AppHandle, Emitter, Manager};
 pub const STATUS_EVENT: &str = "backend-status";
 
 const PORT_PREFIX: &str = "MADOYOMI_PORT=";
+/// `1` in the backend's environment when the user opened the app, unset for a restart.
+const APP_OPENED: &str = "MADOYOMI_APP_OPENED";
 /// After this long without a port, the status says `slow`, and the UI explains that a busy machine takes longer.
 const SLOW_AFTER: Duration = Duration::from_secs(30);
 /// A live backend that hasn't printed its port after this long is killed, and the start counts as failed.
@@ -522,11 +527,13 @@ enum Decision {
 fn supervise(shared: &Shared, launch: &Launch, token: &str, group: &ProcessGroup) {
     let mut failures = 0u32;
     let mut crashes = Crashes::default();
+    let mut opening = true;
     loop {
-        let failure = match run_once(shared, launch, token, group, failures + 1) {
+        let failure = match run_once(shared, launch, token, group, failures + 1, opening) {
             Outcome::Shutdown => return,
             Outcome::Failed(failure) => failure,
         };
+        opening = still_opening(opening, &failure);
         if shared.shutting_down() {
             return;
         }
@@ -587,6 +594,21 @@ fn supervise(shared: &Shared, launch: &Launch, token: &str, group: &ProcessGroup
     }
 }
 
+/// Whether the next start still counts as the user opening the app: until a run has been healthy, so a first start
+/// that failed doesn't use it up, and a crash later doesn't bring it back.
+fn still_opening(opening: bool, failure: &Failure) -> bool {
+    opening && failure.healthy_for.is_none()
+}
+
+/// Tells the backend whether this start is the user opening the app. The shell's own environment doesn't count.
+fn set_app_opened(cmd: &mut Command, opening: bool) {
+    if opening {
+        cmd.env(APP_OPENED, "1");
+    } else {
+        cmd.env_remove(APP_OPENED);
+    }
+}
+
 /// When the backend crashed, to count the crashes of the last [`CRASH_WINDOW`].
 #[derive(Default)]
 struct Crashes {
@@ -621,6 +643,7 @@ fn run_once(
     token: &str,
     group: &ProcessGroup,
     attempt: u32,
+    opening: bool,
 ) -> Outcome {
     shared.signal.lock().unwrap().retry = false;
     let started = Instant::now();
@@ -682,6 +705,7 @@ fn run_once(
     if let Some(wid) = &launch.video_wid {
         cmd.env("MADOYOMI_VIDEO_WID", wid);
     }
+    set_app_opened(&mut cmd, opening);
     shared.log.shell(&format!(
         "start attempt {attempt}: {} -jar {} --data-dir {}",
         java.display(),
@@ -1633,6 +1657,33 @@ mod tests {
             next_after_failure(4, Some(Duration::from_secs(5))).1,
             Decision::GiveUp
         );
+    }
+
+    #[test]
+    fn only_the_first_healthy_run_counts_as_opening_the_app() {
+        let failed = Failure::new("exited while starting".into());
+        let crashed = Failure {
+            healthy_for: Some(Duration::from_secs(5)),
+            ..Failure::new("exited".into())
+        };
+        // Starts that never got healthy: the user is still waiting for the app to open.
+        assert!(still_opening(true, &failed));
+        // Healthy once: every later start is a restart, also one after a failed restart.
+        assert!(!still_opening(true, &crashed));
+        assert!(!still_opening(false, &failed));
+    }
+
+    #[test]
+    fn the_backend_is_told_when_the_app_was_opened() {
+        let mut cmd = Command::new("java");
+        set_app_opened(&mut cmd, true);
+        let envs: Vec<_> = cmd.get_envs().collect();
+        assert_eq!(envs, [(APP_OPENED.as_ref(), Some("1".as_ref()))]);
+        // Removed, not only left out: the shell's own environment is inherited.
+        let mut cmd = Command::new("java");
+        set_app_opened(&mut cmd, false);
+        let envs: Vec<_> = cmd.get_envs().collect();
+        assert_eq!(envs, [(APP_OPENED.as_ref(), None)]);
     }
 
     const HEALTH_BODY: &str =

@@ -18,8 +18,19 @@ class SChapterImpl : SChapter {
 
     override var memo: JsonObject = JsonObject.EMPTY
 
-    // Madoyomi: tachiyomix 1.7's members (SChapter); scanlators stays backed by scanlator, SChapter's default.
+    // Madoyomi: tachiyomix 1.7's members (SChapter); number and scanlators stay backed by chapter_number and scanlator,
+    // SChapter's defaults.
     override var thumbnail: SChapter.Thumbnail? = null
 
     override var hasMusic: Boolean = false
+
+    override var volume: String? = "nan"
+
+    override var language: String? = null
+
+    override var contentAccess: SChapter.ContentAccess = SChapter.ContentAccess.Open
+
+    override var note: String? = null
+
+    override var stats: SChapter.Stats = SChapter.Stats()
 }

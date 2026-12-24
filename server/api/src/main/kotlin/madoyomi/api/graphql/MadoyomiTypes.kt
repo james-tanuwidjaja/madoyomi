@@ -10,7 +10,9 @@ import com.expediagroup.graphql.generator.annotations.GraphQLIgnore
 import com.expediagroup.graphql.server.extensions.getValueFromDataLoader
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
+import eu.kanade.tachiyomi.source.local.LocalSource
 import graphql.schema.DataFetchingEnvironment
+import madoyomi.core.MadoyomiBuildInfo
 import madoyomi.core.anime.AnimeFilters
 import madoyomi.core.anime.AnimeSourceAccess
 import madoyomi.core.anime.AnimeSourceCalls
@@ -22,6 +24,7 @@ import madoyomi.core.extension.ExtensionInstallProgress
 import madoyomi.core.extension.InstallState
 import madoyomi.core.extension.SignatureTrustOrigin
 import madoyomi.core.extension.TrustedSignatureTable
+import madoyomi.core.local.LocalVideoSource
 import madoyomi.core.repo.RepoRefreshResult
 import madoyomi.exthost.ExtensionKind
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -101,7 +104,52 @@ class AnimeSourceType(
 
     companion object {
         /** The source [id] with its extension, or null if there is no `ANIME_SOURCE` row. */
-        fun find(id: Long): AnimeSourceType? =
+        fun find(id: Long): AnimeSourceType? = if (id == LocalVideoSource.ID) localVideos() else row(id)
+
+        /**
+         * The user's own videos ([LocalVideoSource]), which no extension provides and so no table lists. The app gets an
+         * extension with it all the same, as for upstream's local manga: one that isn't among `extensions` and can't be
+         * uninstalled.
+         */
+        fun localVideos(): AnimeSourceType {
+            // upstream's local manga has the icon
+            val icon = Extension.proxyExtensionIconUrl(LocalSource::class.java.`package`.name)
+            return AnimeSourceType(
+                id = LocalVideoSource.ID,
+                name = LocalVideoSource.NAME,
+                lang = LocalVideoSource.LANG,
+                contentWarning = ContentWarning.SAFE,
+                baseUrl = null,
+                iconUrl = icon,
+                extension =
+                    ExtensionType(
+                        storeIndexUrl = null,
+                        repo = null,
+                        apkName = null,
+                        iconUrl = icon,
+                        name = LocalVideoSource.NAME,
+                        pkgName = LocalVideoSource.PACKAGE,
+                        apkUrl = null,
+                        jarUrl = null,
+                        extensionLib = null,
+                        versionName = MadoyomiBuildInfo.version,
+                        versionCode = 0,
+                        versionCodeLong = 0,
+                        lang = LocalVideoSource.LANG,
+                        isNsfw = false,
+                        contentWarning = ContentWarning.SAFE,
+                        isInstalled = true,
+                        hasUpdate = false,
+                        isObsolete = false,
+                        type = ExtensionKind.ANIME,
+                        signatureHash = null,
+                        isLoaded = true,
+                        isTorrent = false,
+                    ),
+            )
+        }
+
+        private fun row(id: Long): AnimeSourceType? =
             dbTransaction {
                 AnimeSourceTable
                     .innerJoin(ExtensionTable)

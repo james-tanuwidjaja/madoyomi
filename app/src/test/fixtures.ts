@@ -1,3 +1,4 @@
+import { LOCAL_VIDEOS_SOURCE_ID } from "../api/types";
 import type {
   Anime,
   Chapter,
@@ -92,6 +93,23 @@ export function makeSource(overrides: Partial<Source> = {}): Source {
     },
     ...overrides,
   };
+}
+
+/** The built-in Local videos source, as the backend lists it. */
+export function makeLocalVideos(): Source {
+  return makeSource({
+    id: LOCAL_VIDEOS_SOURCE_ID,
+    name: "Local videos",
+    lang: "localsourcelang",
+    iconUrl: "",
+    baseUrl: null,
+    extension: {
+      pkgName: "madoyomi.core.local",
+      name: "Local videos",
+      isTrusted: false,
+      isLoaded: true,
+    },
+  });
 }
 
 /** One browse page of `n` cards with ids from `from`. */

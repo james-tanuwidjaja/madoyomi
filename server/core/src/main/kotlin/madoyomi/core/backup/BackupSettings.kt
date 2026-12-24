@@ -151,7 +151,7 @@ object BackupSettingsStore {
 
 /**
  * The scheduled backup: every [BackupSettings.intervalHours] (off by default), counted from the anchor kept in the
- * settings file as the library update schedule is ([madoyomi.core.library.LibraryUpdateScheduler]); one that came due
+ * settings file (the library update check runs at clock times instead); one that came due
  * while the app was closed runs [startupDelayMs] after the start. Each run writes `Madoyomi_auto_<date>` and prunes
  * the scheduled ones beyond [BackupSettings.keep]. `MADOYOMI_BACKUP_INTERVAL_SECONDS` (env) or
  * `madoyomi.backupIntervalSeconds` replaces the interval while the schedule is on, for live checks.

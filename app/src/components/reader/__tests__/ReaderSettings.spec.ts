@@ -39,15 +39,16 @@ describe("ReaderSettings", () => {
     expect(wrapper.find("h2").text()).toBe("Reader settings");
     expect(wrapper.text()).toContain("Osora");
     expect(wrapper.find('[data-testid="mode-origin"]').text()).toBe(
-      "Webtoon · From the source (Webtoons.com)",
+      "Long Strip (Webtoon) \u00b7 Detected as a webtoon from the source (Webtoons.com)",
     );
     const mode = wrapper.find<HTMLSelectElement>('[data-manga-pref="mode"]');
     expect(mode.element.value).toBe("");
     expect(mode.findAll("option").map((o) => o.text())).toEqual([
-      "Default (Webtoon)",
+      "Default: Long Strip (Webtoon)",
       "Single",
       "Double",
-      "Webtoon",
+      "Long Strip (Webtoon): pages run together",
+      "Long Strip (Manga): a space between pages",
     ]);
     expect(wrapper.find('[data-action="reset-manga-prefs"]').attributes("disabled")).toBeDefined();
     // the close button has the focus, so Esc and Tab work from the start
@@ -81,23 +82,52 @@ describe("ReaderSettings", () => {
     await wrapper.find('[data-pref="direction"]').setValue("ltr");
     await wrapper.find('[data-pref="fit"]').setValue("height");
     await wrapper.find('[data-pref="stripWidth"]').setValue("1200");
-    await wrapper.find('[data-pref="pageGap"]').setValue(true);
+    await wrapper.find('[data-pref="webtoonMode"]').setValue("longstrip-manga");
+    await wrapper.find('[data-pref="detectWebtoons"]').setValue(false);
     await wrapper.find('[data-pref="background"]').setValue("gray");
     await wrapper.find('[data-pref="preload"]').setValue("12");
+    await wrapper.find('[data-pref="autoScrollSpeed"]').setValue("240");
+    await wrapper.find('[data-pref="pageSeconds"]').setValue("25");
+    await wrapper.find('[data-pref="autoNextChapter"]').setValue(false);
     expect({ ...r.prefs }).toEqual({
       mode: "double",
       direction: "ltr",
       fit: "height",
       stripWidth: 1200,
-      pageGap: true,
+      detectWebtoons: false,
+      webtoonMode: "longstrip-manga",
       background: "gray",
       preload: 12,
+      autoScrollSpeed: 240,
+      pageSeconds: 25,
+      autoNextChapter: false,
     });
+    expect(wrapper.text()).toContain("240 px/s");
+    expect(wrapper.text()).toContain("25 s");
     expect(JSON.parse(localStorage.getItem(READER_PREFS_KEY)!)).toMatchObject({ preload: 12 });
 
     await wrapper.find('[data-action="reset-reader-prefs"]').trigger("click");
     expect({ ...r.prefs }).toEqual(DEFAULT_READER_PREFS);
     expect(wrapper.find<HTMLSelectElement>('[data-pref="preload"]').element.value).toBe("4");
+  });
+
+  it("turns off the mode for webtoons with the detection, and says why", async () => {
+    mountSheet();
+    const mode = () => wrapper.find<HTMLSelectElement>('[data-pref="webtoonMode"]');
+    const summary = () => wrapper.find('[data-testid="webtoon-mode-summary"]').text();
+    expect(mode().element.disabled).toBe(false);
+    expect(summary()).toBe("For titles detected as webtoons, with no mode of their own.");
+    const manga = () => wrapper.find('[data-testid="manga-mode-summary"]').text();
+    expect(manga()).toBe(
+      "For every title with no mode of its own that isn't detected as a webtoon.",
+    );
+
+    await wrapper.find('[data-pref="detectWebtoons"]').setValue(false);
+    expect(mode().element.disabled).toBe(true);
+    expect(manga()).toBe("For every title with no mode of its own.");
+    expect(summary()).toBe(
+      "Off, because webtoons aren't detected: they open in the mode for manga.",
+    );
   });
 
   it("shows a manga setting that couldn't be saved", () => {

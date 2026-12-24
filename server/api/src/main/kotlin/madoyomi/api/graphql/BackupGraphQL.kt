@@ -8,6 +8,8 @@ package madoyomi.api.graphql
 import com.expediagroup.graphql.generator.annotations.GraphQLDescription
 import graphql.schema.DataFetchingEnvironment
 import kotlinx.coroutines.flow.Flow
+import madoyomi.core.backup.BackupExtensionFinder
+import madoyomi.core.backup.BackupExtensionSearch
 import madoyomi.core.backup.BackupFileInfo
 import madoyomi.core.backup.BackupFiles
 import madoyomi.core.backup.BackupReport
@@ -16,9 +18,11 @@ import madoyomi.core.backup.BackupSettings
 import madoyomi.core.backup.BackupSettingsStore
 import madoyomi.core.backup.MadoyomiBackupExport
 import madoyomi.core.backup.MadoyomiBackupRestore
+import madoyomi.core.backup.MatchPick
 import madoyomi.core.backup.RestoreMode
 import madoyomi.core.backup.RestoreRequest
 import madoyomi.core.backup.RestoreStatus
+import madoyomi.exthost.ExtensionKind
 import suwayomi.tachidesk.graphql.directives.RequireAuth
 import suwayomi.tachidesk.graphql.server.getAttribute
 import suwayomi.tachidesk.server.JavalinSetup
@@ -68,6 +72,17 @@ class MadoyomiBackupQuery {
     fun validateMadoyomiBackup(name: String): CompletableFuture<BackupReport> = future { MadoyomiBackupRestore.validate(name) }
 
     @RequireAuth
+    @GraphQLDescription(
+        "The extensions that have the sources a backup's entries need and that aren't installed, found by source ID in " +
+            "the indexes of the repos added here and of the backup's repos listed in repos (by index URL). Only those are " +
+            "contacted; nothing is added, trusted or installed",
+    )
+    fun findMadoyomiBackupExtensions(
+        name: String,
+        repos: List<String>? = null,
+    ): CompletableFuture<BackupExtensionSearch> = future { BackupExtensionFinder.find(name, repos.orEmpty()) }
+
+    @RequireAuth
     @GraphQLDescription("The restore that runs, else the last one since the start")
     fun madoyomiRestoreStatus(): RestoreStatus = MadoyomiBackupRestore.status.value
 }
@@ -103,6 +118,14 @@ class MadoyomiBackupMutation {
         val settings: MadoyomiBackupSettingsType,
     )
 
+    @GraphQLDescription("An extension picked from findMadoyomiBackupExtensions")
+    data class MadoyomiBackupMatchInput(
+        val pkgName: String,
+        val kind: ExtensionKind,
+        @GraphQLDescription("The repo it was found in, as the match has it: one added here, or one listed in repos")
+        val repoUrl: String,
+    )
+
     data class RestoreMadoyomiBackupInput(
         val clientMutationId: String? = null,
         val name: String,
@@ -118,6 +141,8 @@ class MadoyomiBackupMutation {
         val certificates: List<String>? = null,
         @GraphQLDescription("The backup's extensions to reinstall from their repos, by package name")
         val extensions: List<String>? = null,
+        @GraphQLDescription("The extensions found for the backup's sources to install, each from its repo")
+        val matches: List<MadoyomiBackupMatchInput>? = null,
     )
 
     data class RestoreMadoyomiBackupPayload(
@@ -173,6 +198,7 @@ class MadoyomiBackupMutation {
                         repos = input.repos.orEmpty(),
                         certificates = input.certificates.orEmpty(),
                         extensions = input.extensions.orEmpty(),
+                        matches = input.matches.orEmpty().map { MatchPick(it.pkgName, it.kind, it.repoUrl) },
                     ),
                 )
             RestoreMadoyomiBackupPayload(input.clientMutationId, status)

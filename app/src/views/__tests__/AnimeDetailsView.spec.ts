@@ -5,6 +5,7 @@ import type { InfiniteData, QueryClient } from "@tanstack/vue-query";
 
 import { createQueryClient } from "../../api/realtime";
 import { ApiError } from "../../api/client";
+import { LOCAL_VIDEOS_SOURCE_ID } from "../../api/types";
 import type {
   Anime,
   AnimeRefresh,
@@ -21,6 +22,7 @@ import {
   makeDownloadQueue,
   makeAnime,
   makeEpisodes,
+  makeLocalVideos,
   makePage,
   makePlaybackEvent,
   makePlaybackSession,
@@ -949,5 +951,92 @@ describe("AnimeDetailsView: the episode list's downloads", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("AnimeDetailsView: a title of the local videos", () => {
+  const actions = () =>
+    wrapper.findAll("[data-action]").map((b) => b.attributes("data-action") ?? "");
+
+  beforeEach(() => {
+    ops.fetchSources.mockResolvedValue([makeLocalVideos()]);
+    stored = makeAnime({ sourceId: LOCAL_VIDEOS_SOURCE_ID });
+    episodes = makeEpisodes(3).map((e) =>
+      e.id === 1001 ? { ...e, lastSecondSeen: "600000", totalSeconds: "1500000" } : e,
+    );
+    ops.playDownloadedEpisode.mockImplementation(async (id: number) => session(id));
+  });
+
+  it("plays the file where it stopped without the picker, and offers nothing about downloads", async () => {
+    await mountDetails();
+    await wrapper.findAll('[data-testid="item-select"]')[2]!.trigger("click");
+    for (const action of ["download", "stream", "download-selected", "delete-downloads"]) {
+      expect(actions()).not.toContain(action);
+    }
+    expect(wrapper.find('[data-testid="download-next"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain("never changed");
+
+    await wrapper.findAll('[data-action="play"]')[2]!.trigger("click");
+    await flushPromises();
+    expect(ops.playDownloadedEpisode).toHaveBeenCalledWith(1001, 600, false);
+    expect(ops.fetchEpisodeVideos).not.toHaveBeenCalled();
+    expect(document.body.querySelector('[data-testid="video-picker"]')).toBeNull();
+  });
+
+  it("plays the episode of ?play= (History's Resume) straight away", async () => {
+    const router = createTestRouter();
+    await router.push("/anime/12?play=1002");
+    wrapper = mountView(AnimeDetailsView, { pinia, queryClient, router }, { id: 12 });
+    await flushPromises();
+    expect(ops.playDownloadedEpisode).toHaveBeenCalledTimes(1);
+    expect(ops.playDownloadedEpisode).toHaveBeenCalledWith(1002, null, false);
+    expect(router.currentRoute.value.query.play).toBeUndefined();
+  });
+
+  it("plays the next episode from its file", async () => {
+    await mountDetails();
+    usePlaybackStore().apply(
+      makePlaybackEvent("ENDED", {
+        session: makePlaybackSession({ episodeId: 1001, state: "EXITED" }),
+        nextEpisodeId: 1002,
+        reason: "eof",
+      }),
+    );
+    await flushPromises();
+    await wrapper.find('[data-action="play-next"]').trigger("click");
+    await flushPromises();
+    expect(ops.playDownloadedEpisode).toHaveBeenCalledWith(1002, null, false);
+    expect(ops.fetchEpisodeVideos).not.toHaveBeenCalled();
+  });
+
+  it("says when the folder isn't reachable, and when mpv can't play the file", async () => {
+    ops.playDownloadedEpisode.mockRejectedValueOnce(
+      new ApiError({
+        kind: "graphql",
+        code: "LOCAL_VIDEOS_UNREACHABLE",
+        message: "The folder isn't there",
+      }),
+    );
+    await mountDetails();
+    await wrapper.findAll('[data-action="play"]')[0]!.trigger("click");
+    await flushPromises();
+    const error = wrapper.find('[data-testid="download-error"]').text();
+    expect(error).toContain("Couldn't play the file");
+    expect(error).toContain("Plug its drive back in");
+
+    await wrapper.findAll('[data-action="play"]')[0]!.trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="download-error"]').exists()).toBe(false);
+    usePlaybackStore().apply(
+      makePlaybackEvent("ERROR", {
+        session: makePlaybackSession({ episodeId: 1003, state: "EXITED" }),
+        message: "Unrecognized file format",
+      }),
+    );
+    await flushPromises();
+    expect(wrapper.find('[data-testid="local-failure"]').text()).toContain(
+      "Couldn't play the file",
+    );
+    expect(document.body.querySelector('[data-testid="video-picker"]')).toBeNull();
   });
 });

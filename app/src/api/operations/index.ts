@@ -10,6 +10,7 @@ export * from "./categories";
 export * from "./history";
 export * from "./updates";
 export * from "./downloads";
+export * from "./localVideos";
 export * from "./backups";
 export * from "./diagnostics";
 export * from "./migration";

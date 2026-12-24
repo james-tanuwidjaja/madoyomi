@@ -7,6 +7,8 @@ package madoyomi.core.backup
 
 import madoyomi.core.anime.model.table.AnimeSourceTable
 import madoyomi.core.extension.SignatureTrust
+import madoyomi.core.local.LocalVideoSource
+import madoyomi.core.repo.RepoService
 import madoyomi.exthost.ExtensionKind
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
@@ -79,16 +81,21 @@ data class SourceReport(
     val entries: Int,
     /** The backup's extension that provides it, if any (installing it brings the source back). */
     val extension: String?,
+    /** Part of the app the backup came from (its local files, its merged entries), so no extension provides it. */
+    val builtIn: Boolean,
 )
 
 object MadoyomiBackupReport {
+    /** TachiyomiSY's and Komikku's own sources, such as merged entries. */
+    private val FORK_SOURCES = 6900L..6999L
+
     fun of(
         name: String,
         backup: MadoyomiBackup,
         format: BackupFormat,
     ): BackupReport =
         dbTransaction {
-            val addedRepos = ExtensionStoreTable.selectAll().map { it[ExtensionStoreTable.indexUrl] }.toSet()
+            val stores = ExtensionStoreTable.selectAll().toList()
             val trusted = SignatureTrust.trustedHashes()
             val repoKeys =
                 backup.repos
@@ -120,7 +127,8 @@ object MadoyomiBackupReport {
                     )
                 }
             val mangaSources = SourceTable.selectAll().map { it[SourceTable.id].value }.toSet()
-            val animeSources = AnimeSourceTable.selectAll().map { it[AnimeSourceTable.id].value }.toSet()
+            // the local videos need no extension, here as on the PC the backup is from
+            val animeSources = AnimeSourceTable.selectAll().map { it[AnimeSourceTable.id].value }.toSet() + LocalVideoSource.ID
             val providers =
                 backup.extensions.flatMap { e -> e.sourceIds.map { (kindOf(e.kind) to it) to e.pkgName } }.toMap()
             val mangaNames = backup.backupSources.associate { it.sourceId to it.name }
@@ -131,14 +139,14 @@ object MadoyomiBackupReport {
                     .eachCount()
                     .filterKeys { it !in mangaSources && it != 0L }
                     .map { (id, count) ->
-                        SourceReport(id, ExtensionKind.MANGA, mangaNames[id].orEmpty(), count, providers[ExtensionKind.MANGA to id])
+                        sourceReport(id, ExtensionKind.MANGA, mangaNames[id], count, providers)
                     } +
                     backup.anime
                         .groupingBy { it.source }
                         .eachCount()
                         .filterKeys { it !in animeSources }
                         .map { (id, count) ->
-                            SourceReport(id, ExtensionKind.ANIME, animeNames[id].orEmpty(), count, providers[ExtensionKind.ANIME to id])
+                            sourceReport(id, ExtensionKind.ANIME, animeNames[id], count, providers)
                         }
             BackupReport(
                 name = name,
@@ -159,7 +167,9 @@ object MadoyomiBackupReport {
                 mangaCategories = backup.backupCategories.count { !it.name.equals("Default", ignoreCase = true) },
                 repos =
                     backup.repos.map {
-                        RepoReport(it.indexUrl, kindOf(it.kind), it.name, it.signingKey, it.indexUrl in addedRepos)
+                        val kind = kindOf(it.kind)
+                        val added = RepoService.findAdded(stores, it.indexUrl, kind, it.signingKey) != null
+                        RepoReport(it.indexUrl, kind, it.name, it.signingKey, added)
                     },
                 certificates = backup.trustedCertificates.map { CertificateReport(it.hash, it.hash in trusted) },
                 extensions = extensions,
@@ -168,6 +178,14 @@ object MadoyomiBackupReport {
                 sourcePreferences = backup.sourcePreferences.size,
             )
         }
+
+    private fun sourceReport(
+        id: Long,
+        kind: ExtensionKind,
+        name: String?,
+        entries: Int,
+        providers: Map<Pair<ExtensionKind, Long>, String>,
+    ) = SourceReport(id, kind, name.orEmpty(), entries, providers[kind to id], builtIn = id == 0L || id in FORK_SOURCES)
 
     fun kindOf(value: String): ExtensionKind = ExtensionKind.entries.firstOrNull { it.name == value } ?: ExtensionKind.MANGA
 }

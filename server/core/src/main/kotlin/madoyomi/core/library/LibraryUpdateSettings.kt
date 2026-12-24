@@ -24,8 +24,10 @@ import java.nio.file.StandardCopyOption
  */
 @Serializable
 data class LibraryUpdateSettings(
-    /** Hours between scheduled checks: 0 (off, the user's decision), 6, 12 or 24. */
+    /** Hours between scheduled checks, from midnight: 0 (off, the user's decision), 6, 12 or 24. */
     val intervalHours: Int = 0,
+    /** Check when the user opens the app, whatever the schedule (off, the user's decision). */
+    val checkOnOpen: Boolean = false,
     /** Skip entries whose status is completed (upstream's and Mihon's rule: on). */
     val skipCompleted: Boolean = true,
     /** Skip entries with unwatched episodes or unread chapters (off: upstream's default is on). */
@@ -35,14 +37,21 @@ data class LibraryUpdateSettings(
     /** A Windows toast when a check finds new items and the window isn't focused (off, the user's decision). */
     val notify: Boolean = false,
     /**
-     * Epoch milliseconds the schedule counts from: the last scheduled check, or when the schedule was turned on. Not
-     * a setting: [LibraryUpdateScheduler] keeps it here so a restart doesn't push the next check back.
+     * Epoch milliseconds up to which the schedule's times are dealt with: the last scheduled check, or when the
+     * schedule was turned on or changed. Not a setting: [LibraryUpdateScheduler] keeps it here to know at the next
+     * start whether a time passed while the app was closed.
      */
     val scheduleAnchorAt: Long = 0,
+    /**
+     * Epoch milliseconds when the last check of any kind finished (a stopped one didn't). Not a setting: kept here so
+     * opening the app soon after doesn't check again.
+     */
+    val lastCheckAt: Long = 0,
 ) {
     /** Only the fields that aren't null change ([LibraryUpdateSettingsStore.update]). */
     data class Patch(
         val intervalHours: Int? = null,
+        val checkOnOpen: Boolean? = null,
         val skipCompleted: Boolean? = null,
         val skipUnseen: Boolean? = null,
         val skipNotStarted: Boolean? = null,
@@ -97,32 +106,27 @@ object LibraryUpdateSettingsStore {
 
     /**
      * Applies [patch] (validated first: nothing changes if a field is wrong), writes the file, returns the result.
-     * Turning the schedule on (from off) anchors it at [now]: the first scheduled check comes one interval later.
      */
-    fun update(
-        patch: LibraryUpdateSettings.Patch,
-        now: Long = System.currentTimeMillis(),
-    ): LibraryUpdateSettings {
+    fun update(patch: LibraryUpdateSettings.Patch): LibraryUpdateSettings {
         val (before, next) =
             synchronized(this) {
                 val before = current()
-                val interval = patch.intervalHours?.let(::interval) ?: before.intervalHours
                 val next =
                     before.copy(
-                        intervalHours = interval,
+                        intervalHours = patch.intervalHours?.let(::interval) ?: before.intervalHours,
+                        checkOnOpen = patch.checkOnOpen ?: before.checkOnOpen,
                         skipCompleted = patch.skipCompleted ?: before.skipCompleted,
                         skipUnseen = patch.skipUnseen ?: before.skipUnseen,
                         skipNotStarted = patch.skipNotStarted ?: before.skipNotStarted,
                         notify = patch.notify ?: before.notify,
-                        scheduleAnchorAt = if (before.intervalHours == 0 && interval != 0) now else before.scheduleAnchorAt,
                     )
                 if (next != before) store(next)
                 before to next
             }
         if (next != before) {
             logger.info {
-                "library update settings changed: intervalHours=${next.intervalHours} skipCompleted=${next.skipCompleted} " +
-                    "skipUnseen=${next.skipUnseen} skipNotStarted=${next.skipNotStarted} notify=${next.notify}"
+                "library update settings changed: intervalHours=${next.intervalHours} checkOnOpen=${next.checkOnOpen} " +
+                    "skipCompleted=${next.skipCompleted} skipUnseen=${next.skipUnseen} skipNotStarted=${next.skipNotStarted} notify=${next.notify}"
             }
             if (next.intervalHours != before.intervalHours) onChange?.invoke(next)
         }
@@ -131,11 +135,11 @@ object LibraryUpdateSettingsStore {
 
     /** Moves the schedule's anchor (a scheduled check ran, or the schedule started counting). */
     @Synchronized
-    fun anchor(at: Long): LibraryUpdateSettings {
-        val next = current().copy(scheduleAnchorAt = at)
-        store(next)
-        return next
-    }
+    fun anchor(at: Long): LibraryUpdateSettings = current().copy(scheduleAnchorAt = at).also(::store)
+
+    /** Remembers that a check finished. */
+    @Synchronized
+    fun checked(at: Long): LibraryUpdateSettings = current().copy(lastCheckAt = at).also(::store)
 
     /** Tests: forget what was read, so the next [current] reads the file again. */
     @Synchronized

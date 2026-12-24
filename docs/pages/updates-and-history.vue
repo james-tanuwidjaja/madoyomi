@@ -21,12 +21,20 @@
     </li>
     <li>Titles with something new get a <Ui>new</Ui> badge on their cover until you open them.</li>
   </ul>
-  <Heading id="on-a-schedule" :level="3">On a schedule</Heading>
+  <Heading id="on-a-schedule" :level="3">On a schedule, or when Madoyomi opens</Heading>
   <p>Under <Ui>Settings &rarr; Updates</Ui>:</p>
   <ul>
     <li>
-      <Ui>Check for new episodes and chapters</Ui>: <Ui>Off</Ui> (the default), or every 6, 12 or 24
-      hours, while the app runs.
+      <Ui>Check for new episodes and chapters</Ui>: <Ui>Off</Ui> (the default), or at fixed times by
+      your PC's clock while Madoyomi runs. Every 6 hours is midnight, 6 AM, noon and 6 PM; every 12
+      hours is midnight and noon; every 24 hours is midnight. If one or more of these times passed
+      while Madoyomi was closed or the PC was asleep, it checks once, about a minute after it's
+      back.
+    </li>
+    <li>
+      <Ui>Check when Madoyomi opens</Ui>: one check about a minute after you open it, with the
+      schedule on or off (off by default). It's skipped if a check finished in the last hour, and it
+      doesn't move the schedule's times.
     </li>
     <li>
       <Ui>Skip completed entries</Ui>: titles whose source says they're finished (on by default).

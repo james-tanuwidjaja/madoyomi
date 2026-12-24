@@ -21,6 +21,8 @@ import madoyomi.core.downloads.DownloadSettingsStore
 import madoyomi.core.extension.SignatureTrustOrigin
 import madoyomi.core.extension.TrustedSignatureTable
 import madoyomi.core.library.LibraryUpdateSettingsStore
+import madoyomi.core.local.LocalVideoFolders
+import madoyomi.core.local.LocalVideoSource
 import madoyomi.core.player.PlayerSettingsStore
 import madoyomi.core.reader.ReaderSettingsStore
 import madoyomi.exthost.ExtensionKind
@@ -75,6 +77,7 @@ object MadoyomiBackupExport {
             LibraryUpdateSettingsStore.FILE_NAME to LibraryUpdateSettingsStore.file(),
             DownloadSettingsStore.FILE_NAME to DownloadSettingsStore.file(),
             BackupSettingsStore.FILE_NAME to BackupSettingsStore.file(),
+            LocalVideoFolders.FILE_NAME to LocalVideoFolders.file(),
         )
 
     fun create(
@@ -214,7 +217,8 @@ object MadoyomiBackupExport {
             AnimeSourceTable
                 .selectAll()
                 .where { AnimeSourceTable.id inList ids }
-                .associate { it[AnimeSourceTable.id].value to it[AnimeSourceTable.name] }
+                .associate { it[AnimeSourceTable.id].value to it[AnimeSourceTable.name] } +
+                (LocalVideoSource.ID to LocalVideoSource.NAME)
         return ids.sorted().map { BackupSource(name = names[it] ?: "", sourceId = it) }
     }
 

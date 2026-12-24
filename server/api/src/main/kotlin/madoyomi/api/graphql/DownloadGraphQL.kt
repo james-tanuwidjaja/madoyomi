@@ -579,8 +579,9 @@ class DownloadQueueMutation {
 
     @RequireAuth
     @GraphQLDescription(
-        "Plays a downloaded episode in mpv from its file (with its subtitle files), in the same session as playEpisode: " +
-            "progress, the watched mark and the next episode. NOT_FOUND if it isn't downloaded or its file is gone",
+        "Plays a downloaded episode, or one of the local videos, in mpv from its file (with its subtitle files), in the " +
+            "same session as playEpisode: progress, the watched mark and the next episode. NOT_FOUND if it isn't " +
+            "downloaded or its file is gone",
     )
     fun playDownloadedEpisode(input: PlayDownloadedEpisodeInput): PlaybackMutation.PlayEpisodePayload =
         PlaybackMutation.PlayEpisodePayload(

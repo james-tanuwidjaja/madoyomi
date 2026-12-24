@@ -26,7 +26,10 @@ enum class ErrorCode(
     /** An extension APK has no valid signature (apksig), or is not an APK at all. */
     SIGNATURE_INVALID(422),
 
-    /** An update is signed by a different, untrusted certificate; the installed version is kept. */
+    /**
+     * An update is signed by a different, untrusted certificate (the installed version is kept), or a backup's repo
+     * names another signing key than in the backup (it isn't added).
+     */
     SIGNATURE_CHANGED(409),
 
     /** The extension's signing certificate is not trusted, so its code may not run. */
@@ -65,6 +68,12 @@ enum class ErrorCode(
      * read or played from it until it is back or another folder is chosen.
      */
     DOWNLOADS_UNREACHABLE(503),
+
+    /**
+     * A folder of the user's own videos isn't there (an unplugged drive), or isn't one of the chosen folders any more:
+     * its titles stay in the library and play again once it is back.
+     */
+    LOCAL_VIDEOS_UNREACHABLE(503),
 
     /** The request itself is invalid: a GraphQL syntax or validation error, a bad argument. */
     BAD_REQUEST(400),

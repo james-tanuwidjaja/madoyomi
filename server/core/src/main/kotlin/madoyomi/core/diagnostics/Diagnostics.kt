@@ -21,6 +21,8 @@ import madoyomi.core.backup.BackupSettingsStore
 import madoyomi.core.downloads.DownloadSettingsStore
 import madoyomi.core.downloads.DownloadsFolder
 import madoyomi.core.library.LibraryUpdateSettingsStore
+import madoyomi.core.local.LocalVideoFolders
+import madoyomi.core.local.LocalVideoSource
 import madoyomi.core.player.PlayerSettingsStore
 import madoyomi.core.reader.ReaderSettingsStore
 import org.jetbrains.exposed.v1.core.and
@@ -81,6 +83,7 @@ object Diagnostics {
                 put("extensions", extensions())
             }
             put("downloadsFolder", downloadsFolder())
+            put("localVideos", localVideos())
             put("settings", settings())
             if (includeLibrary) {
                 put("library", dbTransaction { library() })
@@ -139,6 +142,15 @@ object Diagnostics {
         }
     }
 
+    /** How many folders of the user's own videos there are, not where: their paths can say who and what. */
+    private fun localVideos(): JsonObject {
+        val folders = LocalVideoFolders.status()
+        return buildJsonObject {
+            put("folders", folders.size)
+            put("reachable", folders.count { it.reachable })
+        }
+    }
+
     /** server.conf with only upstream's privacy-safe values, and Madoyomi's settings files (no secrets in them). */
     private fun settings(): JsonObject =
         buildJsonObject {
@@ -187,7 +199,9 @@ object Diagnostics {
 
     private fun library(): JsonObject {
         val mangaSources = SourceTable.selectAll().associate { it[SourceTable.id].value to it[SourceTable.name] }
-        val animeSources = AnimeSourceTable.selectAll().associate { it[AnimeSourceTable.id].value to it[AnimeSourceTable.name] }
+        val animeSources =
+            AnimeSourceTable.selectAll().associate { it[AnimeSourceTable.id].value to it[AnimeSourceTable.name] } +
+                (LocalVideoSource.ID to LocalVideoSource.NAME)
         val manga =
             (MangaTable innerJoin MangaUserTable)
                 .selectAll()

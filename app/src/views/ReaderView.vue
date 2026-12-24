@@ -7,6 +7,7 @@ import type { ChapterPages } from "../api/types";
 import { useBackendStore } from "../stores/backend";
 import { useReaderStore } from "../stores/reader";
 import { queryKeys } from "../composables/queryKeys";
+import { useAutoScroll } from "../composables/useAutoScroll";
 import { useChapters, useManga } from "../composables/useEntries";
 import { useFullscreen } from "../composables/useFullscreen";
 import { useMangaReaderSettings } from "../composables/useMangaReaderSettings";
@@ -47,7 +48,7 @@ import {
   spreadPagesToLoad,
 } from "../utils/doublePage";
 import { panKeyDirection, zoomKeyAction } from "../utils/zoom";
-import { BACKGROUND_COLORS } from "../utils/readerSettings";
+import { BACKGROUND_COLORS, isStrip } from "../utils/readerSettings";
 import ErrorNotice from "../components/ErrorNotice.vue";
 import PagedReader from "../components/reader/PagedReader.vue";
 import ReaderSettings from "../components/reader/ReaderSettings.vue";
@@ -64,7 +65,8 @@ import WebtoonReader from "../components/reader/WebtoonReader.vue";
  * pages around the reader, at most 4 at a time, and the backend prefetches the next block and, near the end, the
  * next chapter's first pages.
  *
- * The webtoon mode (`WebtoonReader`), switched from the toolbar for the session. The strip reports the page
+ * The two Long Strip modes (one `WebtoonReader`: they differ in the space between pages and in the size of a two-page
+ * spread, so switching between them keeps the strip and its place). The strip reports the page
  * at its top as the position, and the pages to load around its viewport, which replace the paged ±N; the wheel
  * scrolls it natively, the keys scroll it by a line or a screen, and past its ends they open the next or previous
  * chapter. Switching modes keeps the page.
@@ -79,8 +81,8 @@ import WebtoonReader from "../components/reader/WebtoonReader.vue";
  *
  * The settings. The mode and the direction are the manga's own (its meta), else by its genres and its
  * source's name (the mode), else the global defaults on this device (useMangaReaderSettings); the reader waits for
- * them before it shows a page. The toolbar's mode and direction switches save this manga's own; the page gap is
- * global and Shift is for the session. The settings sheet (the toolbar's Settings) sets both. The page fit, the
+ * them before it shows a page. The toolbar's mode and direction switches save this manga's own;
+ * Shift is for the session. The settings sheet (the toolbar's Settings) sets both. The page fit, the
  * strip's width, the background and the preload count are global: a fit that makes a page bigger than the window
  * scrolls it with the wheel and the keys before the page turns.
  *
@@ -88,6 +90,12 @@ import WebtoonReader from "../components/reader/WebtoonReader.vue";
  * (usePageLoader's `held`), so the step into it shows them in the first frame (live, the strip had 2–7 blank frames
  * there while the page decoded). Until the reader moves off the page a chapter opened on, progress saves that page,
  * not the double-page spread's last one, so reopening a chapter doesn't move its place forward.
+ *
+ * Hands-free reading (useAutoScroll): Space, or the toolbar, starts and pauses auto-scroll in the strips and a timer
+ * that turns the page in Single and Double. It runs on through the chapters (or stops at a chapter's end, a setting),
+ * and waits for a page that isn't loaded. A click in the middle, the settings sheet, the page slider, hiding the
+ * window and switching between a strip and the paged modes pause it; the wheel, the keys and the side clicks move the
+ * reader and it goes on from there. Its own moves leave the toolbar as it is, so the speed can be changed meanwhile.
  */
 const props = defineProps<{ id: number; chapterId: number }>();
 
@@ -104,6 +112,7 @@ const settings = useMangaReaderSettings(
   () => manga.data.value ?? null,
 );
 const mode = computed(() => settings.mode.value);
+const inStrip = computed(() => isStrip(mode.value));
 const direction = computed(() => settings.direction.value);
 /** The manga and its own settings are in (or couldn't be read): the mode won't change under the reader. */
 const modeReady = computed(
@@ -235,7 +244,8 @@ watch(position, (p) => {
  * would stand for the new pages, and the loader dropped the page held ahead as outside it.
  */
 const webtoonWindow = ref<{ chapterId: number; pages: number[] } | null>(null);
-watch(mode, () => {
+// Not between the two strips: it is the same one, and it reports its window only when that changes.
+watch(inStrip, () => {
   webtoonWindow.value = null;
 });
 /** The double-page mode's pages to load (the spread, the pages after it and before it). */
@@ -261,7 +271,7 @@ const loader = usePageLoader({
   pages,
   position: () => position.value ?? 0,
   wanted: () =>
-    mode.value === "webtoon"
+    inStrip.value
       ? webtoonWindow.value?.chapterId === props.chapterId
         ? webtoonWindow.value.pages
         : null
@@ -362,10 +372,10 @@ watch(position, (p) => {
 // ---------------------------------------------------------------------------------------------------------------
 // Navigation
 
-function openChapter(to: "next" | "previous") {
+async function openChapter(to: "next" | "previous") {
   const target = to === "next" ? nextChapter.value : previousChapter.value;
   if (!target) return;
-  void router.replace({
+  await router.replace({
     name: "reader",
     params: { id: props.id, chapterId: target.id },
     query: to === "previous" ? { page: "last" } : {},
@@ -374,12 +384,13 @@ function openChapter(to: "next" | "previous") {
 
 function apply(result: NavResult) {
   if (result.kind === "position") position.value = result.position;
-  else if (result.kind === "chapter") openChapter(result.to);
+  else if (result.kind === "chapter") void openChapter(result.to);
 }
 
-function turn(delta: 1 | -1) {
+/** One page or spread on or back. A turn by the page timer (`auto`) leaves the toolbar as it is. */
+function turn(delta: 1 | -1, auto = false) {
   if (position.value === null) return;
-  toolbar.value = false;
+  if (!auto) toolbar.value = false;
   apply(
     spreadList.value
       ? doubleStep(spreadList.value, position.value, pageCount.value, delta, neighbours.value)
@@ -398,18 +409,70 @@ function back() {
   else void router.replace({ name: "manga", params: { id: props.id } });
 }
 
+/** A click on the page (the middle of it in the paged modes): the toolbar, and it pauses auto-scroll. */
+function onMenuClick() {
+  if (auto.running.value) {
+    auto.pause();
+    toolbar.value = true;
+  } else toolbar.value = !toolbar.value;
+}
+
 function onZone(action: ZoneAction) {
-  if (action === "menu") toolbar.value = !toolbar.value;
+  if (action === "menu") onMenuClick();
   else turn(action === "next" ? 1 : -1);
 }
 
 /** In the strip: a line or a screen down or up, and past its end the next (or previous) chapter. */
 function scrollStrip(kind: "line" | "screen", dir: 1 | -1) {
   if (strip.value?.scrollStep(kind, dir)) toolbar.value = false;
-  else if (strip.value) openChapter(dir > 0 ? "next" : "previous");
+  else if (strip.value) void openChapter(dir > 0 ? "next" : "previous");
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Auto-scroll and the page timer
+
+const atEndPanel = () => position.value !== null && position.value >= pageCount.value;
+const auto = useAutoScroll({
+  strip: () => inStrip.value,
+  speed: () => reader.prefs.autoScrollSpeed,
+  pageSeconds: () => reader.prefs.pageSeconds,
+  scroll: (px) => strip.value?.autoScroll(px) ?? "waiting",
+  pageState: () => {
+    if (position.value === null || !modeReady.value || pager.value?.zoomed) return "waiting";
+    if (atEndPanel()) return "end";
+    return viewPages.value.every((i) => loader.state(i)?.status === "loaded") ? "shown" : "waiting";
+  },
+  turn: () => {
+    if (!pager.value?.scrollable || !pager.value.scrollPage("screen", 1)) turn(1, true);
+  },
+  goesOn: () => reader.prefs.autoNextChapter && nextChapter.value !== null,
+  nextChapter: () => void openChapter("next"),
+  // Back at the window, the toolbar says that it is paused.
+  onHidden: () => (toolbar.value = true),
+});
+
+/** Space (which hides the toolbar when it starts), or the toolbar's button. From a chapter's end, into the next. */
+async function toggleAutoScroll(hideToolbar: boolean) {
+  if (auto.running.value) return auto.pause();
+  if (position.value === null || !modeReady.value) return;
+  if (hideToolbar) toolbar.value = false;
+  // First the chapter, else it would stop at this one's end when it isn't to go on by itself.
+  if (inStrip.value ? strip.value?.edges().bottom : atEndPanel()) await openChapter("next");
+  auto.start();
+}
+
+// The timer starts over with each page shown; the strip and the paged modes don't share a pace.
+watch(position, () => auto.restart());
+watch(inStrip, () => auto.pause());
+
+/** The toolbar's slider: jumping to a page pauses auto-scroll. */
+function onSlider(index: number) {
+  auto.pause();
+  seek(index);
 }
 
 function openSheet() {
+  auto.pause();
   sheet.value = true;
 }
 
@@ -437,9 +500,10 @@ function onKey(event: KeyboardEvent) {
     stats.value = !stats.value;
     return;
   }
-  if (mode.value !== "webtoon" && (zoomKey(event) || scrollKey(event))) return;
-  const action: KeyAction | WebtoonKeyAction | null =
-    mode.value === "webtoon" ? webtoonKeyAction(event) : keyAction(event, direction.value);
+  if (!inStrip.value && (zoomKey(event) || scrollKey(event))) return;
+  const action: KeyAction | WebtoonKeyAction | null = inStrip.value
+    ? webtoonKeyAction(event)
+    : keyAction(event, direction.value);
   if (!action) return;
   event.preventDefault();
   switch (action) {
@@ -460,9 +524,12 @@ function onKey(event: KeyboardEvent) {
     case "last":
       return seek(pageCount.value - 1);
     case "nextChapter":
-      return openChapter("next");
+      return void openChapter("next");
     case "previousChapter":
-      return openChapter("previous");
+      return void openChapter("previous");
+    case "autoScroll":
+      if (!event.repeat) void toggleAutoScroll(true);
+      return;
     case "menu":
       toolbar.value = !toolbar.value;
       return;
@@ -501,18 +568,20 @@ function zoomKey(event: KeyboardEvent): boolean {
 }
 
 /**
- * In the paged modes, a page bigger than the window (a fit other than "fit screen"): ↓/↑ scroll a line, Space,
+ * In the paged modes, a page bigger than the window (a fit other than "fit screen"): Down/Up scroll a line, S,
  * Page Down/Up a screen, through the page; at its edge they turn the page as usual. True when handled.
  */
 function scrollKey(event: KeyboardEvent): boolean {
   const p = pager.value;
   if (!p?.scrollable || event.ctrlKey || event.altKey || event.metaKey) return false;
   let move: ["line" | "screen", 1 | -1] | null = null;
+  const s = event.key === "s" || event.key === "S";
   if (event.key === "ArrowDown" && !event.shiftKey) move = ["line", 1];
   else if (event.key === "ArrowUp" && !event.shiftKey) move = ["line", -1];
-  else if (event.key === "PageDown" || (event.key === " " && !event.shiftKey)) move = ["screen", 1];
-  else if (event.key === "PageUp" || (event.key === " " && event.shiftKey)) move = ["screen", -1];
+  else if (event.key === "PageDown" || (s && !event.shiftKey)) move = ["screen", 1];
+  else if (event.key === "PageUp" || (s && event.shiftKey)) move = ["screen", -1];
   if (!move || !p.scrollPage(move[0], move[1])) return false;
+  auto.restart();
   event.preventDefault();
   toolbar.value = false;
   return true;
@@ -524,7 +593,7 @@ const pageEdgeWheel = createEdgeWheel();
 function onWheel(event: WheelEvent) {
   if ((event.target as Element | null)?.closest?.("[data-reader-sheet]")) return;
   const dy = wheelPixels(event.deltaY, event.deltaMode, window.innerHeight);
-  if (mode.value === "webtoon") {
+  if (inStrip.value) {
     // The strip scrolls natively; at its bottom (top) a new gesture goes on into the next (previous) chapter.
     if (event.ctrlKey) {
       event.preventDefault();
@@ -537,7 +606,7 @@ function onWheel(event: WheelEvent) {
     if (dir) {
       // That notch opens the chapter; it doesn't also scroll the new strip.
       event.preventDefault();
-      openChapter(dir > 0 ? "next" : "previous");
+      void openChapter(dir > 0 ? "next" : "previous");
     }
     return;
   }
@@ -562,6 +631,7 @@ function onWheel(event: WheelEvent) {
     const dx = wheelPixels(event.deltaX, event.deltaMode, window.innerWidth);
     if (event.shiftKey) p.pan(dx + dy, 0);
     else p.pan(dx, dy);
+    auto.restart();
     toolbar.value = false;
     return;
   }
@@ -648,14 +718,15 @@ watch(
       {{ backend.ready ? `Loading ${chapterName}…` : "Waiting for the backend…" }}
     </p>
     <WebtoonReader
-      v-else-if="mode === 'webtoon'"
+      v-else-if="inStrip"
       :key="`strip-${chapterId}`"
       ref="strip"
       :position="position"
       :page-count="pageCount"
       :page-state="loader.state"
       :page-size="loader.size"
-      :gap="reader.prefs.pageGap ? PAGE_GAP : 0"
+      :gap="mode === 'longstrip-manga' ? PAGE_GAP : 0"
+      :wide-spreads="mode === 'longstrip-manga'"
       :max-width="reader.prefs.stripWidth"
       :preload="reader.prefs.preload"
       :chapter-name="chapterName"
@@ -664,7 +735,7 @@ watch(
       :next-name="nextChapter?.name ?? null"
       @position="position = $event"
       @window="webtoonWindow = { chapterId, pages: $event }"
-      @menu="toolbar = !toolbar"
+      @menu="onMenuClick"
       @scrolled="toolbar = false"
       @retry="loader.retry"
       @next-chapter="openChapter('next')"
@@ -700,22 +771,26 @@ watch(
       :page-count="pageCount"
       :direction="direction"
       :mode="mode"
-      :page-gap="reader.prefs.pageGap"
       :shift="reader.shift"
       :spread="currentSpread"
       :has-previous="neighbours.hasPrevious"
       :has-next="neighbours.hasNext"
       :fullscreen="fullscreen.active.value"
+      :running="auto.running.value"
+      :speed="reader.prefs.autoScrollSpeed"
+      :page-seconds="reader.prefs.pageSeconds"
       @back="back"
-      @seek="seek"
+      @seek="onSlider"
       @previous-chapter="openChapter('previous')"
       @next-chapter="openChapter('next')"
       @toggle-direction="settings.setDirection(direction === 'rtl' ? 'ltr' : 'rtl')"
       @set-mode="settings.setMode($event)"
-      @toggle-page-gap="reader.togglePageGap()"
       @toggle-shift="reader.toggleShift()"
       @toggle-fullscreen="fullscreen.toggle()"
       @open-settings="openSheet"
+      @toggle-auto-scroll="toggleAutoScroll(false)"
+      @set-speed="reader.set({ autoScrollSpeed: $event })"
+      @set-page-seconds="reader.set({ pageSeconds: $event })"
     />
 
     <ReaderSettings

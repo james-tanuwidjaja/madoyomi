@@ -87,16 +87,22 @@ describe("keys", () => {
     expect(keyAction({ key: "ArrowRight" }, "rtl")).toBe("previous");
   });
 
-  it.each(["ltr", "rtl"] as const)("keeps Space, the page keys and ↑↓ the same (%s)", (d) => {
-    expect(keyAction({ key: " " }, d)).toBe("next");
-    expect(keyAction({ key: " ", shiftKey: true }, d)).toBe("previous");
-    expect(keyAction({ key: "PageDown" }, d)).toBe("next");
-    expect(keyAction({ key: "PageUp" }, d)).toBe("previous");
-    expect(keyAction({ key: "ArrowDown" }, d)).toBe("next");
-    expect(keyAction({ key: "ArrowUp" }, d)).toBe("previous");
-    expect(keyAction({ key: "Home" }, d)).toBe("first");
-    expect(keyAction({ key: "End" }, d)).toBe("last");
-  });
+  it.each(["ltr", "rtl"] as const)(
+    "keeps S, Space, the page keys, Up and Down the same (%s)",
+    (d) => {
+      expect(keyAction({ key: "s" }, d)).toBe("next");
+      expect(keyAction({ key: "S", shiftKey: true }, d)).toBe("previous");
+      expect(keyAction({ key: "S" }, d)).toBe("next"); // Caps Lock
+      expect(keyAction({ key: " " }, d)).toBe("autoScroll");
+      expect(keyAction({ key: " ", shiftKey: true }, d)).toBeNull();
+      expect(keyAction({ key: "PageDown" }, d)).toBe("next");
+      expect(keyAction({ key: "PageUp" }, d)).toBe("previous");
+      expect(keyAction({ key: "ArrowDown" }, d)).toBe("next");
+      expect(keyAction({ key: "ArrowUp" }, d)).toBe("previous");
+      expect(keyAction({ key: "Home" }, d)).toBe("first");
+      expect(keyAction({ key: "End" }, d)).toBe("last");
+    },
+  );
 
   it("has the chapter, toolbar, fullscreen and leave keys", () => {
     expect(keyAction({ key: "]" }, "rtl")).toBe("nextChapter");

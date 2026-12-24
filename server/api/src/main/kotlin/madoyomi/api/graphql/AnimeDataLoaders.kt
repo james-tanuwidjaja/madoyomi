@@ -12,6 +12,7 @@ import madoyomi.api.graphql.EpisodeNodeList.Companion.toNodeList
 import madoyomi.core.anime.model.table.AnimeSourceTable
 import madoyomi.core.anime.model.table.AnimeTable
 import madoyomi.core.anime.model.table.EpisodeTable
+import madoyomi.core.local.LocalVideoSource
 import org.dataloader.DataLoader
 import org.dataloader.DataLoaderFactory
 import org.jetbrains.exposed.v1.core.SortOrder
@@ -98,7 +99,7 @@ class SeasonsForAnimeDataLoader : KotlinDataLoader<Int, AnimeNodeList> {
         }
 }
 
-/** An anime source by id (`ANIME_SOURCE` with its `EXTENSION`), null if there is no such row. */
+/** An anime source by id (`ANIME_SOURCE` with its `EXTENSION`, or the built-in local videos), null if there is none. */
 class AnimeSourceDataLoader : KotlinDataLoader<Long, AnimeSourceType> {
     override val dataLoaderName = "AnimeSourceDataLoader"
 
@@ -113,7 +114,7 @@ class AnimeSourceDataLoader : KotlinDataLoader<Long, AnimeSourceType> {
                             .where { AnimeSourceTable.id inIds ids }
                             .map(::AnimeSourceType)
                             .associateBy { it.id }
-                    }
+                    } + (LocalVideoSource.ID to AnimeSourceType.localVideos())
                 ids.map { byId[it] }
             }
         }

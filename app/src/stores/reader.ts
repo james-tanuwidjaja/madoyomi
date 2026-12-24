@@ -12,18 +12,32 @@ export { READER_MODES, type ReaderMode } from "../utils/readerSettings";
 /** `localStorage` key of the reader's global settings (one JSON object, read field by field). */
 export const READER_PREFS_KEY = "madoyomi.reader";
 
+function save(prefs: ReaderPrefs) {
+  try {
+    localStorage.setItem(READER_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // storage full or disabled: kept for this session
+  }
+}
+
 function stored(): ReaderPrefs {
   try {
-    return parseReaderPrefs(JSON.parse(localStorage.getItem(READER_PREFS_KEY) ?? "null"));
+    const raw: unknown = JSON.parse(localStorage.getItem(READER_PREFS_KEY) ?? "null");
+    const prefs = parseReaderPrefs(raw);
+    // The page gap of 0.5.1 and before became a mode of its own (parseReaderPrefs): upgraded once, here.
+    if (raw && typeof raw === "object" && "pageGap" in raw) save(prefs);
+    return prefs;
   } catch {
     return { ...DEFAULT_READER_PREFS };
   }
 }
 
 /**
- * The reader's global settings, kept on this device like the theme: the default mode and direction
- * (a manga's own, in its meta, come first: `useMangaReaderSettings`), the page fit of the paged modes, the strip's
- * width, the page gap, the background and the preload count. A value that isn't known reads as its default
+ * The reader's global settings, kept on this device like the theme: the modes for manga and for webtoons and whether
+ * webtoons are detected, the default direction (a manga's own mode and direction, in its meta, come first:
+ * `useMangaReaderSettings`), the page fit of the paged modes, the strip's width, the background, the preload count
+ * and auto-scroll's speed, page timer and next chapter (whether it runs isn't kept).
+ * A value that isn't known reads as its default
  * (utils/readerSettings.ts). The double-page "shift by one" stays a switch for the app session: it is about
  * how a chapter's spreads fall, not a preference.
  */
@@ -31,17 +45,7 @@ export const useReaderStore = defineStore("reader", () => {
   const prefs = reactive<ReaderPrefs>(stored());
   const shift = ref(false);
 
-  watch(
-    prefs,
-    (p) => {
-      try {
-        localStorage.setItem(READER_PREFS_KEY, JSON.stringify(p));
-      } catch {
-        // storage full or disabled: kept for this session
-      }
-    },
-    { deep: true, flush: "sync" },
-  );
+  watch(prefs, save, { deep: true, flush: "sync" });
 
   /** Changes the given settings; values that aren't known are ignored. */
   function set(patch: Partial<ReaderPrefs>) {
@@ -53,10 +57,6 @@ export const useReaderStore = defineStore("reader", () => {
     set({ mode: m });
   }
 
-  function togglePageGap() {
-    prefs.pageGap = !prefs.pageGap;
-  }
-
   function toggleShift() {
     shift.value = !shift.value;
   }
@@ -66,5 +66,5 @@ export const useReaderStore = defineStore("reader", () => {
     Object.assign(prefs, DEFAULT_READER_PREFS);
   }
 
-  return { prefs, shift, set, setMode, togglePageGap, toggleShift, reset };
+  return { prefs, shift, set, setMode, toggleShift, reset };
 });

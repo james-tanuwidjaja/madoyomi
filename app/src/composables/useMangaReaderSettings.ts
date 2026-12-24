@@ -44,17 +44,17 @@ export function useMangaReaderSettings(
       manga: own.value.mode,
       genres: toValue(manga)?.genre ?? [],
       sourceName: query.data.value?.sourceName ?? null,
-      global: store.prefs.mode,
+      prefs: store.prefs,
     }),
   );
-  /** What the manga gets without a mode of its own (its genres, its source, the global default). */
+  /** What the manga gets without a mode of its own (the mode for webtoons or for manga). */
   const fallbackMode = computed(
     () =>
       resolveReaderMode({
         manga: null,
         genres: toValue(manga)?.genre ?? [],
         sourceName: query.data.value?.sourceName ?? null,
-        global: store.prefs.mode,
+        prefs: store.prefs,
       }).mode,
   );
   const mode = computed(() => resolved.value.mode);

@@ -146,5 +146,9 @@ describe("library update operations", () => {
     expect(client.gql).toHaveBeenLastCalledWith(SET_LIBRARY_UPDATE_SETTINGS_MUTATION, {
       intervalHours: 6,
     });
+    await setLibraryUpdateSettings({ checkOnOpen: true });
+    expect(client.gql).toHaveBeenLastCalledWith(SET_LIBRARY_UPDATE_SETTINGS_MUTATION, {
+      checkOnOpen: true,
+    });
   });
 });

@@ -30,6 +30,7 @@ import madoyomi.core.anime.model.table.AnimeTable
 import madoyomi.core.anime.model.table.EpisodeTable
 import madoyomi.core.error.ErrorCode
 import madoyomi.core.error.MadoyomiException
+import madoyomi.core.local.LocalVideoSource
 import madoyomi.exthost.ExtensionKind
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.and
@@ -62,7 +63,7 @@ import suwayomi.tachidesk.server.settings.value
  *   the UNSET ones, and an entry in an EXCLUDE category is left out; with a category, that category's entries
  *   whatever its flag. Entries whose source said "fetch once" are left out, and so are the ones the settings skip
  *   (completed, with unwatched or unread items, not started: [LibraryUpdateSettings]).
- * - **Rate limits:** the entries of one source are checked one at a time, [staggerMs] apart; at most
+ * - **Rate limits:** the entries of one source are checked one at a time, [staggerMs] apart (not the local videos); at most
  *   `serverConfig.maxSourcesInParallel` sources (upstream's setting, 6) are checked at once. Each source's own rate
  *   limits (its OkHttp interceptors) apply on top.
  * - **New items:** the items inserted by the check (`fetched_at` from its start; a re-listed item keeps its old date).
@@ -72,7 +73,7 @@ import suwayomi.tachidesk.server.settings.value
 object LibraryUpdater {
     private val logger = KotlinLogging.logger {}
 
-    enum class Trigger { MANUAL, SCHEDULED }
+    enum class Trigger { MANUAL, SCHEDULED, APP_OPENED }
 
     /** What to check: the library of a kind ([categoryId] null), or one category of it. Manga is per user. */
     data class Target(
@@ -246,7 +247,8 @@ object LibraryUpdater {
         scope.launch(r.job) {
             var first = true
             for (entry in channel) {
-                if (!first && staggerMs > 0) delay(staggerMs)
+                // the user's own files need no pause between them
+                if (!first && staggerMs > 0 && entry.sourceId != LocalVideoSource.ID) delay(staggerMs)
                 first = false
                 r.semaphore.withPermit { checkEntry(r, entry) }
             }
@@ -292,7 +294,10 @@ object LibraryUpdater {
                 if (run === r && _status.value.done >= _status.value.total) {
                     run = null
                     r.channels.values.forEach { it.close() }
-                    _status.value = _status.value.copy(running = false, checking = emptyList(), finishedAt = System.currentTimeMillis())
+                    val at = System.currentTimeMillis()
+                    runCatching { LibraryUpdateSettingsStore.checked(at) }
+                        .onFailure { logger.warn(it) { "library update: could not save when it finished" } }
+                    _status.value = _status.value.copy(running = false, checking = emptyList(), finishedAt = at)
                     val s = _status.value
                     logger.info {
                         "library update (${s.trigger}) done: ${s.done} checked, ${s.failures.size} failed, " +

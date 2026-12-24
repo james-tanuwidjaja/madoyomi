@@ -26,6 +26,7 @@ class MadoyomiSchema : GraphQLSchemaContribution {
             HistoryQuery(),
             LibraryUpdateQuery(),
             DownloadQueueQuery(),
+            LocalVideosQuery(),
             MadoyomiBackupQuery(),
             DiagnosticsQuery(),
         )
@@ -41,6 +42,7 @@ class MadoyomiSchema : GraphQLSchemaContribution {
             MigrationMutation(),
             LibraryUpdateMutation(),
             DownloadQueueMutation(),
+            LocalVideosMutation(),
             MadoyomiBackupMutation(),
         )
     override val subscriptions: List<Any> =

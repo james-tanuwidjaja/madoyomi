@@ -35,10 +35,12 @@ import madoyomi.core.extension.ExtensionActions
 import madoyomi.core.extension.SignatureTrust
 import madoyomi.core.library.LibraryUpdateScheduler
 import madoyomi.core.library.LibraryUpdateSettingsStore
+import madoyomi.core.local.LocalVideoFolders
 import madoyomi.core.player.PlayerSettingsStore
 import madoyomi.core.reader.ReaderSettingsStore
 import madoyomi.core.repo.RepoIndexFormat
 import madoyomi.core.repo.RepoService
+import madoyomi.exthost.ExtensionKind
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
@@ -79,9 +81,10 @@ enum class RestoreStep { SETTINGS, REPOS, CERTIFICATES, EXTENSIONS, SOURCE_PREFE
 
 /**
  * A restore of the backup file [name]. Nothing that trusts or installs anything happens unless the user picked it in
- * the trust prompt: [repos] (index URLs; adding a repo trusts its signing key), [certificates] (hashes) and
- * [extensions] (package names, reinstalled from their repos). [library] restores the entries, categories, progress
- * and history; [settings] the settings files and the sources' preferences.
+ * the trust prompt: [repos] (index URLs; adding a repo trusts its signing key), [certificates] (hashes),
+ * [extensions] (package names, reinstalled from their repos) and [matches] (picked from what [BackupExtensionFinder]
+ * found for a `.tachibk`). [library] restores the entries, categories, progress and history; [settings] the settings
+ * files and the sources' preferences.
  */
 data class RestoreRequest(
     val name: String,
@@ -91,6 +94,14 @@ data class RestoreRequest(
     val repos: List<String> = emptyList(),
     val certificates: List<String> = emptyList(),
     val extensions: List<String> = emptyList(),
+    val matches: List<MatchPick> = emptyList(),
+)
+
+/** An [ExtensionMatch] the user picked, installed from the repo it was found in and no other. */
+data class MatchPick(
+    val pkgName: String,
+    val kind: ExtensionKind,
+    val repoUrl: String,
 )
 
 data class RestoreStatus(
@@ -177,9 +188,10 @@ object MadoyomiBackupRestore {
                 step(RestoreStep.SETTINGS, backup.settingsFiles.size)
                 restoreSettingsFiles(backup.settingsFiles, problems)
             }
-            restoreRepos(backup, request, problems)
+            val repoUrls = restoreRepos(backup, request, problems)
             restoreCertificates(backup, request)
             restoreExtensions(backup, request, problems)
+            restoreMatches(request, repoUrls, problems)
             if (request.settings) restoreSourcePreferences(backup.sourcePreferences, request.mode)
             if (request.library) {
                 if (request.mode == RestoreMode.REPLACE) replacePrep(userId, backup, format)
@@ -236,6 +248,7 @@ object MadoyomiBackupRestore {
         LibraryUpdateSettingsStore.reload()
         DownloadSettingsStore.reload()
         BackupSettingsStore.reload()
+        LocalVideoFolders.reload()
         runCatching { LibraryUpdateScheduler.reschedule() }
         runCatching { BackupScheduler.reschedule() }
         DownloadSettingsStore.onChange?.invoke(DownloadSettingsStore.current())
@@ -254,23 +267,33 @@ object MadoyomiBackupRestore {
 
     // --- repos, certificates, extensions ---
 
+    /**
+     * Adds the picked repos that aren't here yet. A repo that names another signing key now than in the backup isn't
+     * added. Returns where each one is stored: its URL in the backup to its `EXTENSIONSTORE` URL.
+     */
     private suspend fun restoreRepos(
         backup: MadoyomiBackup,
         request: RestoreRequest,
         problems: MutableList<String>,
-    ) {
+    ): Map<Pair<ExtensionKind, String>, String> {
         val picked = backup.repos.filter { it.indexUrl in request.repos }
-        val added = dbTransaction { ExtensionStoreTable.selectAll().map { it[ExtensionStoreTable.indexUrl] }.toSet() }
+        val stored = mutableMapOf<Pair<ExtensionKind, String>, String>()
         picked.forEachIndexed { index, repo ->
             step(RestoreStep.REPOS, picked.size, index + 1, repo.name.ifBlank { repo.indexUrl })
-            if (repo.indexUrl in added) return@forEachIndexed
+            val kind = MadoyomiBackupReport.kindOf(repo.kind)
             try {
-                val format = RepoIndexFormat.entries.firstOrNull { it.name == repo.format } ?: RepoIndexFormat.AUTO
-                repoService().add(repo.indexUrl, MadoyomiBackupReport.kindOf(repo.kind), format)
+                val stores = dbTransaction { ExtensionStoreTable.selectAll().toList() }
+                val store =
+                    RepoService.findAdded(stores, repo.indexUrl, kind, repo.signingKey) ?: run {
+                        val format = RepoIndexFormat.entries.firstOrNull { it.name == repo.format } ?: RepoIndexFormat.AUTO
+                        repoService().add(repo.indexUrl, kind, format, expectedKey = repo.signingKey)
+                    }
+                stored[kind to repo.indexUrl] = store[ExtensionStoreTable.indexUrl]
             } catch (e: Exception) {
                 problems += "Repo ${repo.name.ifBlank { repo.indexUrl }}: ${e.message ?: e.javaClass.simpleName}"
             }
         }
+        return stored
     }
 
     private fun restoreCertificates(
@@ -315,6 +338,50 @@ object MadoyomiBackupRestore {
                     } catch (e: Exception) {
                         problems += "Extension ${extension.name.ifBlank { extension.pkgName }}: ${e.message ?: e.javaClass.simpleName}"
                     }
+                }
+            }
+        }
+    }
+
+    /** Installs the picked matches, each from the repo it was found in ([repoUrls]: where the backup's repos went). */
+    private suspend fun restoreMatches(
+        request: RestoreRequest,
+        repoUrls: Map<Pair<ExtensionKind, String>, String>,
+        problems: MutableList<String>,
+    ) {
+        val picked = request.matches.distinctBy { it.kind to it.pkgName }
+        var current = 0
+        picked.groupBy { it.kind to it.repoUrl }.forEach { (repo, group) ->
+            val (kind, repoUrl) = repo
+            step(RestoreStep.EXTENSIONS, picked.size, current, null)
+            val names =
+                try {
+                    repoService().listFrom(repoUrls[repo] ?: repoUrl, kind, group.map { it.pkgName }.toSet())
+                } catch (e: Exception) {
+                    current += group.size
+                    group.forEach { problems += "Extension ${it.pkgName}: ${e.message ?: e.javaClass.simpleName}" }
+                    return@forEach
+                }
+            group.forEach { match ->
+                current++
+                val name = names[match.pkgName]
+                step(RestoreStep.EXTENSIONS, picked.size, current, name ?: match.pkgName)
+                if (name == null) {
+                    problems += "Extension ${match.pkgName}: its repo doesn't list it any more"
+                    return@forEach
+                }
+                val installed =
+                    dbTransaction {
+                        ExtensionTable
+                            .selectAll()
+                            .where { (ExtensionTable.pkgName eq match.pkgName) and (ExtensionTable.type eq kind) }
+                            .any { it[ExtensionTable.isInstalled] }
+                    }
+                if (installed) return@forEach
+                try {
+                    ExtensionActions.install(match.pkgName, kind)
+                } catch (e: Exception) {
+                    problems += "Extension $name: ${e.message ?: e.javaClass.simpleName}"
                 }
             }
         }

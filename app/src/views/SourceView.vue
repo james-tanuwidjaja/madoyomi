@@ -2,7 +2,8 @@
 import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import { TabsList, TabsRoot, TabsTrigger } from "reka-ui";
-import type { BrowseType, EntrySummary } from "../api/types";
+import { LOCAL_VIDEOS_SOURCE_ID, type BrowseType, type EntrySummary } from "../api/types";
+import { useLocalVideoFolders } from "../composables/useLocalVideos";
 import { useOpenInExtensions } from "../composables/useOpenInExtensions";
 import { useSourceBrowse, useSourceFilters, useSources } from "../composables/useSources";
 import { useBackendStore } from "../stores/backend";
@@ -15,7 +16,7 @@ import {
   type FilterState,
 } from "../utils/filters";
 import { formatLang } from "../utils/format";
-import { canBrowse, sourceAccess } from "../utils/sources";
+import { builtInText, canBrowse, sourceAccess } from "../utils/sources";
 import PageLayout from "../components/PageLayout.vue";
 import ErrorNotice from "../components/ErrorNotice.vue";
 import FilterSheet from "../components/FilterSheet.vue";
@@ -27,6 +28,9 @@ import VirtualGrid from "../components/VirtualGrid.vue";
  * side sheet, as an endless grid of cards that loads the next page near the end. Filters apply to a search, as on the
  * server (and in Mihon): applying them switches to Search. The tab, the search and the filters stay for the session
  * (stores/sourceBrowse.ts).
+ *
+ * The built-in "Local videos" reads the chosen folders again on each visit and with its Refresh button, says when a
+ * folder is out of reach, and without one points to Settings.
  */
 const props = defineProps<{ sourceId: string }>();
 
@@ -40,6 +44,12 @@ const sources = useSources(kind);
 const source = computed(() => sources.data.value?.find((s) => s.id === props.sourceId) ?? null);
 const access = computed(() => (source.value ? sourceAccess(source.value) : null));
 const usable = computed(() => access.value !== null && canBrowse(access.value));
+const isLocalVideos = computed(() => props.sourceId === LOCAL_VIDEOS_SOURCE_ID);
+const folders = useLocalVideoFolders(isLocalVideos);
+const noFolders = computed(() => isLocalVideos.value && folders.data.value?.length === 0);
+const goneFolders = computed(() =>
+  isLocalVideos.value ? (folders.data.value ?? []).filter((f) => !f.reachable) : [],
+);
 
 // The page's state, created before anything reads it.
 watch([kind, () => props.sourceId], ([k, id]) => pages.page(k, id), { immediate: true });
@@ -79,11 +89,12 @@ function clearFilters() {
 }
 
 // Tabs and search
-const TAB_LABELS: Record<BrowseType, string> = {
-  POPULAR: "Popular",
-  LATEST: "Latest",
+const TAB_LABELS = computed<Record<BrowseType, string>>(() => ({
+  // The user's own files have no popularity: their Popular list is all of them by title
+  POPULAR: isLocalVideos.value ? "All" : "Popular",
+  LATEST: isLocalVideos.value ? "Newest" : "Latest",
   SEARCH: "Search",
-};
+}));
 const tabs = computed<BrowseType[]>(() =>
   source.value?.supportsLatest === true ? ["POPULAR", "LATEST", "SEARCH"] : ["POPULAR", "SEARCH"],
 );
@@ -145,9 +156,16 @@ function loadMore() {
   }
 }
 
+/** Local videos: the folders are read again. */
+function refresh() {
+  void folders.refetch();
+  void browse.refetch();
+}
+
 const subtitle = computed(() => {
   const s = source.value;
   if (!s) return `${kind.value} source`;
+  if (isLocalVideos.value) return builtInText(s);
   return [formatLang(s.lang), s.baseUrl].filter(Boolean).join(" · ");
 });
 </script>
@@ -163,6 +181,20 @@ const subtitle = computed(() => {
       >
         Settings
       </RouterLink>
+      <template v-if="usable && isLocalVideos">
+        <button
+          type="button"
+          class="btn"
+          data-action="refresh"
+          :disabled="params === null || browse.isFetching.value"
+          @click="refresh"
+        >
+          {{ browse.isRefetching.value ? "Refreshing\u2026" : "Refresh" }}
+        </button>
+        <RouterLink to="/settings#settings-local-videos" class="btn" data-action="folders">
+          Folders
+        </RouterLink>
+      </template>
       <RouterLink to="/browse" class="btn">All sources</RouterLink>
     </template>
 
@@ -247,6 +279,10 @@ const subtitle = computed(() => {
           Clear filters
         </button>
       </div>
+      <p v-if="goneFolders.length" class="muted" role="status" data-testid="folders-gone">
+        Not reachable right now (is a drive unplugged?):
+        {{ goneFolders.map((f) => f.path).join(", ") }}
+      </p>
       <p v-if="source.supportsLatest === null" class="muted">
         The backend can't say whether this source has a Latest list right now.
       </p>
@@ -257,7 +293,13 @@ const subtitle = computed(() => {
         @retry="filtersQuery.refetch()"
       />
 
-      <p v-if="params === null" class="muted" data-testid="search-prompt">
+      <div v-if="noFolders" class="notice" data-testid="no-folders">
+        <p>Choose the folders your videos are in, and they show up here.</p>
+        <RouterLink to="/settings#settings-local-videos" class="btn btn-accent">
+          Choose folders
+        </RouterLink>
+      </div>
+      <p v-else-if="params === null" class="muted" data-testid="search-prompt">
         {{ waitingForFilters ? "Loading the filters…" : "Type a search, or set filters." }}
       </p>
       <ErrorNotice
@@ -268,7 +310,13 @@ const subtitle = computed(() => {
       />
       <p v-else-if="browse.isPending.value" class="muted" data-testid="results-loading">Loading…</p>
       <p v-else-if="items.length === 0" class="muted" data-testid="results-empty">
-        {{ tab === "SEARCH" ? "Nothing matches." : "The source returned nothing." }}
+        {{
+          tab === "SEARCH"
+            ? "Nothing matches."
+            : isLocalVideos
+              ? "There are no videos in your folders."
+              : "The source returned nothing."
+        }}
       </p>
       <VirtualGrid
         v-else
