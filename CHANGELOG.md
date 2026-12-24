@@ -12,6 +12,7 @@ While pull requests come in, each change a user would notice gets a line under *
 - In the Library, the filters are behind a button beside the sort, and Select, Categories and Update (category) are in the … menu next to it.
 - Settings shows one section at a time, with a button for each at the top. Madoyomi's version and its backend's status moved from the sidebar to the foot of Settings.
 - Help, at the bottom left, opens the user guide in your browser at the page about what you're looking at. The user guide has the new look too.
+- Make your own colour themes (Settings → General → New theme). Simple needs two colours, and Advanced lets you pick every part, also separately for dark and light. The whole app shows the colours while you pick, and text stays readable whatever you choose. Rename, change or delete your themes, and share one as a code others can import.
 
 ## 0.6.0
 

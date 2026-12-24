@@ -41,7 +41,7 @@ A step-by-step [user guide](https://james-tanuwidjaja.github.io/madoyomi/) with 
 - **Downloads:** chapters as CBZ files and episodes as video files with their subtitles, to read and watch offline; optionally the next few downloaded ahead while you read or watch, and deleted once finished.
 - **Your own videos:** choose the folders of the video files on your PC and they are in Browse and your library too, with resume, history, watched marks and subtitles. The files are only read, never changed.
 - **Backups:** your library, progress, history, repos, extensions and settings in one file, now or on a schedule. Restores the library of a Mihon, Komikku or Aniyomi backup too (an Aniyomi backup's anime included), and finds the extensions it needs in your repos or the backup's.
-- **Themes:** dark, light or following Windows, with a choice of colour themes and a pure black one for OLED screens.
+- **Themes:** dark, light or following Windows, with a choice of colour themes and a pure black one for OLED screens. Or make your own, with a live preview, and share it as a code.
 - **App updater:** opt-in update checks, with the release notes and signed updates.
 
 ## Roadmap
