@@ -11,6 +11,9 @@ While pull requests come in, each change a user would notice gets a line under *
 - Opening Madoyomi while it already runs brings its window to the front, instead of starting it a second time.
 - Madoyomi can start with Windows, in the system tray without its window: turn it on under Settings → General → Start with Windows.
 - After an update, a notification in the corner lists the new features, in place of the What's new window. Click one to go straight to it. A dot marks the ones you haven't opened yet, and new settings have a New badge.
+- The videos in your folders (Settings → Local videos) are now in your library by themselves, in their own Local videos tab. New ones are added when you open the Library, and titles whose files you deleted leave. A title you remove stays out. To keep a folder out, turn off Show in library under it.
+- Taking a folder off Settings → Local videos now also takes its titles out of your library. Your progress is kept in case you add it again.
+- Backups leave your local videos out, so they stay small. To keep their watch progress in backups too, turn on Settings → Backup → Include local videos.
 
 ## 1.0.1
 

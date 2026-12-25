@@ -1055,7 +1055,7 @@ const unknown = computed(
             <span class="summary">
               Both kinds' library, categories, progress and history, the repos, the certificates you
               trusted, the extensions (not their files), the source settings and these settings. Not
-              the downloads.
+              the downloads or your own video files.
             </span>
           </div>
           <button
@@ -1110,6 +1110,24 @@ const unknown = computed(
             >
               <option v-for="n in BACKUP_KEEP" :key="n" :value="n">{{ n }}</option>
             </select>
+          </div>
+          <div class="row">
+            <div class="text">
+              <span id="settings-backup-local-videos">Include local videos</span>
+              <span class="summary">
+                Their folders, titles and watch progress, never the video files. Without this, the
+                titles come back from your folders after a restore, but unwatched.
+              </span>
+            </div>
+            <SwitchRoot
+              :model-value="backup.includeLocalVideos"
+              class="switch"
+              aria-labelledby="settings-backup-local-videos"
+              data-testid="backup-local-videos"
+              @update:model-value="(on: boolean) => setBackup.mutate({ includeLocalVideos: on })"
+            >
+              <SwitchThumb class="switch-thumb" />
+            </SwitchRoot>
           </div>
           <p v-if="backup.lastError" class="row summary danger" data-testid="backup-last-error">
             The last automatic backup failed: {{ backup.lastError }}

@@ -6,6 +6,8 @@ package madoyomi.core.library
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.runBlocking
+import madoyomi.core.local.LocalVideoShelf
 import madoyomi.exthost.ExtensionKind
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import suwayomi.tachidesk.global.model.table.UserAccountTable
@@ -173,6 +175,9 @@ object LibraryUpdateScheduler {
         val users = dbTransaction { UserAccountTable.selectAll().map { it[UserAccountTable.id].value } }
         val targets =
             listOf(LibraryUpdater.Target(ExtensionKind.ANIME)) + users.map { LibraryUpdater.Target(ExtensionKind.MANGA, userId = it) }
+        // the titles the folders have now, before their episodes are checked
+        runCatching { runBlocking { LocalVideoShelf.sync(newEpisodes = false) } }
+            .onFailure { logger.warn(it) { "library update: the local videos couldn't be read" } }
         LibraryUpdater.start(targets, trigger)
     }
 

@@ -31,6 +31,7 @@ const BACKUP_FILE_FIELDS = /* GraphQL */ `
 const BACKUP_SETTINGS_FIELDS = /* GraphQL */ `
   intervalHours
   keep
+  includeLocalVideos
   nextScheduledAt
   folder
   lastError
@@ -66,8 +67,18 @@ export const MADOYOMI_BACKUP_SETTINGS_QUERY = /* GraphQL */ `
 `;
 
 export const SET_MADOYOMI_BACKUP_SETTINGS_MUTATION = /* GraphQL */ `
-  mutation SetMadoyomiBackupSettings($intervalHours: Int, $keep: Int) {
-    setMadoyomiBackupSettings(input: { intervalHours: $intervalHours, keep: $keep }) {
+  mutation SetMadoyomiBackupSettings(
+    $intervalHours: Int
+    $keep: Int
+    $includeLocalVideos: Boolean
+  ) {
+    setMadoyomiBackupSettings(
+      input: {
+        intervalHours: $intervalHours
+        keep: $keep
+        includeLocalVideos: $includeLocalVideos
+      }
+    ) {
       settings {
         ${BACKUP_SETTINGS_FIELDS}
       }
@@ -247,6 +258,7 @@ export interface BackupFileNode {
 export interface BackupSettingsNode {
   intervalHours: number;
   keep: number;
+  includeLocalVideos: boolean;
   nextScheduledAt: LongString | null;
   folder: string;
   lastError: string | null;
@@ -296,14 +308,20 @@ export async function fetchBackupSettings(signal?: AbortSignal): Promise<BackupS
   );
 }
 
-export async function setBackupSettings(
-  patch: Partial<Pick<BackupSettings, "intervalHours" | "keep">>,
-): Promise<BackupSettings> {
+export type BackupSettingsPatch = Partial<
+  Pick<BackupSettings, "intervalHours" | "keep" | "includeLocalVideos">
+>;
+
+export async function setBackupSettings(patch: BackupSettingsPatch): Promise<BackupSettings> {
   return toBackupSettings(
     (
       await api.gql<{ setMadoyomiBackupSettings: { settings: BackupSettingsNode } }>(
         SET_MADOYOMI_BACKUP_SETTINGS_MUTATION,
-        { intervalHours: patch.intervalHours ?? null, keep: patch.keep ?? null },
+        {
+          intervalHours: patch.intervalHours ?? null,
+          keep: patch.keep ?? null,
+          includeLocalVideos: patch.includeLocalVideos ?? null,
+        },
       )
     ).setMadoyomiBackupSettings.settings,
   );

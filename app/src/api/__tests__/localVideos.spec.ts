@@ -13,11 +13,16 @@ import {
   changeLocalVideoFolders,
   fetchLocalVideoFolders,
   REMOVE_LOCAL_VIDEO_FOLDER_MUTATION,
+  SHOW_LOCAL_VIDEO_FOLDER_MUTATION,
+  SYNC_LOCAL_VIDEOS_MUTATION,
+  syncLocalVideos,
 } from "../operations/localVideos";
 
 afterEach(() => vi.clearAllMocks());
 
-const localVideoFolders = [{ key: "Videos", path: "D:\\Videos", reachable: true }];
+const localVideoFolders = [
+  { key: "Videos", path: "D:\\Videos", reachable: true, showInLibrary: true },
+];
 
 it("reads the folders, and gives them as they are after each change", async () => {
   client.gql.mockResolvedValueOnce({ localVideoFolders });
@@ -38,9 +43,23 @@ it("reads the folders, and gives them as they are after each change", async () =
     path: "E:\\Videos",
   });
 
+  client.gql.mockResolvedValueOnce({ showLocalVideoFolder: { localVideoFolders } });
+  await changeLocalVideoFolders({ action: "show", key: "Videos", inLibrary: false });
+  expect(client.gql).toHaveBeenLastCalledWith(SHOW_LOCAL_VIDEO_FOLDER_MUTATION, {
+    key: "Videos",
+    inLibrary: false,
+  });
+
   client.gql.mockResolvedValueOnce({ removeLocalVideoFolder: { localVideoFolders: [] } });
   expect(await changeLocalVideoFolders({ action: "remove", key: "Videos" })).toEqual([]);
   expect(client.gql).toHaveBeenLastCalledWith(REMOVE_LOCAL_VIDEO_FOLDER_MUTATION, {
     key: "Videos",
   });
+});
+
+it("brings the library in step with the folders", async () => {
+  const changes = { added: 2, removed: 1, updated: 0 };
+  client.gql.mockResolvedValueOnce({ syncLocalVideos: changes });
+  expect(await syncLocalVideos()).toEqual(changes);
+  expect(client.gql).toHaveBeenCalledWith(SYNC_LOCAL_VIDEOS_MUTATION);
 });

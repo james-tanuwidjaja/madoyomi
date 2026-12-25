@@ -2,17 +2,20 @@
 import { computed, ref } from "vue";
 import { RouterLink } from "vue-router";
 import { invoke } from "@tauri-apps/api/core";
+import { SwitchRoot, SwitchThumb } from "reka-ui";
 import { LOCAL_VIDEOS_SOURCE_ID, type LocalVideoFolder } from "../api/types";
 import { useChangeLocalVideoFolders, useLocalVideoFolders } from "../composables/useLocalVideos";
 import { useBackendStore } from "../stores/backend";
 import { useMediaKindStore } from "../stores/mediaKind";
 import { revealFolder } from "../utils/folders";
 import ErrorNotice from "./ErrorNotice.vue";
+import NewBadge from "./NewBadge.vue";
 
 /**
  * Settings, Local videos: the folders of the user's own videos, picked with the shell's folder picker. "Change..."
  * says where a folder is now (it moved, or its drive got another letter), so its titles stay the same ones; "Remove"
- * takes it off the list and touches no file. A folder that isn't there says so.
+ * takes it off the list and touches no file. A folder that isn't there says so. "Show in library" (on by default) keeps
+ * the folder's titles in the library by themselves.
  */
 const backend = useBackendStore();
 const mediaKind = useMediaKindStore();
@@ -49,9 +52,10 @@ async function relocate(folder: LocalVideoFolder) {
   <div class="card" data-testid="local-videos">
     <div class="row">
       <div class="text">
-        <span>Your video folders</span>
+        <span>Your video folders<NewBadge feature="local-videos-library" /></span>
         <span class="summary">
-          Films and series you already have on this PC. They show up in Browse as
+          Films and series you already have on this PC. They are in your library by themselves, in
+          their own tab, and in Browse as
           <RouterLink
             :to="`/browse/${LOCAL_VIDEOS_SOURCE_ID}`"
             data-action="open-local-videos"
@@ -98,7 +102,7 @@ async function relocate(folder: LocalVideoFolder) {
             type="button"
             class="btn"
             data-action="remove-video-folder"
-            title="Takes it off this list. The files stay"
+            title="Takes it off this list, and its titles out of your library. The files stay"
             :disabled="change.isPending.value"
             @click="change.mutate({ action: 'remove', key: f.key })"
           >
@@ -115,6 +119,28 @@ async function relocate(folder: LocalVideoFolder) {
         This folder isn't reachable (is its drive unplugged?). Its titles stay in your library and
         play again once it is back. If it moved, choose Change&hellip;
       </p>
+      <div class="line">
+        <div class="text">
+          <span :id="`show-in-library-${f.key}`">Show in library</span>
+          <span class="summary">{{
+            f.showInLibrary
+              ? "New titles are added, and ones whose files are gone leave. A title you remove stays out."
+              : "Add the titles you want from Browse."
+          }}</span>
+        </div>
+        <SwitchRoot
+          :model-value="f.showInLibrary"
+          class="switch"
+          :aria-labelledby="`show-in-library-${f.key}`"
+          data-testid="show-in-library"
+          :disabled="change.isPending.value"
+          @update:model-value="
+            (on: boolean) => change.mutate({ action: 'show', key: f.key, inLibrary: on })
+          "
+        >
+          <SwitchThumb class="switch-thumb" />
+        </SwitchRoot>
+      </div>
     </div>
     <p
       v-if="folders.isSuccess.value && list.length === 0"

@@ -16,6 +16,7 @@ vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => false, invoke: shell.inv
 const ops = vi.hoisted(() => ({
   fetchLocalVideoFolders: vi.fn(),
   changeLocalVideoFolders: vi.fn(),
+  syncLocalVideos: vi.fn(),
 }));
 vi.mock("../../api/operations", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -25,8 +26,18 @@ vi.mock("../../api/operations", async (importOriginal) => ({
 import LocalVideosSettings from "../LocalVideosSettings.vue";
 
 /* Settings, Local videos, over a mocked folder picker and mocked operations. */
-const videos: LocalVideoFolder = { key: "Videos", path: "D:\\Videos", reachable: true };
-const gone: LocalVideoFolder = { key: "More", path: "F:\\More", reachable: false };
+const videos: LocalVideoFolder = {
+  key: "Videos",
+  path: "D:\\Videos",
+  reachable: true,
+  showInLibrary: true,
+};
+const gone: LocalVideoFolder = {
+  key: "More",
+  path: "F:\\More",
+  reachable: false,
+  showInLibrary: true,
+};
 
 let folders: LocalVideoFolder[];
 let pinia: Pinia;
@@ -57,9 +68,12 @@ beforeEach(() => {
     if (c.action === "add") folders = [...folders, { ...videos, path: c.path }];
     if (c.action === "change")
       folders = folders.map((f) => (f.key === c.key ? { ...f, path: c.path, reachable: true } : f));
+    if (c.action === "show")
+      folders = folders.map((f) => (f.key === c.key ? { ...f, showInLibrary: c.inLibrary } : f));
     if (c.action === "remove") folders = folders.filter((f) => f.key !== c.key);
     return folders;
   });
+  ops.syncLocalVideos.mockResolvedValue({ added: 0, removed: 0, updated: 0 });
 });
 
 afterEach(() => {
@@ -132,6 +146,37 @@ describe("LocalVideosSettings", () => {
     shell.invoke.mockRejectedValueOnce("no picker");
     await click("add-video-folder");
     expect(wrapper.text()).toContain("Couldn't open the folder picker: no picker");
+  });
+
+  it("shows a folder's titles in the library, unless it is switched off", async () => {
+    folders = [videos, gone];
+    await mountIt();
+    const show = () => wrapper.findAll('[data-testid="show-in-library"]');
+    expect(show().map((s) => s.attributes("data-state"))).toEqual(["checked", "checked"]);
+    expect(ops.syncLocalVideos).not.toHaveBeenCalled();
+
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    await show()[0]!.trigger("click");
+    await flushPromises();
+    expect(ops.changeLocalVideoFolders).toHaveBeenCalledWith({
+      action: "show",
+      key: "Videos",
+      inLibrary: false,
+    });
+    expect(show().map((s) => s.attributes("data-state"))).toEqual(["unchecked", "checked"]);
+    expect(rows()[0]!.text()).toContain("Add the titles you want from Browse.");
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["api", "library", "anime"] });
+    expect(ops.syncLocalVideos).toHaveBeenCalledOnce();
+  });
+
+  it("reads the folders again after a change made while they were being read", async () => {
+    ops.syncLocalVideos.mockReturnValue(new Promise(() => {}));
+    await mountIt();
+    for (const path of ["D:\\Videos", "F:\\More"]) {
+      shell.invoke.mockResolvedValueOnce(path);
+      await click("add-video-folder");
+    }
+    expect(ops.syncLocalVideos).toHaveBeenCalledTimes(2);
   });
 
   it("only lists the folders without the shell", async () => {

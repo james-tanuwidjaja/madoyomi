@@ -10,6 +10,7 @@ import {
   restoreBackup,
   setBackupSettings,
   uploadBackup,
+  type BackupSettingsPatch,
 } from "../api/operations";
 import type { BackupFile, BackupSettings, RestoreRequest, RestoreStatus } from "../api/types";
 import { useBackendStore } from "../stores/backend";
@@ -52,8 +53,7 @@ export function useSetBackupSettings() {
   const queryClient = useQueryClient();
   const key = queryKeys.backupSettings();
   return useMutation({
-    mutationFn: (patch: Partial<Pick<BackupSettings, "intervalHours" | "keep">>) =>
-      setBackupSettings(patch),
+    mutationFn: (patch: BackupSettingsPatch) => setBackupSettings(patch),
     scope: { id: "backupSettings" },
     onMutate: async (patch) => {
       await queryClient.cancelQueries({ queryKey: key });

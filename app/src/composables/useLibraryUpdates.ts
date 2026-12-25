@@ -56,7 +56,13 @@ export function useStartLibraryUpdate() {
   return useMutation({
     mutationFn: (r: { kind: MediaKind; categoryId?: number }) =>
       startLibraryUpdate(r.kind, r.categoryId),
-    onSuccess: (check) => queryClient.setQueryData<LibraryCheck>(queryKeys.libraryCheck(), check),
+    onSuccess: (check, r) => {
+      queryClient.setQueryData<LibraryCheck>(queryKeys.libraryCheck(), check);
+      if (r.kind !== "anime") return;
+      // the local videos were added or taken out before the check began
+      void queryClient.invalidateQueries({ queryKey: queryKeys.library("anime") });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.categories("anime") });
+    },
   });
 }
 

@@ -18,6 +18,7 @@ import madoyomi.core.anime.model.table.AnimeTable
 import madoyomi.core.anime.model.table.EpisodeTable
 import madoyomi.core.graphql.MadoyomiGraphQLErrors
 import madoyomi.core.library.AnimeHistory
+import madoyomi.core.local.LocalVideoShelf
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
@@ -257,6 +258,7 @@ class AnimeMutation {
         dbTransaction {
             ids.distinct().forEach(AnimeEntries::animeRow)
             val inLibrary = patch.inLibrary ?: return@dbTransaction
+            LocalVideoShelf.changedByUser(ids, inLibrary)
             val now = Instant.now().epochSecond
             val added =
                 if (inLibrary) {

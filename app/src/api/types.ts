@@ -215,6 +215,17 @@ export interface LocalVideoFolder {
   path: string;
   /** False when the folder isn't there (an unplugged drive). */
   reachable: boolean;
+  /** Its titles are in the library by themselves. */
+  showInLibrary: boolean;
+}
+
+/** What `syncLocalVideos` changed in the library, in titles. */
+export interface LocalVideosSync {
+  added: number;
+  /** Their files are gone. */
+  removed: number;
+  /** New episodes, another name or another cover. */
+  updated: number;
 }
 
 export interface Source extends SourceBase {
@@ -1123,6 +1134,8 @@ export interface BackupSettings {
   intervalHours: number;
   /** How many scheduled backups are kept (1 to 50). */
   keep: number;
+  /** Whether backups hold the local videos: their folders, titles and watch progress. */
+  includeLocalVideos: boolean;
   /** Epoch milliseconds of the next scheduled backup, null while off. */
   nextScheduledAt: number | null;
   folder: string;

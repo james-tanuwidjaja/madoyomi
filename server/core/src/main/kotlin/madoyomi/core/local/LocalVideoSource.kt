@@ -167,7 +167,7 @@ object LocalVideoSource : AnimeCatalogueSource, UnmeteredSource {
         fetchSeasons: Boolean,
     ) = SAnimeSeasonUpdate(if (fetchDetails) toSAnime(LocalVideoLibrary.title(anime.url)) else anime, seasons)
 
-    private fun toSAnime(title: LocalVideoLibrary.LocalTitle): SAnime =
+    internal fun toSAnime(title: LocalVideoLibrary.LocalTitle): SAnime =
         SAnime.create().apply {
             url = title.url
             this.title = title.title

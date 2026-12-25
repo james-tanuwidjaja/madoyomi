@@ -50,6 +50,7 @@ describe("backup operations", () => {
       madoyomiBackupSettings: {
         intervalHours: 24,
         keep: 7,
+        includeLocalVideos: false,
         nextScheduledAt: "1700086400000",
         folder: "D:\\b",
         lastError: null,
@@ -66,6 +67,7 @@ describe("backup operations", () => {
         settings: {
           intervalHours: 0,
           keep: 3,
+          includeLocalVideos: false,
           nextScheduledAt: null,
           folder: "D:\\b",
           lastError: null,
@@ -76,6 +78,7 @@ describe("backup operations", () => {
     expect(client.gql).toHaveBeenLastCalledWith(SET_MADOYOMI_BACKUP_SETTINGS_MUTATION, {
       intervalHours: null,
       keep: 3,
+      includeLocalVideos: null,
     });
     const status = {
       state: "RUNNING",

@@ -22,6 +22,7 @@ const ops = vi.hoisted(() => ({
   fetchLibraryCheck: vi.fn(),
   fetchUpdateMarks: vi.fn(),
   startLibraryUpdate: vi.fn(),
+  syncLocalVideos: vi.fn(),
 }));
 
 vi.mock("../../api/operations", async (importOriginal) => ({
@@ -110,6 +111,7 @@ beforeEach(() => {
   ops.setManyInLibrary.mockResolvedValue(undefined);
   ops.fetchLibraryCheck.mockResolvedValue(makeLibraryCheck());
   ops.fetchUpdateMarks.mockResolvedValue({});
+  ops.syncLocalVideos.mockResolvedValue({ added: 0, removed: 0, updated: 0 });
 });
 
 afterEach(() => {
@@ -120,6 +122,37 @@ afterEach(() => {
 });
 
 describe("LibraryView", () => {
+  it("brings the local videos in when it opens, for anime only, without waiting for them", async () => {
+    let done!: (r: { added: number; removed: number; updated: number }) => void;
+    ops.syncLocalVideos.mockReturnValue(new Promise((resolve) => (done = resolve)));
+    await mountLibrary();
+    expect(titles()).toHaveLength(3);
+    expect(ops.syncLocalVideos).toHaveBeenCalledOnce();
+
+    const tab = makeCategory({ id: 7, name: "Local videos" });
+    categoryLists.anime = [makeDefaultCategory(), tab];
+    libraries.anime = [...libraries.anime, entry("anime", 50, "Harbor Walk", 1, [7])];
+    done({ added: 1, removed: 0, updated: 0 });
+    await flushPromises();
+    const tabs = wrapper.findAll('[data-testid="category-tab"]');
+    expect(tabs.map((t) => t.text())).toEqual(["Default3", "Local videos1"]);
+
+    useMediaKindStore().set("manga");
+    await flushPromises();
+    expect(ops.syncLocalVideos).toHaveBeenCalledOnce();
+  });
+
+  it("doesn't call the library empty while the first local videos are looked up", async () => {
+    libraries.anime = [];
+    let fail!: (e: Error) => void;
+    ops.syncLocalVideos.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+    await mountLibrary();
+    expect(wrapper.find('[data-testid="library-empty"]').exists()).toBe(false);
+    fail(new ApiError({ kind: "graphql", code: "INTERNAL", message: "x" }));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="library-empty"]').exists()).toBe(true);
+  });
+
   it("shows the saved entries, newest additions first, without the in-library badge", async () => {
     await mountLibrary();
 

@@ -36,6 +36,8 @@ import madoyomi.core.extension.SignatureTrust
 import madoyomi.core.library.LibraryUpdateScheduler
 import madoyomi.core.library.LibraryUpdateSettingsStore
 import madoyomi.core.local.LocalVideoFolders
+import madoyomi.core.local.LocalVideoShelf
+import madoyomi.core.local.LocalVideoSource
 import madoyomi.core.player.PlayerSettingsStore
 import madoyomi.core.reader.ReaderSettingsStore
 import madoyomi.core.repo.RepoIndexFormat
@@ -45,6 +47,8 @@ import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.inSubQuery
+import org.jetbrains.exposed.v1.core.innerJoin
+import org.jetbrains.exposed.v1.core.neq
 import org.jetbrains.exposed.v1.jdbc.deleteAll
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
@@ -128,7 +132,8 @@ data class RestoreStatus(
  *
  * Replace first takes out of the library the entries the backup doesn't have, deletes the categories it doesn't have,
  * and resets the backup's entries' marks, positions and memberships and all history, so the merge that follows gives
- * the backup's state. Repos, certificates and extensions are only ever added.
+ * the backup's state. A backup without the local videos ([BackupSettings.includeLocalVideos]) leaves them, their category
+ * and their history as they are. Repos, certificates and extensions are only ever added.
  */
 object MadoyomiBackupRestore {
     private val logger = KotlinLogging.logger {}
@@ -411,9 +416,12 @@ object MadoyomiBackupRestore {
         // a Mihon or Suwayomi .tachibk has no anime part and leaves the anime library as it is; an Aniyomi one has
         if (format == BackupFormat.MADOYOMI || backup.anime.isNotEmpty() || backup.animeCategories.isNotEmpty()) {
             val keep = backup.anime.map { it.source to it.url }.toSet()
+            val localVideos =
+                backup.settingsFiles.any { it.name == LocalVideoFolders.FILE_NAME } || keep.any { it.first == LocalVideoSource.ID }
             val library =
                 AnimeTable.selectAll().where { AnimeTable.inLibrary eq true }.filter {
-                    (it[AnimeTable.sourceReference] to it[AnimeTable.url]) !in keep
+                    (it[AnimeTable.sourceReference] to it[AnimeTable.url]) !in keep &&
+                        (localVideos || it[AnimeTable.sourceReference] != LocalVideoSource.ID)
                 }
             if (library.isNotEmpty()) {
                 AnimeTable.update({ AnimeTable.id inList library.map { it[AnimeTable.id].value } }) { it[inLibrary] = false }
@@ -436,8 +444,18 @@ object MadoyomiBackupRestore {
             AnimeCategoryTable
                 .selectAll()
                 .filter { !it[AnimeCategoryTable.isDefaultCategory] && it[AnimeCategoryTable.name].lowercase() !in names }
+                .filter { localVideos || !LocalVideoShelf.isTab(it) }
                 .forEach { row -> AnimeCategoryTable.deleteWhere { AnimeCategoryTable.id eq row[AnimeCategoryTable.id].value } }
-            AnimeHistoryTable.deleteAll()
+            if (localVideos) {
+                AnimeHistoryTable.deleteAll()
+            } else {
+                val others =
+                    EpisodeTable
+                        .innerJoin(AnimeTable, { EpisodeTable.anime }, { AnimeTable.id })
+                        .select(EpisodeTable.id)
+                        .where { AnimeTable.sourceReference neq LocalVideoSource.ID }
+                AnimeHistoryTable.deleteWhere { AnimeHistoryTable.episode inSubQuery others }
+            }
         }
 
         val keepManga = backup.backupManga.map { it.source to it.url }.toSet()
