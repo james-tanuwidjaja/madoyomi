@@ -6,7 +6,7 @@ import type { QueryClient } from "@tanstack/vue-query";
 import { createQueryClient } from "../../api/realtime";
 import { useAppUpdateStore } from "../../stores/appUpdate";
 import {
-  FROM_OLD_DESIGN_KEY,
+  DESIGN_FEEDBACK_URL,
   LAST_VERSION_KEY,
   OLD_VERSION,
   useChangelogStore,
@@ -50,7 +50,7 @@ import AppShell from "../AppShell.vue";
 
 /*
  * The changelog dialog, opened from the version in the rail: the version in use first, without Unreleased; and by
- * itself once after the update to 1.0.0. After any other update the notification opens instead (NewFeatures.spec.ts).
+ * itself once after an update from the old design. After any other update the notification opens instead (NewFeatures.spec.ts).
  */
 let pinia: Pinia;
 let queryClient: QueryClient;
@@ -217,21 +217,23 @@ describe("the new design's notice", () => {
   const goBackCalls = () =>
     tauri.invoke.mock.calls.filter(([command]) => command === "go_back_to_old_design");
 
-  async function update(install: "nsis" | "msi" = "nsis") {
+  async function update(install: "nsis" | "msi" = "nsis", version = "1.0.0") {
     hadData = true;
+    tauri.getVersion.mockResolvedValue(version);
     await startApp();
     useAppUpdateStore().settings = {
       checkOnStart: false,
       skippedVersion: null,
-      currentVersion: "1.0.0",
+      currentVersion: version,
       install,
       releasesUrl: "https://example.com/",
     };
     await flushPromises();
   }
 
-  it("shows after an update from the old design, also at later starts, in place of the intro", async () => {
-    await update();
+  it("shows after an update from the old design to any version, once, in place of the intro", async () => {
+    await update("nsis", "1.1.0");
+    expect(dialog()?.textContent).toContain("Madoyomi was updated to 1.1.0");
     expect(notice()?.textContent).toContain("Madoyomi has a new design");
     expect(document.querySelector("[data-version='1.0.0']")?.textContent).not.toContain(
       "A new design: see",
@@ -248,10 +250,10 @@ describe("the new design's notice", () => {
     expect(dialog()).toBeNull();
     await railVersion().trigger("click");
     await flushPromises();
-    expect(notice()).not.toBeNull();
+    expect(notice()).toBeNull();
   });
 
-  it("isn't there on a new install, which has the intro, nor in any later version", async () => {
+  it("isn't there on a new install, which has the intro, nor after an update from the new design", async () => {
     await startApp();
     await railVersion().trigger("click");
     await flushPromises();
@@ -262,14 +264,12 @@ describe("the new design's notice", () => {
     stopApp();
 
     localStorage.setItem(LAST_VERSION_KEY, "1.0.0");
-    localStorage.setItem(FROM_OLD_DESIGN_KEY, "true");
     tauri.getVersion.mockResolvedValue("1.1.0");
     await startApp();
     expect(dialog()).toBeNull();
     await railVersion().trigger("click");
     await flushPromises();
     expect(notice()).toBeNull();
-    expect(localStorage.getItem(FROM_OLD_DESIGN_KEY)).toBeNull();
   });
 
   it("asks before it goes back, then installs the old version with the dialog kept open", async () => {
@@ -285,8 +285,8 @@ describe("the new design's notice", () => {
     await click("go-back");
     expect(goBackCalls()).toHaveLength(1);
     expect(notice()?.querySelector("[data-testid='app-update-progress']")).not.toBeNull();
-    // the next update to the new design is one again
-    expect(localStorage.getItem(LAST_VERSION_KEY)).toBeNull();
+    // back in the new design the notice doesn't come again: the user has seen it
+    expect(localStorage.getItem(LAST_VERSION_KEY)).toBe("1.0.0");
     await click("close-changelog");
     expect(dialog()).not.toBeNull();
   });
@@ -302,9 +302,20 @@ describe("the new design's notice", () => {
     expect(notice()?.querySelector("[role='alert']")?.textContent).toBe(
       "The download failed: offline",
     );
-    expect(localStorage.getItem(LAST_VERSION_KEY)).toBe("1.0.0");
-    expect(localStorage.getItem(FROM_OLD_DESIGN_KEY)).toBe("true");
     expect(document.querySelector("[data-action='go-back']")).not.toBeNull();
+  });
+
+  it("asks what's wrong with the new design next to the way back, in a new discussion on GitHub", async () => {
+    await update();
+    await click("ask-go-back");
+    expect(notice()?.textContent).toContain("won't get new features or fixes");
+    expect(notice()?.textContent).toContain("Check now");
+    await click("design-feedback");
+    await vi.waitFor(() => expect(opener.openUrl).toHaveBeenCalledWith(DESIGN_FEEDBACK_URL));
+    expect(DESIGN_FEEDBACK_URL).toMatch(
+      /^https:\/\/github\.com\/.+\/discussions\/new\?category=ideas&/,
+    );
+    expect(goBackCalls()).toHaveLength(0);
   });
 
   it("opens the old version's release page on an MSI install", async () => {

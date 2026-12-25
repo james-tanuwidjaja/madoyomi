@@ -32,6 +32,7 @@ import { NEW_FEATURES } from "../../utils/newFeatures";
 
 const shell = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => false, invoke: shell.invoke }));
+vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 
 const ops = vi.hoisted(() => ({
   fetchSources: vi.fn(),
@@ -1082,6 +1083,51 @@ describe("SettingsView: app updates", () => {
     await flushPromises();
     expect(keep().attributes("data-state")).toBe("checked");
     expect(wrapper.find("#settings-general ~ .card [role='alert']").text()).toBe(trayError);
+  });
+
+  it("always has the way back to 0.6.0, which asks first and stays open while it goes", async () => {
+    startWithWindows = true;
+    await mountSettings();
+    const row = wrapper.find("[data-testid='old-design-row']");
+    expect(row.text()).toContain("It won't get new features or fixes");
+    const feedback = row.find("[data-action='design-feedback']");
+    expect(feedback.attributes("href")).toContain("/madoyomi/discussions/new?category=ideas");
+
+    const ask = () => row.find("[data-action='ask-go-back']").trigger("click");
+    const dialog = () => document.querySelector("[data-testid='go-back-dialog']");
+    await ask();
+    await flushPromises();
+    expect(dialog()?.textContent).toContain("Go back to 0.6.0?");
+    // 0.6.0 has no switch for it
+    expect(dialog()?.querySelector("[data-testid='go-back-start-warning']")).not.toBeNull();
+    document.querySelector<HTMLElement>("[data-action='keep-new-design']")!.click();
+    await flushPromises();
+    expect(dialog()).toBeNull();
+    expect(shell.invoke).not.toHaveBeenCalledWith("go_back_to_old_design");
+
+    await ask();
+    await flushPromises();
+    let fail!: (e: unknown) => void;
+    shell.invoke.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    document.querySelector<HTMLElement>("[data-action='go-back']")!.click();
+    await flushPromises();
+    expect(shell.invoke).toHaveBeenLastCalledWith("go_back_to_old_design");
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await flushPromises();
+    expect(dialog()).not.toBeNull();
+    fail({ message: "The download failed: offline", needsRestart: false });
+    await flushPromises();
+    expect(dialog()?.querySelector("[role='alert']")?.textContent).toBe(
+      "The download failed: offline",
+    );
+  });
+
+  it("doesn't warn about Start with Windows when it's off", async () => {
+    await mountSettings();
+    await wrapper.find("[data-action='ask-go-back']").trigger("click");
+    await flushPromises();
+    expect(document.querySelector("[data-testid='go-back-dialog']")).not.toBeNull();
+    expect(document.querySelector("[data-testid='go-back-start-warning']")).toBeNull();
   });
 
   it("has a New badge at each new feature of Settings, in the section the notification leads to", async () => {

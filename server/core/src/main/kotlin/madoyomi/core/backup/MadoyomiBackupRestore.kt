@@ -462,7 +462,8 @@ object MadoyomiBackupRestore {
         val mangaRows = MangaTable.getWithUserData(userId).selectAll().toList()
         val drop =
             mangaRows.filter {
-                it[MangaUserTable.inLibrary] == true && (it[MangaTable.sourceReference] to it[MangaTable.url]) !in keepManga
+                // null for a manga that was only opened: it has no row for the user
+                it.getOrNull(MangaUserTable.inLibrary) == true && (it[MangaTable.sourceReference] to it[MangaTable.url]) !in keepManga
             }
         if (drop.isNotEmpty()) {
             MangaUserTable.update(

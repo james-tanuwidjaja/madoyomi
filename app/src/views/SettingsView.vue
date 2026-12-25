@@ -74,6 +74,7 @@ import LocalVideosSettings from "../components/LocalVideosSettings.vue";
 import SourceBrowserControl from "../components/SourceBrowserControl.vue";
 import ExportLogs from "../components/ExportLogs.vue";
 import NewBadge from "../components/NewBadge.vue";
+import OldDesignRow from "../components/OldDesignRow.vue";
 import PageLayout from "../components/PageLayout.vue";
 import ShellFooter from "../components/ShellFooter.vue";
 import ShortcutSettings from "../components/ShortcutSettings.vue";
@@ -726,6 +727,7 @@ const unknown = computed(
               </button>
             </div>
           </div>
+          <OldDesignRow />
         </template>
       </div>
     </section>
