@@ -150,6 +150,7 @@ class MigrationsFromEmptyDbTest {
                     ),
                 "EPISODE_DOWNLOAD" to
                     setOf("ID", "EPISODE", "ANIME", "PATH", "SUBTITLES", "VIDEO_TITLE", "METHOD", "BYTES", "DOWNLOADED_AT"),
+                "MANGA_READING_MODE" to setOf("ID", "MANGA", "READING_MODE"),
             )
 
         /** Foreign keys of the new tables: table -> column -> (referenced table, ON DELETE rule or null if unspecified). */
@@ -172,6 +173,7 @@ class MigrationsFromEmptyDbTest {
                         "EPISODE" to ("EPISODE" to "CASCADE"),
                     ),
                 "EPISODE_DOWNLOAD" to mapOf("EPISODE" to ("EPISODE" to "CASCADE"), "ANIME" to ("ANIME" to "CASCADE")),
+                "MANGA_READING_MODE" to mapOf("MANGA" to ("MANGA" to "CASCADE")),
             )
 
         @BeforeAll
@@ -202,7 +204,7 @@ class MigrationsFromEmptyDbTest {
         val migrations = loadMigrations()
         val versions = migrations.map { it.version }.sorted()
         assertEquals((1..migrations.size).toList(), versions, "migration versions must be consecutive from 1")
-        assertTrue(migrations.size >= 75, "expected at least M0069 to M0075, found ${migrations.size} migrations")
+        assertTrue(migrations.size >= 76, "expected at least M0069 to M0076, found ${migrations.size} migrations")
 
         val madoyomiVersions = migrations.filter { it is MadoyomiMigration }.map { it.version }.sorted()
         assertEquals(

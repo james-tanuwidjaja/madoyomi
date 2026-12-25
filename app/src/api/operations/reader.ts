@@ -6,6 +6,7 @@ import type {
   PrefetchResult,
   ReaderSettings,
   ReaderSettingsPatch,
+  SourceReadingMode,
 } from "../types";
 import { CHAPTER_FIELDS } from "./entries";
 
@@ -156,6 +157,7 @@ export const MANGA_READER_META_QUERY = /* GraphQL */ `
         name
       }
     }
+    mangaReadingMode(mangaId: $id)
   }
 `;
 
@@ -181,21 +183,28 @@ export const DELETE_MANGA_META_MUTATION = /* GraphQL */ `
   }
 `;
 
-/** A manga's meta (every key, the reader picks its own) and its source's name (null when it isn't installed). */
+/**
+ * A manga's meta (every key, the reader picks its own), its source's name (null when it isn't installed) and how the
+ * source says it is read.
+ */
 export async function fetchMangaReaderMeta(
   mangaId: number,
   signal?: AbortSignal,
 ): Promise<MangaReaderMeta> {
-  const m = (
-    await api.gql<{
-      manga: {
-        id: number;
-        meta: { key: string; value: string }[];
-        source: { id: string; name: string } | null;
-      };
-    }>(MANGA_READER_META_QUERY, { id: mangaId }, { signal })
-  ).manga;
-  return { mangaId: m.id, meta: m.meta, sourceName: m.source?.name ?? null };
+  const { manga: m, mangaReadingMode } = await api.gql<{
+    manga: {
+      id: number;
+      meta: { key: string; value: string }[];
+      source: { id: string; name: string } | null;
+    };
+    mangaReadingMode: SourceReadingMode | null;
+  }>(MANGA_READER_META_QUERY, { id: mangaId }, { signal });
+  return {
+    mangaId: m.id,
+    meta: m.meta,
+    sourceName: m.source?.name ?? null,
+    stated: mangaReadingMode ?? null,
+  };
 }
 
 /** Sets one meta value of a manga (a string; upstream keeps one value per key). */

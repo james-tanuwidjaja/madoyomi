@@ -7,6 +7,7 @@ import type { MediaKind } from "../api/types";
 import type { NavItem } from "../router";
 import { useChangelogStore } from "../stores/changelog";
 import { useMediaKindStore } from "../stores/mediaKind";
+import { useNewFeaturesStore } from "../stores/newFeatures";
 import { useUpdateMarks } from "../composables/useLibraryUpdates";
 import { useDownloadQueue } from "../composables/useDownloads";
 import { queueCounts } from "../utils/downloads";
@@ -17,11 +18,14 @@ import { createShellSlots, shellSlotsKey } from "../composables/useShellSlots";
 import AppIcon from "./AppIcon.vue";
 import AppUpdateDialog from "./AppUpdateDialog.vue";
 import ChangelogDialog from "./ChangelogDialog.vue";
+import NewFeatures from "./NewFeatures.vue";
 import VersionButton from "./VersionButton.vue";
 
 /**
  * The app shell: a slim rail with the Back button, the sections, Help, Settings and the version (which opens the
  * changelog); a top bar with the anime/manga switch and what the page puts there (its search box and its main action, see ShellSlot.vue); and the page (the slot).
+ * After an update, What's new shows above Help while a new feature wasn't clicked, and opens the notification that lists
+ * them (NewFeatures).
  * Help opens the user guide in the browser, at the page about what is open. The window keeps its native Windows title
  * bar, which is the drag region.
  */
@@ -29,6 +33,7 @@ const route = useRoute();
 const router = useRouter();
 const mediaKind = useMediaKindStore();
 const changelog = useChangelogStore();
+const features = useNewFeaturesStore();
 // Back to the page before; off on the first page
 const nav = useBack();
 // The parts of the top bar a page fills, set to their elements below
@@ -138,6 +143,26 @@ watch(
         </li>
       </ul>
 
+      <button
+        v-if="features.unopened.length"
+        type="button"
+        class="nav-item whats-new"
+        data-action="show-new-features"
+        :aria-expanded="features.open"
+        title="See the new features"
+        @click="features.toggle()"
+      >
+        <span class="nav-icon">
+          <AppIcon name="sparkle" :size="21" />
+          <span
+            class="nav-badge"
+            data-testid="nav-badge-new"
+            :aria-label="`${features.unopened.length} not opened yet`"
+            >{{ features.unopened.length }}</span
+          >
+        </span>
+        <span>What's new</span>
+      </button>
       <a
         :href="guideUrl"
         class="nav-item"
@@ -182,6 +207,7 @@ watch(
     <!-- The app's own update, checked on start when the setting is on -->
     <AppUpdateDialog />
     <ChangelogDialog />
+    <NewFeatures />
   </div>
 </template>
 
@@ -229,6 +255,14 @@ watch(
   color: var(--color-text-secondary);
   font-size: var(--font-size-caption);
   text-decoration: none;
+}
+
+.whats-new {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
 }
 
 .nav-icon {

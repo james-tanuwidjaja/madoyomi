@@ -19,8 +19,8 @@ import ReaderPrefsFields from "./ReaderPrefsFields.vue";
 /**
  * The reader's settings sheet (step 11), from the controls' Settings button: "This manga" (its own
  * mode and direction, kept in its meta, each with "Use default", and a reset) and "All manga" (the global settings on
- * this device, as in Settings -> Reader). It says where the mode shown comes from: the manga's own, a webtoon detected
- * by its genres or its source's name, or the mode for manga. Esc or Close closes it; the reader's keys and wheel leave it alone meanwhile.
+ * this device, as in Settings -> Reader). It says where the mode shown comes from: the manga's own, what its
+ * source, its pages or its genres say, or the mode for manga. Esc or Close closes it; the reader's keys and wheel leave it alone meanwhile.
  */
 const props = defineProps<{
   mangaTitle: string;
@@ -31,6 +31,8 @@ const props = defineProps<{
   /** What "Use default" gives this manga: the mode for webtoons or for manga, and the global direction. */
   fallbackMode: ReaderMode;
   fallbackDirection: ReadingDirection;
+  /** That direction is what the manga's source states. */
+  directionStated: boolean;
   /** A manga setting that couldn't be saved. */
   error: unknown;
 }>();
@@ -98,7 +100,9 @@ onMounted(() => closeButton.value?.focus());
             <span>Direction</span>
             <span class="summary">
               {{ DIRECTION_LABELS[direction] }} ·
-              {{ own.direction ? "This manga's" : "The default" }}
+              {{
+                own.direction ? "This manga's" : directionStated ? "Its source's" : "The default"
+              }}
             </span>
           </label>
           <select

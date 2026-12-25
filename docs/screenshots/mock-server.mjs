@@ -197,6 +197,7 @@ const root = {
     queued: [],
     cached: [],
   }),
+  mangaReadingMode: () => null,
   readerSettings: () => ({ pageCacheLimitMb: 512 }),
   pageCache: () => data.pageCache,
   setMangaMeta: ({ input }) => ({ meta: input.meta }),

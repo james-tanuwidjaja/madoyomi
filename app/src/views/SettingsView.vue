@@ -46,7 +46,9 @@ import {
 } from "../composables/useDownloads";
 import { revealFolder } from "../utils/folders";
 import { useBackendStore } from "../stores/backend";
+import { useBackgroundStore } from "../stores/background";
 import { useMediaKindStore } from "../stores/mediaKind";
+import { useNewFeaturesStore } from "../stores/newFeatures";
 import type { ShortcutScope } from "../stores/shortcuts";
 import { NEXT_EPISODE_COUNTDOWN_SECONDS, usePlayerPrefsStore } from "../stores/playerPrefs";
 import { THEME_CHOICES, useThemeStore, type ThemeChoice } from "../stores/theme";
@@ -71,6 +73,7 @@ import DownloadsFolderRow from "../components/DownloadsFolderRow.vue";
 import LocalVideosSettings from "../components/LocalVideosSettings.vue";
 import SourceBrowserControl from "../components/SourceBrowserControl.vue";
 import ExportLogs from "../components/ExportLogs.vue";
+import NewBadge from "../components/NewBadge.vue";
 import PageLayout from "../components/PageLayout.vue";
 import ShellFooter from "../components/ShellFooter.vue";
 import ShortcutSettings from "../components/ShortcutSettings.vue";
@@ -79,6 +82,9 @@ import VersionButton from "../components/VersionButton.vue";
 /*
  * Settings: the theme, the colour theme and language, where the backend keeps its data and logs, and the current
  * kind's sources that have settings of their own (each opens /settings/source/:id).
+ *
+ * General also has what closing the window does (the shell's setting; off by default, and asked at the first close)
+ * and Start with Windows (off by default; an installed copy only).
  *
  * Player: where episodes play (in the Madoyomi window, or in a separate mpv window), then the backend's player
  * settings, each saved as it changes and used from the next play (the
@@ -141,6 +147,18 @@ watch(
   },
   { immediate: true },
 );
+/** General -> Keep running in the background (what closing the window does) and Start with Windows. */
+const background = useBackgroundStore();
+watch(appManaged, (managed) => managed && void background.loadSettings(), { immediate: true });
+const backgroundErrors = ref<{ keep?: string; start?: string }>({});
+async function setBackground(which: "keep" | "start", on: boolean) {
+  backgroundErrors.value = {};
+  try {
+    await (which === "keep" ? background.setKeepRunning(on) : background.setStartWithWindows(on));
+  } catch (e) {
+    backgroundErrors.value = { [which]: e instanceof Error ? e.message : String(e) };
+  }
+}
 const appCheckSaving = ref(false);
 const appCheckError = ref<string | null>(null);
 async function setAppCheck(on: boolean) {
@@ -218,6 +236,10 @@ const section = computed(() => {
   const id = route.hash.replace("#settings-", "");
   return SECTIONS.some((s) => s.id === id) ? id : "general";
 });
+
+/** Whether a section has a new feature the user hasn't seen there yet: a dot on its button. */
+const newFeatures = useNewFeaturesStore();
+const hasNew = (id: string) => newFeatures.unshown.some((f) => f.to === `/settings#settings-${id}`);
 
 const PARALLEL = Array.from({ length: 10 }, (_, i) => i + 1);
 const PER_SOURCE = [1, 2, 3] as const;
@@ -550,7 +572,10 @@ const unknown = computed(
         class="pill-tab"
         :aria-current="section === s.id ? 'true' : undefined"
         :data-section="s.id"
-        >{{ s.label }}</RouterLink
+        >{{ s.label
+        }}<span v-if="hasNew(s.id)" class="new-dot" data-testid="section-new"
+          ><span class="sr-only">has something new</span></span
+        ></RouterLink
       >
     </nav>
 
@@ -599,6 +624,60 @@ const unknown = computed(
           <span class="value" data-testid="language">English</span>
         </div>
         <template v-if="appManaged">
+          <div class="row">
+            <div class="text">
+              <span
+                ><span id="settings-keep-running">Keep running in the background</span
+                ><NewBadge feature="keep-running"
+              /></span>
+              <span class="summary">
+                Closing the window puts Madoyomi in the system tray, by the clock, so downloads and
+                checks for new episodes and chapters go on. Click its icon there to open it again;
+                right-click it to quit.
+              </span>
+              <span v-if="backgroundErrors.keep" class="summary app-check-error" role="alert">
+                {{ backgroundErrors.keep }}
+              </span>
+            </div>
+            <SwitchRoot
+              :model-value="background.settings?.keepRunning ?? false"
+              :disabled="!background.settings"
+              class="switch"
+              aria-labelledby="settings-keep-running"
+              data-testid="keep-running-switch"
+              @update:model-value="(v: boolean) => setBackground('keep', v)"
+            >
+              <SwitchThumb class="switch-thumb" />
+            </SwitchRoot>
+          </div>
+          <div class="row">
+            <div class="text">
+              <span
+                ><span id="settings-start-with-windows">Start with Windows</span
+                ><NewBadge feature="start-with-windows"
+              /></span>
+              <span v-if="background.settings?.startWithWindows === null" class="summary">
+                This build isn't installed, so it can't start with Windows.
+              </span>
+              <span v-else class="summary">
+                Opens Madoyomi in the system tray when you sign in, without its window. Click its
+                icon there to open it.
+              </span>
+              <span v-if="backgroundErrors.start" class="summary app-check-error" role="alert">
+                {{ backgroundErrors.start }}
+              </span>
+            </div>
+            <SwitchRoot
+              :model-value="background.settings?.startWithWindows ?? false"
+              :disabled="typeof background.settings?.startWithWindows !== 'boolean'"
+              class="switch"
+              aria-labelledby="settings-start-with-windows"
+              data-testid="start-with-windows-switch"
+              @update:model-value="(v: boolean) => setBackground('start', v)"
+            >
+              <SwitchThumb class="switch-thumb" />
+            </SwitchRoot>
+          </div>
           <div class="row">
             <div class="text">
               <span id="settings-app-updates">Check for app updates</span>

@@ -33,6 +33,7 @@ let unmount: (() => void) | null = null;
 /** The backend's meta of manga 34, as the mocked operations keep it. */
 let meta: { key: string; value: string }[];
 let sourceName: string | null;
+let stated: MangaReaderMeta["stated"];
 
 function setup(manga: Manga | null = makeManga()) {
   const m = ref(manga);
@@ -49,10 +50,12 @@ beforeEach(() => {
   setBackendReady();
   meta = [];
   sourceName = "Maple Manga";
+  stated = null;
   ops.fetchMangaReaderMeta.mockImplementation(async (): Promise<MangaReaderMeta> => ({
     mangaId: 34,
     meta: [...meta],
     sourceName,
+    stated,
   }));
   ops.setMangaMeta.mockImplementation(async (_id: number, key: string, value: string) => {
     meta = [...meta.filter((m) => m.key !== key), { key, value }];
@@ -104,6 +107,73 @@ describe("useMangaReaderSettings", () => {
     expect(again.s.fallbackMode.value).toBe("webtoon");
   });
 
+  it("follows what the source states with the smart detection, unless the manga has its own", async () => {
+    stated = "LEFT_TO_RIGHT";
+    const { s } = setup(makeManga({ genre: ["Manhwa"] }));
+    await flushPromises();
+    expect(s.mode.value).toBe("paged");
+    expect(s.origin.value).toEqual({ kind: "stated", webtoon: false });
+    expect(s.direction.value).toBe("ltr");
+    expect(s.directionStated.value).toBe(true);
+    expect(s.wantsShape.value).toBe(false);
+
+    void s.setDirection("rtl");
+    expect(s.direction.value).toBe("rtl");
+    // a write keeps what the source stated
+    expect(s.fallbackDirection.value).toBe("ltr");
+    void s.setDirection(null);
+
+    useReaderStore().set({ webtoonDetection: "basic" });
+    expect(s.direction.value).toBe("rtl");
+    expect(s.directionStated.value).toBe(false);
+    expect(s.origin.value).toEqual({ kind: "genre", genre: "Manhwa" });
+    useReaderStore().set({ webtoonDetection: "off" });
+    expect(s.direction.value).toBe("rtl");
+    expect(s.origin.value).toEqual({ kind: "default" });
+    await flushPromises();
+  });
+
+  it("wants the shape of the pages once, keeps it, and leaves it on a reset", async () => {
+    const { s } = setup(makeManga({ genre: ["Manhwa"] }));
+    expect(s.wantsShape.value).toBe(false);
+    await flushPromises();
+    expect(s.wantsShape.value).toBe(true);
+
+    s.setShape("pages");
+    expect(s.wantsShape.value).toBe(false);
+    expect(s.mode.value).toBe("paged");
+    expect(s.origin.value).toEqual({ kind: "shape", webtoon: false });
+    await flushPromises();
+    expect(meta).toEqual([{ key: "madoyomi.reader.shape", value: "pages" }]);
+
+    await s.reset();
+    expect(meta).toEqual([{ key: "madoyomi.reader.shape", value: "pages" }]);
+  });
+
+  it("doesn't look at the pages of a manga with its own mode, or without the smart detection", async () => {
+    meta = [{ key: "madoyomi.reader.mode", value: "double" }];
+    const { s } = setup();
+    await flushPromises();
+    expect(s.wantsShape.value).toBe(false);
+    void s.setMode(null);
+    expect(s.wantsShape.value).toBe(true);
+    for (const webtoonDetection of ["basic", "off"] as const) {
+      useReaderStore().set({ webtoonDetection });
+      expect(s.wantsShape.value).toBe(false);
+    }
+    await flushPromises();
+  });
+
+  it("says nothing when the shape can't be kept", async () => {
+    ops.setMangaMeta.mockRejectedValueOnce(new Error("down"));
+    const { s } = setup();
+    await flushPromises();
+    s.setShape("strip");
+    await flushPromises();
+    expect(s.error.value).toBeNull();
+    expect(s.mode.value).toBe("webtoon");
+  });
+
   it("follows the mode for webtoons and the detection switch as they change", async () => {
     const { s } = setup(makeManga({ genre: ["Manhwa"] }));
     await flushPromises();
@@ -113,7 +183,7 @@ describe("useMangaReaderSettings", () => {
     expect(s.fallbackMode.value).toBe("longstrip-manga");
     expect(s.origin.value).toEqual({ kind: "genre", genre: "Manhwa" });
 
-    store.set({ detectWebtoons: false });
+    store.set({ webtoonDetection: "off" });
     expect(s.mode.value).toBe("double");
     expect(s.fallbackMode.value).toBe("double");
     expect(s.origin.value).toEqual({ kind: "default" });

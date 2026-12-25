@@ -508,12 +508,40 @@ export const shots = [
     setup: (page) => page.getByText("Madoyomi 1.1.0 is out").waitFor(),
   },
   {
+    name: "close-question",
+    path: "/library",
+    storage: anime,
+    setup: async (page) => {
+      await page.evaluate(() => window.__shellEvent("close-asked"));
+      await page.locator("[data-testid=close-dialog]").waitFor();
+    },
+  },
+  {
     name: "changelog",
     path: "/library",
     storage: anime,
     setup: async (page) => {
       await page.locator(".rail [data-action=show-changelog]").click();
       await page.locator("[data-testid=changelog-dialog]").waitFor();
+    },
+  },
+  {
+    name: "new-features",
+    path: "/library",
+    storage: { ...anime, "madoyomi.newFeatures": "{}" },
+    setup: async (page) => {
+      await page.locator("[data-action=show-new-features]").click();
+      await page.locator("[data-testid=new-features]").waitFor();
+    },
+  },
+  {
+    name: "new-feature-shown",
+    path: "/library",
+    storage: { ...anime, "madoyomi.newFeatures": "{}" },
+    setup: async (page) => {
+      await page.locator("[data-action=show-new-features]").click();
+      await page.locator("[data-new-feature=keep-running]").click();
+      await page.locator(".feature-glow").waitFor();
     },
   },
   {

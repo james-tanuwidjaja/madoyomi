@@ -17,12 +17,14 @@
 //! - Going back to the old design ([`go_back_to_old_design`]), only in 1.0.0: the same install, from 0.6.0's own
 //!   release instead of the newest one. The version is fixed here, and the signature check is the same.
 
+use crate::background;
+use crate::instance::Instance;
+use crate::settings_file;
 use crate::sidecar::Backend;
 use serde::{Deserialize, Serialize};
-use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use tauri::utils::config::BundleType;
 use tauri::utils::platform::bundle_type;
 use tauri::{AppHandle, Emitter, Manager};
@@ -83,21 +85,11 @@ pub struct StoredSettings {
 
 impl StoredSettings {
     pub fn load(path: &Path) -> Self {
-        fs::read_to_string(path)
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default()
+        settings_file::load(path)
     }
 
     pub fn save(&self, path: &Path) -> Result<(), String> {
-        let text = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
-        if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        }
-        // written beside it, then renamed, so a crash never leaves half a file
-        let tmp = path.with_extension("json.tmp");
-        fs::write(&tmp, text).map_err(|e| format!("{}: {e}", tmp.display()))?;
-        fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
+        settings_file::save(self, path)
     }
 }
 
@@ -451,6 +443,7 @@ impl InstallSteps for RealInstall<'_> {
                 backend.log_shell(&format!("app updates: couldn't skip {version}: {e}"));
             }
         }
+        background::show_next_start(self.app);
         self.update.install(bytes).map_err(|e| e.to_string())
     }
 }
@@ -582,12 +575,16 @@ async fn old_design(app: &AppHandle) -> Result<Update, String> {
 pub fn restart_app(app: AppHandle) {
     app.state::<Backend>()
         .log_shell("app updates: restarting the app");
+    background::show_next_start(&app);
+    // the new one waits for this one to end
+    app.state::<Arc<Instance>>().closing();
     app.restart();
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     fn update(version: &str, can_install: bool) -> AvailableUpdate {
         AvailableUpdate {

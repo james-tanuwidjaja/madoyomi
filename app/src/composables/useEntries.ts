@@ -148,6 +148,8 @@ export function useRefreshManga() {
     onSuccess: (r, id) => {
       queryClient.setQueryData(queryKeys.manga(id), r.manga);
       queryClient.setQueryData(queryKeys.chapters(id), r.chapters);
+      // The source may state how the title is read now
+      void queryClient.invalidateQueries({ queryKey: queryKeys.mangaReaderMeta(id) });
       if (r.manga.inLibrary)
         void queryClient.invalidateQueries({ queryKey: queryKeys.library("manga") });
     },

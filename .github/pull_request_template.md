@@ -18,3 +18,4 @@
 - [ ] Docs updated where behaviour or commands changed (README.md, CONTRIBUTING.md, app/README.md).
 - [ ] User guide (`docs/`) updated where users would see the change, with its screenshots recaptured, and `pnpm check-links` passes in `docs/`.
 - [ ] A line under `## Unreleased` in `CHANGELOG.md` if users would notice this change (not needed for cleanups, tests or docs).
+- [ ] A new feature is in `app/src/utils/newFeatures.ts`, with a `<NewBadge>` where it is (not needed for fixes and small changes).

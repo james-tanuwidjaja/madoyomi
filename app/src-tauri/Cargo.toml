@@ -19,7 +19,8 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+# The tray icon: src/background.rs.
+tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-opener = "2"
 # The Windows toast after a library update check, sent from the UI.
 tauri-plugin-notification = "2"
@@ -47,10 +48,13 @@ windows-sys = { version = "0.61", features = [
   "Win32_Security",
   "Win32_System_JobObjects",
   "Win32_System_Threading",
-  # The video window mpv draws into and the site check's window (src/video_host.rs, src/site_check.rs).
+  # The video window mpv draws into, the site check's window, and the running app's window taking the
+  # focus (src/video_host.rs, src/site_check.rs, src/instance.rs).
   "Win32_System_LibraryLoader",
   "Win32_UI_WindowsAndMessaging",
 ] }
+# "Start with Windows" (src/autostart.rs): the user's own part of the registry.
+winreg = "0.56"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

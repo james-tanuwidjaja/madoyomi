@@ -896,7 +896,12 @@ export interface MangaReaderMeta {
   mangaId: number;
   meta: { key: string; value: string }[];
   sourceName: string | null;
+  /** How its source says it is read (null: it states nothing, as most). */
+  stated: SourceReadingMode | null;
 }
+
+/** `SourceReadingMode`: how a source says a manga is read. */
+export type SourceReadingMode = "RIGHT_TO_LEFT" | "LEFT_TO_RIGHT" | "LONG_STRIP";
 
 /** `ReaderSettingsPatch`: only the fields given change. */
 export type ReaderSettingsPatch = Partial<ReaderSettings>;

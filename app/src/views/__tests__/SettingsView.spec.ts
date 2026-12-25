@@ -23,10 +23,12 @@ import { DEFAULT_LIBRARY_UPDATE_SETTINGS } from "../../composables/useLibraryUpd
 import { DEFAULT_PLAYER_SETTINGS } from "../../composables/usePlayerSettings";
 import { useBackendStore } from "../../stores/backend";
 import { useChangelogStore } from "../../stores/changelog";
+import { useNewFeaturesStore } from "../../stores/newFeatures";
 import { AUTO_PLAY_NEXT_KEY } from "../../stores/playerPrefs";
 import { COLOR_THEMES, COLOR_THEME_KEY, THEME_KEY } from "../../stores/theme";
 import { makeLibraryCheck, makeSource } from "../../test/fixtures";
 import { createTestRouter, mountView, setBackendReady } from "../../test/mountView";
+import { NEW_FEATURES } from "../../utils/newFeatures";
 
 const shell = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => false, invoke: shell.invoke }));
@@ -570,8 +572,9 @@ describe("SettingsView: Reader settings on this device", () => {
     expect(
       ["mode", "webtoonMode", "direction", "fit", "stripWidth", "background", "preload"].map(value),
     ).toEqual(["paged", "webtoon", "rtl", "screen", "800", "dark", "4"]);
-    const detect = prefs.find<HTMLInputElement>('[data-pref="detectWebtoons"]');
-    expect(detect.element.checked).toBe(true);
+    const detect = prefs.find<HTMLSelectElement>('[data-pref="webtoonDetection"]');
+    expect(detect.element.value).toBe("smart");
+    expect(detect.findAll("option").map((o) => o.text())).toEqual(["Smart", "Basic", "Off"]);
     expect(
       prefs
         .find('[data-pref="fit"]')
@@ -581,12 +584,15 @@ describe("SettingsView: Reader settings on this device", () => {
 
     await prefs.find('[data-pref="mode"]').setValue("longstrip-manga");
     await prefs.find('[data-pref="webtoonMode"]').setValue("double");
-    await detect.setValue(false);
+    await detect.setValue("basic");
+    expect(prefs.find('[data-testid="detection-summary"]').text()).toContain(
+      "Uses only the genres",
+    );
     await prefs.find('[data-pref="stripWidth"]').setValue("0");
     expect(JSON.parse(localStorage.getItem("madoyomi.reader")!)).toMatchObject({
       mode: "longstrip-manga",
       webtoonMode: "double",
-      detectWebtoons: false,
+      webtoonDetection: "basic",
       stripWidth: 0,
     });
     expect(prefs.find('[data-pref="stripWidth"] option:checked').text()).toBe("Window width");
@@ -1021,9 +1027,13 @@ describe("SettingsView: app updates", () => {
   };
   let checkOnStart: boolean;
   let check: () => Promise<unknown>;
+  let trayError: string | null;
+  let startWithWindows: boolean | null;
 
   beforeEach(() => {
     checkOnStart = false;
+    trayError = null;
+    startWithWindows = false;
     check = async () => ({ result: "upToDate", currentVersion: "0.1.0" });
     shell.invoke.mockImplementation(async (cmd: string, args?: Record<string, unknown>) => {
       if (cmd === "get_app_update_settings") return { ...appSettings, checkOnStart };
@@ -1032,11 +1042,72 @@ describe("SettingsView: app updates", () => {
         return { ...appSettings, checkOnStart };
       }
       if (cmd === "check_app_update") return check();
+      if (cmd === "get_background_settings") return { keepRunning: false, startWithWindows };
+      if (cmd === "set_start_with_windows") {
+        startWithWindows = args?.on === true;
+        return { keepRunning: false, startWithWindows };
+      }
+      if (cmd === "set_keep_running") {
+        if (trayError) throw new Error(trayError);
+        return { keepRunning: args?.on === true, startWithWindows };
+      }
       return undefined;
     });
   });
 
   const appSwitch = () => wrapper.find("[data-testid='app-update-switch']");
+
+  it("keeps Madoyomi running in the background, off by default, and says why when it can't", async () => {
+    await mountSettings();
+    const keep = () => wrapper.find("[data-testid='keep-running-switch']");
+    expect(keep().attributes("data-state")).toBe("unchecked");
+    await keep().trigger("click");
+    await flushPromises();
+    expect(shell.invoke).toHaveBeenCalledWith("set_keep_running", { on: true });
+    expect(keep().attributes("data-state")).toBe("checked");
+
+    trayError = "Windows gave no tray icon: x";
+    await keep().trigger("click");
+    await flushPromises();
+    expect(keep().attributes("data-state")).toBe("checked");
+    expect(wrapper.find("#settings-general ~ .card [role='alert']").text()).toBe(trayError);
+  });
+
+  it("has a New badge at each new feature of Settings, in the section the notification leads to", async () => {
+    useNewFeaturesStore().start("nothing");
+    await mountSettings();
+    const inSettings = NEW_FEATURES.filter((f) => f.to.startsWith("/settings"));
+    for (const f of inSettings) {
+      const id = f.to.split("#")[1];
+      const badge = wrapper.find(`section[aria-labelledby='${id}'] [data-feature='${f.id}']`);
+      expect(badge.exists(), f.id).toBe(true);
+      expect(badge.text(), f.id).toBe("New");
+      expect(badge.element.closest(".row, .card, [data-feature-area]"), f.id).not.toBeNull();
+      const tab = wrapper.find(`[data-section='${id!.replace("settings-", "")}']`);
+      expect(tab.find("[data-testid='section-new']").exists(), f.id).toBe(true);
+    }
+    useNewFeaturesStore().seeAll();
+    await flushPromises();
+    expect(wrapper.find("[data-testid='section-new']").exists()).toBe(false);
+  });
+
+  it("starts with Windows when it is switched on, off by default", async () => {
+    await mountSettings();
+    const start = () => wrapper.find("[data-testid='start-with-windows-switch']");
+    expect(start().attributes("data-state")).toBe("unchecked");
+    await start().trigger("click");
+    await flushPromises();
+    expect(shell.invoke).toHaveBeenCalledWith("set_start_with_windows", { on: true });
+    expect(start().attributes("data-state")).toBe("checked");
+  });
+
+  it("can't start a build with Windows that isn't installed", async () => {
+    startWithWindows = null;
+    await mountSettings();
+    const start = wrapper.find("[data-testid='start-with-windows-switch']");
+    expect(start.attributes("disabled")).toBeDefined();
+    expect(wrapper.text()).toContain("This build isn't installed, so it can't start with Windows.");
+  });
 
   it("shows the check off by default under General, and turns it on", async () => {
     await mountSettings();

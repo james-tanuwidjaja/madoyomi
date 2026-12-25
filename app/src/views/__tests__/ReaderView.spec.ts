@@ -84,6 +84,14 @@ async function mountReader(chapterId = 5001, query = "") {
   await flushPromises();
 }
 
+const SEEN = { key: "madoyomi.reader.shape", value: "unclear" };
+const readerMeta = (...meta: { key: string; value: string }[]) => ({
+  mangaId: 34,
+  meta,
+  sourceName: "Maple Manga",
+  stated: null,
+});
+
 const position = () => wrapper.find('[data-testid="reader"]').attributes("data-position");
 const paged = () => wrapper.find('[data-testid="paged-reader"]');
 /** Whether the controls show (hidden, they stay in the page, out of sight). */
@@ -116,7 +124,8 @@ beforeEach(() => {
   loaderSizes.clear();
 
   ops.fetchManga.mockResolvedValue(makeManga());
-  ops.fetchMangaReaderMeta.mockResolvedValue({ mangaId: 34, meta: [], sourceName: "Maple Manga" });
+  // its pages were looked at before (the detection's own tests start without)
+  ops.fetchMangaReaderMeta.mockResolvedValue(readerMeta(SEEN));
   ops.setMangaMeta.mockResolvedValue(undefined);
   ops.deleteMangaMeta.mockResolvedValue(undefined);
   ops.readerOpenedChapter.mockResolvedValue(0);
@@ -1094,6 +1103,7 @@ describe("ReaderView settings", () => {
     answer({
       mangaId: 34,
       sourceName: "Maple Manga",
+      stated: null,
       meta: [
         { key: "madoyomi.reader.mode", value: "double" },
         { key: "madoyomi.reader.direction", value: "ltr" },
@@ -1118,6 +1128,7 @@ describe("ReaderView settings", () => {
       mangaId: 34,
       meta: [],
       sourceName: "Webtoons.com",
+      stated: null,
     });
     await mountReader();
     expect(reader().attributes("data-mode")).toBe("webtoon");
@@ -1128,6 +1139,7 @@ describe("ReaderView settings", () => {
       mangaId: 34,
       meta: [],
       sourceName: "Maple Manga",
+      stated: null,
     });
     useReaderStore().set({ mode: "double", direction: "ltr" });
     await mountReader();
@@ -1143,7 +1155,7 @@ describe("ReaderView settings", () => {
     expect(strip().exists()).toBe(true);
 
     await wrapper.find('[data-action="settings"]').trigger("click");
-    await sheet().find('[data-pref="detectWebtoons"]').setValue(false);
+    await sheet().find('[data-pref="webtoonDetection"]').setValue("off");
     await flushPromises();
     expect(reader().attributes("data-mode")).toBe("double");
     expect(sheet().find('[data-testid="mode-origin"]').text()).toBe(
@@ -1151,11 +1163,128 @@ describe("ReaderView settings", () => {
     );
   });
 
+  describe("with pages that can be measured", () => {
+    const BOOK = { width: 1000, height: 1420 };
+    const STRIP = { width: 800, height: 6000 };
+    const sizes = (size: { width: number; height: number }) => {
+      for (let i = 0; i < 10; i++) loaderSizes.set(i, size);
+    };
+    beforeEach(() => void ops.fetchMangaReaderMeta.mockResolvedValue(readerMeta()));
+    const origin = () => sheet().find('[data-testid="mode-origin"]').text();
+
+    it("opens long pages as a webtoon without a genre for it, and keeps the shape", async () => {
+      sizes(STRIP);
+      await mountReader();
+      expect(reader().attributes("data-mode")).toBe("webtoon");
+      expect(ops.setMangaMeta.mock.calls).toEqual([[34, "madoyomi.reader.shape", "strip"]]);
+      await wrapper.find('[data-action="settings"]').trigger("click");
+      expect(origin()).toContain("Detected as a webtoon from its long pages");
+    });
+
+    it("opens a Manhwa made of book pages in the mode for manga", async () => {
+      ops.fetchManga.mockResolvedValue(makeManga({ genre: ["Manhwa"] }));
+      sizes(BOOK);
+      await mountReader();
+      expect(reader().attributes("data-mode")).toBe("paged");
+      expect(ops.setMangaMeta).toHaveBeenCalledWith(34, "madoyomi.reader.shape", "pages");
+    });
+
+    it("waits for the first pages, from the one it opens on, and shows none before", async () => {
+      sizes(STRIP);
+      autoResolve = false;
+      chapters[0] = { ...chapters[0]!, lastPageRead: 4 };
+      await mountReader();
+      expect(reader().attributes("data-mode")).toBe("");
+      expect(wrapper.find('[data-testid="reader-loading"]').exists()).toBe(true);
+      expect(assetCalls.map((c) => c.path.split("/").pop())).toEqual(["4", "5", "6", "7"]);
+      assetCalls[0]!.resolve();
+      await flushPromises();
+      // still open: a cover is sometimes long too, but one page this long is a strip
+      expect(reader().attributes("data-mode")).toBe("");
+      assetCalls.slice(1).forEach((c) => c.resolve());
+      await flushPromises();
+      expect(reader().attributes("data-mode")).toBe("webtoon");
+      expect(position()).toBe("4");
+    });
+
+    it("goes on by the genre after 3 s when the source is slow, and keeps nothing", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      restore.push(() => vi.useRealTimers());
+      ops.fetchManga.mockResolvedValue(makeManga({ genre: ["Manhwa"] }));
+      autoResolve = false;
+      await mountReader();
+      expect(reader().attributes("data-mode")).toBe("");
+      vi.advanceTimersByTime(3000);
+      await flushPromises();
+      expect(reader().attributes("data-mode")).toBe("webtoon");
+      expect(ops.setMangaMeta).not.toHaveBeenCalled();
+
+      // pages that arrive later don't change the mode of this reader
+      sizes(BOOK);
+      assetCalls.forEach((c) => c.resolve());
+      await flushPromises();
+      expect(reader().attributes("data-mode")).toBe("webtoon");
+    });
+
+    it("doesn't look again once the shape is kept, or when the source states the mode", async () => {
+      sizes(BOOK);
+      autoResolve = false;
+      ops.fetchMangaReaderMeta.mockResolvedValue({
+        mangaId: 34,
+        meta: [{ key: "madoyomi.reader.shape", value: "strip" }],
+        sourceName: "Maple Manga",
+        stated: null,
+      });
+      await mountReader();
+      expect(reader().attributes("data-mode")).toBe("webtoon");
+      wrapper.unmount();
+      queryClient.clear();
+
+      ops.fetchMangaReaderMeta.mockResolvedValue({
+        mangaId: 34,
+        meta: [],
+        sourceName: "Maple Manga",
+        stated: "LEFT_TO_RIGHT",
+      });
+      await mountReader();
+      expect(reader().attributes("data-mode")).toBe("paged");
+      expect(paged().attributes("data-direction")).toBe("ltr");
+    });
+
+    it("goes by the genre at once with the basic detection", async () => {
+      ops.fetchManga.mockResolvedValue(makeManga({ genre: ["Manhwa"] }));
+      useReaderStore().set({ webtoonDetection: "basic" });
+      sizes(BOOK);
+      autoResolve = false;
+      await mountReader();
+      expect(reader().attributes("data-mode")).toBe("webtoon");
+      expect(ops.setMangaMeta).not.toHaveBeenCalled();
+    });
+
+    it("looks when the manga's own mode is taken back", async () => {
+      sizes(STRIP);
+      ops.fetchMangaReaderMeta.mockResolvedValue({
+        mangaId: 34,
+        meta: [{ key: "madoyomi.reader.mode", value: "double" }],
+        sourceName: "Maple Manga",
+        stated: null,
+      });
+      await mountReader();
+      expect(reader().attributes("data-mode")).toBe("double");
+      await wrapper.find('[data-action="settings"]').trigger("click");
+      await sheet().find('[data-manga-pref="mode"]').setValue("");
+      await flushPromises();
+      expect(reader().attributes("data-mode")).toBe("webtoon");
+      expect(position()).toBe("0");
+    });
+  });
+
   it("opens the settings sheet from the controls; Esc closes it, and the reader's keys wait meanwhile", async () => {
     ops.fetchManga.mockResolvedValue(makeManga({ genre: ["Manhwa"] }));
     ops.fetchMangaReaderMeta.mockResolvedValue({
       mangaId: 34,
       sourceName: "Maple Manga",
+      stated: null,
       meta: [{ key: "madoyomi.reader.mode", value: "paged" }],
     });
     await mountReader();
@@ -1191,6 +1320,7 @@ describe("ReaderView settings", () => {
     ops.fetchMangaReaderMeta.mockResolvedValue({
       mangaId: 34,
       sourceName: "Maple Manga",
+      stated: null,
       meta: [{ key: "madoyomi.reader.direction", value: "ltr" }],
     });
     await mountReader();

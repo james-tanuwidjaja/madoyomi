@@ -8,11 +8,13 @@ package madoyomi.api.graphql
 import com.expediagroup.graphql.generator.annotations.GraphQLDescription
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import madoyomi.core.reader.MangaReadingModes
 import madoyomi.core.reader.PageCache
 import madoyomi.core.reader.PageCacheUsage
 import madoyomi.core.reader.PageImages
 import madoyomi.core.reader.ReaderSettings
 import madoyomi.core.reader.ReaderSettingsStore
+import madoyomi.core.reader.SourceReadingMode
 import suwayomi.tachidesk.graphql.directives.RequireAuth
 import suwayomi.tachidesk.server.JavalinSetup.future
 import java.util.concurrent.CompletableFuture
@@ -48,6 +50,14 @@ class ReaderQuery {
     @RequireAuth
     @GraphQLDescription("What the chapter-page cache holds")
     fun pageCache(): CompletableFuture<PageCacheType> = future { withContext(Dispatchers.IO) { PageCacheType(PageCache.usage()) } }
+
+    @RequireAuth
+    @GraphQLDescription(
+        "How the manga's source says it is read, as of the last fetch of its details; null when the source states " +
+            "nothing (most don't)",
+    )
+    fun mangaReadingMode(mangaId: Int): CompletableFuture<SourceReadingMode?> =
+        future { withContext(Dispatchers.IO) { MangaReadingModes.of(mangaId) } }
 }
 
 class ReaderMutation {

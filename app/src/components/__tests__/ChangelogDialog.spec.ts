@@ -50,7 +50,7 @@ import AppShell from "../AppShell.vue";
 
 /*
  * The changelog dialog, opened from the version in the rail: the version in use first, without Unreleased; and by
- * itself once after an update.
+ * itself once after the update to 1.0.0. After any other update the notification opens instead (NewFeatures.spec.ts).
  */
 let pinia: Pinia;
 let queryClient: QueryClient;
@@ -265,7 +265,9 @@ describe("the new design's notice", () => {
     localStorage.setItem(FROM_OLD_DESIGN_KEY, "true");
     tauri.getVersion.mockResolvedValue("1.1.0");
     await startApp();
-    expect(dialog()).not.toBeNull();
+    expect(dialog()).toBeNull();
+    await railVersion().trigger("click");
+    await flushPromises();
     expect(notice()).toBeNull();
     expect(localStorage.getItem(FROM_OLD_DESIGN_KEY)).toBeNull();
   });

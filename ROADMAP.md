@@ -6,12 +6,7 @@ Ideas and requests are welcome as [feature requests](https://github.com/james-ta
 
 ## Next
 
-- **Smarter manga and webtoon detection**: open each title in the right reading mode by itself, using the reading mode its source states and the shape of its pages, not only its genres.
-
-## Later
-
-- **Keep running in the background**: close the window to the system tray, so checks for new episodes and chapters and downloads go on.
-- **Start with Windows**: open Madoyomi in the background when you sign in to Windows.
+Nothing right now: what was planned has shipped.
 
 ## Exploring
 

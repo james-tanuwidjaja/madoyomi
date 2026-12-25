@@ -1,6 +1,7 @@
 import { onScopeDispose, readonly, ref } from "vue";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { WINDOW_HIDDEN_EVENT } from "../stores/background";
 import { createAutoScrollClock, type AutoScrollTarget } from "../utils/autoScroll";
 import { useWakeLock } from "./useWakeLock";
 
@@ -8,7 +9,8 @@ import { useWakeLock } from "./useWakeLock";
  * The reader's auto-scroll (the Long Strip modes) and page timer (Single and Double): whether it runs, and the frames
  * that drive it (utils/autoScroll.ts). It lives in the reader, not in the strip, which is a new one for each chapter.
  * Off each time the reader opens. The screen stays on while it runs; hiding the window pauses it (`onHidden`). In the
- * app a minimized window still counts as visible to the page (WebView2), but the shell reports it as a resize.
+ * app a minimized window, or one in the tray, still counts as visible to the page (WebView2), but the shell reports the
+ * first as a resize and the second as an event of its own.
  */
 export function useAutoScroll(target: AutoScrollTarget & { onHidden?: () => void }) {
   const running = ref(false);
@@ -48,15 +50,18 @@ export function useAutoScroll(target: AutoScrollTarget & { onHidden?: () => void
   };
   document.addEventListener("visibilitychange", onVisibility);
   const shell = isTauri() ? getCurrentWindow() : null;
-  const unlisten = shell
-    ?.onResized(async () => {
-      if (running.value && (await shell.isMinimized())) hidden();
-    })
-    .catch((e: unknown) => console.warn("auto-scroll: no window events", e));
+  const unlisten =
+    shell &&
+    Promise.all([
+      shell.onResized(async () => {
+        if (running.value && (await shell.isMinimized())) hidden();
+      }),
+      shell.listen(WINDOW_HIDDEN_EVENT, hidden),
+    ]).catch((e: unknown) => console.warn("auto-scroll: no window events", e));
   onScopeDispose(() => {
     disposed = true;
     document.removeEventListener("visibilitychange", onVisibility);
-    void unlisten?.then((stop) => stop?.());
+    void unlisten?.then((stops) => stops?.forEach((stop) => stop()));
     pause();
   });
   useWakeLock(running);

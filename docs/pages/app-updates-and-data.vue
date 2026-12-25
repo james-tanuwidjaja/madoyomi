@@ -13,10 +13,33 @@
   </p>
   <Shot src="/screenshots/changelog.png" alt="What's new in Madoyomi, over the library" />
   <p>
-    After an update, the list opens by itself once. In 1.0.0 it also tells you about
+    In 1.0.0 the list also tells you about
     <RouterLink to="/guide/new-design">the new design</RouterLink>, and lets you
     <RouterLink to="/guide/new-design#go-back">go back to 0.6.0</RouterLink>.
   </p>
+  <Heading id="new-features" :level="3">New features after an update</Heading>
+  <p>
+    After an update, a notification in the corner lists the new features. Click one, and Madoyomi
+    closes the notification and takes you to it: its setting lights up for a moment.
+  </p>
+  <Shot src="/screenshots/new-features.png" alt="The notification with the new features" />
+  <ul>
+    <li>A dot marks each feature you haven't clicked yet.</li>
+    <li>
+      If you close the notification, <Ui>What's new</Ui> stays at the bottom left with the number of
+      features left. Click it to open the notification again. It goes away once you have clicked
+      every feature, or chosen <Ui>Mark all as seen</Ui>.
+    </li>
+    <li>
+      A new setting also has a <Ui>New</Ui> badge until you've seen it, and so does the button of
+      its section in Settings, as a dot.
+    </li>
+    <li><Ui>All changes</Ui> opens the whole list.</li>
+  </ul>
+  <Shot
+    src="/screenshots/new-feature-shown.png"
+    alt="A new setting lit up after a click on it in the notification"
+  />
   <Heading id="update-madoyomi">Update Madoyomi</Heading>
   <Heading id="setupexe-installs" :level="3">setup.exe installs</Heading>
   <Steps>
@@ -36,7 +59,7 @@
   </Steps>
   <Shot
     src="/screenshots/settings-general.png"
-    alt="Settings &rarr; General, with the theme, the colour themes, your own themes and Check for app updates"
+    alt="Settings &rarr; General, with the theme, the colour themes, your own themes, Keep running in the background, Start with Windows and Check for app updates"
   />
   <Shot src="/screenshots/app-update.png" alt="The dialog for a new version" />
   <p>Updates are signed: Madoyomi installs one only if its signature checks out.</p>
@@ -130,6 +153,57 @@
     Your themes stay on this PC and aren't part of a
     <RouterLink to="/guide/backups">backup</RouterLink>, so copy the code of any you want to keep.
   </p>
+  <Heading id="keep-running-in-the-background">Keep running in the background</Heading>
+  <p>
+    Madoyomi can stay open when you close its window, so downloads and
+    <RouterLink to="/guide/updates-and-history#on-a-schedule"
+      >checks for new episodes and chapters</RouterLink
+    >
+    go on. The first time you close the window, it asks: <Ui>Quit</Ui>, or
+    <Ui>Keep running in the background</Ui>. It remembers your choice.
+  </p>
+  <Shot
+    src="/screenshots/close-question.png"
+    alt="The question when you close the window for the first time"
+  />
+  <ul>
+    <li>
+      To change it later, use <Ui>Keep running in the background</Ui> under
+      <Ui>Settings &rarr; General</Ui>.
+    </li>
+    <li>
+      While it runs in the background, its icon is in the system tray, by the clock. Windows may
+      keep it behind the <Ui>^</Ui> arrow there. Click the icon to open the window again, or
+      right-click it and choose <Ui>Quit Madoyomi</Ui>. Opening Madoyomi from the Start menu also
+      brings the window back.
+    </li>
+    <li>
+      An episode playing in the Madoyomi window pauses when you close it. One in a separate mpv
+      window plays on.
+    </li>
+  </ul>
+  <Heading id="start-with-windows">Start with Windows</Heading>
+  <p>
+    Turn on <Ui>Start with Windows</Ui> under <Ui>Settings &rarr; General</Ui>, and Madoyomi opens
+    in the system tray when you sign in, without its window. Click its icon there to open it.
+  </p>
+  <ul>
+    <li>
+      It's a setting of its own: closing the window still quits Madoyomi, unless
+      <Ui>Keep running in the background</Ui> is on too.
+    </li>
+    <li>
+      With
+      <RouterLink to="/guide/updates-and-history#on-a-schedule"
+        >Check when Madoyomi opens</RouterLink
+      >
+      on, it checks for new episodes and chapters about a minute after you sign in.
+    </li>
+    <li>
+      Windows lists it too, under <Ui>Startup apps</Ui> in Task Manager. Turning it off there also
+      turns it off in Madoyomi.
+    </li>
+  </ul>
   <Heading id="where-your-data-lives">Where your data lives</Heading>
   <p>
     Your library, settings, extensions, backups, logs and downloads are in
