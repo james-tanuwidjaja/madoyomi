@@ -16,6 +16,7 @@ import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { NOW, paths, appUpdate } from "./mock-data.mjs";
+import { NEW_FEATURES } from "../../app/src/utils/newFeatures.ts";
 import { startMockServer } from "./mock-server.mjs";
 import { tauriShim } from "./tauri-shim.mjs";
 import { shots } from "./shots.mjs";
@@ -29,6 +30,11 @@ const look = {
   "madoyomi.colorTheme": process.env.DOCS_COLOR ?? "default",
   // not the first start after an update, which opens What's new
   "madoyomi.lastVersion": appUpdate.settings.currentVersion,
+  // and its new features seen: no dots or New badges
+  "madoyomi.newFeatures": JSON.stringify({
+    opened: NEW_FEATURES.map((f) => f.id),
+    shown: NEW_FEATURES.map((f) => f.id),
+  }),
 };
 const APP_PORT = Number(process.env.DOCS_APP_PORT ?? 1430);
 // Fixed, because Settings shows the backend's address

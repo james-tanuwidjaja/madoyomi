@@ -23,10 +23,12 @@ import { DEFAULT_LIBRARY_UPDATE_SETTINGS } from "../../composables/useLibraryUpd
 import { DEFAULT_PLAYER_SETTINGS } from "../../composables/usePlayerSettings";
 import { useBackendStore } from "../../stores/backend";
 import { useChangelogStore } from "../../stores/changelog";
+import { useNewFeaturesStore } from "../../stores/newFeatures";
 import { AUTO_PLAY_NEXT_KEY } from "../../stores/playerPrefs";
 import { COLOR_THEMES, COLOR_THEME_KEY, THEME_KEY } from "../../stores/theme";
 import { makeLibraryCheck, makeSource } from "../../test/fixtures";
 import { createTestRouter, mountView, setBackendReady } from "../../test/mountView";
+import { NEW_FEATURES } from "../../utils/newFeatures";
 
 const shell = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => false, invoke: shell.invoke }));
@@ -1069,6 +1071,24 @@ describe("SettingsView: app updates", () => {
     await flushPromises();
     expect(keep().attributes("data-state")).toBe("checked");
     expect(wrapper.find("#settings-general ~ .card [role='alert']").text()).toBe(trayError);
+  });
+
+  it("has a New badge at each new feature of Settings, in the section the notification leads to", async () => {
+    useNewFeaturesStore().start("nothing");
+    await mountSettings();
+    const inSettings = NEW_FEATURES.filter((f) => f.to.startsWith("/settings"));
+    for (const f of inSettings) {
+      const id = f.to.split("#")[1];
+      const badge = wrapper.find(`section[aria-labelledby='${id}'] [data-feature='${f.id}']`);
+      expect(badge.exists(), f.id).toBe(true);
+      expect(badge.text(), f.id).toBe("New");
+      expect(badge.element.closest(".row, .card, [data-feature-area]"), f.id).not.toBeNull();
+      const tab = wrapper.find(`[data-section='${id!.replace("settings-", "")}']`);
+      expect(tab.find("[data-testid='section-new']").exists(), f.id).toBe(true);
+    }
+    useNewFeaturesStore().seeAll();
+    await flushPromises();
+    expect(wrapper.find("[data-testid='section-new']").exists()).toBe(false);
   });
 
   it("starts with Windows when it is switched on, off by default", async () => {

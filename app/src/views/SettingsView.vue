@@ -48,6 +48,7 @@ import { revealFolder } from "../utils/folders";
 import { useBackendStore } from "../stores/backend";
 import { useBackgroundStore } from "../stores/background";
 import { useMediaKindStore } from "../stores/mediaKind";
+import { useNewFeaturesStore } from "../stores/newFeatures";
 import type { ShortcutScope } from "../stores/shortcuts";
 import { NEXT_EPISODE_COUNTDOWN_SECONDS, usePlayerPrefsStore } from "../stores/playerPrefs";
 import { THEME_CHOICES, useThemeStore, type ThemeChoice } from "../stores/theme";
@@ -72,6 +73,7 @@ import DownloadsFolderRow from "../components/DownloadsFolderRow.vue";
 import LocalVideosSettings from "../components/LocalVideosSettings.vue";
 import SourceBrowserControl from "../components/SourceBrowserControl.vue";
 import ExportLogs from "../components/ExportLogs.vue";
+import NewBadge from "../components/NewBadge.vue";
 import PageLayout from "../components/PageLayout.vue";
 import ShellFooter from "../components/ShellFooter.vue";
 import ShortcutSettings from "../components/ShortcutSettings.vue";
@@ -234,6 +236,10 @@ const section = computed(() => {
   const id = route.hash.replace("#settings-", "");
   return SECTIONS.some((s) => s.id === id) ? id : "general";
 });
+
+/** Whether a section has a new feature the user hasn't seen there yet: a dot on its button. */
+const newFeatures = useNewFeaturesStore();
+const hasNew = (id: string) => newFeatures.unshown.some((f) => f.to === `/settings#settings-${id}`);
 
 const PARALLEL = Array.from({ length: 10 }, (_, i) => i + 1);
 const PER_SOURCE = [1, 2, 3] as const;
@@ -566,7 +572,10 @@ const unknown = computed(
         class="pill-tab"
         :aria-current="section === s.id ? 'true' : undefined"
         :data-section="s.id"
-        >{{ s.label }}</RouterLink
+        >{{ s.label
+        }}<span v-if="hasNew(s.id)" class="new-dot" data-testid="section-new"
+          ><span class="sr-only">has something new</span></span
+        ></RouterLink
       >
     </nav>
 
@@ -617,7 +626,10 @@ const unknown = computed(
         <template v-if="appManaged">
           <div class="row">
             <div class="text">
-              <span id="settings-keep-running">Keep running in the background</span>
+              <span
+                ><span id="settings-keep-running">Keep running in the background</span
+                ><NewBadge feature="keep-running"
+              /></span>
               <span class="summary">
                 Closing the window puts Madoyomi in the system tray, by the clock, so downloads and
                 checks for new episodes and chapters go on. Click its icon there to open it again;
@@ -640,7 +652,10 @@ const unknown = computed(
           </div>
           <div class="row">
             <div class="text">
-              <span id="settings-start-with-windows">Start with Windows</span>
+              <span
+                ><span id="settings-start-with-windows">Start with Windows</span
+                ><NewBadge feature="start-with-windows"
+              /></span>
               <span v-if="background.settings?.startWithWindows === null" class="summary">
                 This build isn't installed, so it can't start with Windows.
               </span>

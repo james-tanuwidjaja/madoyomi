@@ -598,6 +598,42 @@ progress::-webkit-progress-value {
   color: var(--color-success);
 }
 
+/* Something new the user hasn't opened yet (NewFeatures, a section of Settings). */
+.new-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+}
+
+/* Where a click on a new feature led (NewBadge): the row glows twice, then the class goes. */
+.feature-glow {
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .feature-glow {
+    animation: feature-glow 1500ms var(--easing-standard) 2 both;
+  }
+}
+
+@keyframes feature-glow {
+  0%,
+  100% {
+    background: transparent;
+    box-shadow: inset 0 0 0 2px transparent;
+  }
+
+  35%,
+  60% {
+    background: var(--color-accent-soft);
+    box-shadow: inset 0 0 0 2px var(--color-accent);
+  }
+}
+
 /* A box of rows with hairlines between them (settings), or around one thing. */
 .card {
   margin: 0;

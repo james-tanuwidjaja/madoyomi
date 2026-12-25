@@ -26,6 +26,7 @@ import {
   type ReaderMode,
   type WebtoonDetection,
 } from "../../utils/readerSettings";
+import NewBadge from "../NewBadge.vue";
 
 /**
  * The reader's global settings, kept on this device (`stores/reader.ts`): in Settings -> Reader and
@@ -62,7 +63,7 @@ const value = (e: Event) => (e.target as HTMLSelectElement | HTMLInputElement).v
     </div>
     <div class="row">
       <label class="text" :for="id('webtoon-detection')">
-        <span>Webtoon detection</span>
+        <span>Webtoon detection<NewBadge feature="webtoon-detection" /></span>
         <span class="summary" data-testid="detection-summary">
           {{ DETECTION_HINTS[reader.prefs.webtoonDetection] }}
         </span>

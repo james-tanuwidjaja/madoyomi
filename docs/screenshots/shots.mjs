@@ -526,6 +526,25 @@ export const shots = [
     },
   },
   {
+    name: "new-features",
+    path: "/library",
+    storage: { ...anime, "madoyomi.newFeatures": "{}" },
+    setup: async (page) => {
+      await page.locator("[data-action=show-new-features]").click();
+      await page.locator("[data-testid=new-features]").waitFor();
+    },
+  },
+  {
+    name: "new-feature-shown",
+    path: "/library",
+    storage: { ...anime, "madoyomi.newFeatures": "{}" },
+    setup: async (page) => {
+      await page.locator("[data-action=show-new-features]").click();
+      await page.locator("[data-new-feature=keep-running]").click();
+      await page.locator(".feature-glow").waitFor();
+    },
+  },
+  {
     name: "new-design-notice",
     path: "/library",
     storage: { ...anime, "madoyomi.lastVersion": "0.6.0" },

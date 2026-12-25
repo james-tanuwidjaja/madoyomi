@@ -18,7 +18,8 @@ import ReleaseNotes from "./ReleaseNotes.vue";
 
 /**
  * Madoyomi's changelog: the version in use first, the earlier ones below it. It opens from the version
- * (VersionButton), and by itself once after an update. The update dialog comes first when both want to show.
+ * (VersionButton) and the notification after an update (NewFeatures), and by itself once after the update to 1.0.0. The
+ * update dialog comes first when both want to show.
  */
 const changelog = useChangelogStore();
 const updates = useAppUpdateStore();

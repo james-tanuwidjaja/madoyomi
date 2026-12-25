@@ -10,6 +10,7 @@ While pull requests come in, each change a user would notice gets a line under *
 - Madoyomi can keep running in the background when you close its window, so downloads and checks for new episodes and chapters go on. It asks the first time you close the window; to change it later, use Settings → General → Keep running in the background. Its icon in the system tray, by the clock, opens the window again or quits.
 - Opening Madoyomi while it already runs brings its window to the front, instead of starting it a second time.
 - Madoyomi can start with Windows, in the system tray without its window: turn it on under Settings → General → Start with Windows.
+- After an update, a notification in the corner lists the new features, in place of the What's new window. Click one to go straight to it. A dot marks the ones you haven't opened yet, and new settings have a New badge.
 
 ## 1.0.1
 

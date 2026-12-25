@@ -13,10 +13,33 @@
   </p>
   <Shot src="/screenshots/changelog.png" alt="What's new in Madoyomi, over the library" />
   <p>
-    After an update, the list opens by itself once. In 1.0.0 it also tells you about
+    In 1.0.0 the list also tells you about
     <RouterLink to="/guide/new-design">the new design</RouterLink>, and lets you
     <RouterLink to="/guide/new-design#go-back">go back to 0.6.0</RouterLink>.
   </p>
+  <Heading id="new-features" :level="3">New features after an update</Heading>
+  <p>
+    After an update, a notification in the corner lists the new features. Click one, and Madoyomi
+    closes the notification and takes you to it: its setting lights up for a moment.
+  </p>
+  <Shot src="/screenshots/new-features.png" alt="The notification with the new features" />
+  <ul>
+    <li>A dot marks each feature you haven't clicked yet.</li>
+    <li>
+      If you close the notification, <Ui>What's new</Ui> stays at the bottom left with the number of
+      features left. Click it to open the notification again. It goes away once you have clicked
+      every feature, or chosen <Ui>Mark all as seen</Ui>.
+    </li>
+    <li>
+      A new setting also has a <Ui>New</Ui> badge until you've seen it, and so does the button of
+      its section in Settings, as a dot.
+    </li>
+    <li><Ui>All changes</Ui> opens the whole list.</li>
+  </ul>
+  <Shot
+    src="/screenshots/new-feature-shown.png"
+    alt="A new setting lit up after a click on it in the notification"
+  />
   <Heading id="update-madoyomi">Update Madoyomi</Heading>
   <Heading id="setupexe-installs" :level="3">setup.exe installs</Heading>
   <Steps>

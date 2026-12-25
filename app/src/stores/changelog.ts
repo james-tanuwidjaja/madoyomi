@@ -6,6 +6,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import changelog from "../../../CHANGELOG.md?raw";
 import { changelogReleases, isNewer, releasesFrom } from "../utils/changelog";
 import { USER_GUIDE_URL } from "../utils/userGuide";
+import { useNewFeaturesStore } from "./newFeatures";
 
 /** `localStorage` key of the version that ran last, which tells an update from any other start. */
 export const LAST_VERSION_KEY = "madoyomi.lastVersion";
@@ -38,8 +39,9 @@ async function lastVersion(): Promise<string | null> {
 }
 
 /**
- * Madoyomi's version and its changelog, which a click on the version opens (VersionButton, ChangelogDialog). The
- * dialog also opens by itself once after an update, with what's new.
+ * Madoyomi's version and its changelog, which a click on the version opens (VersionButton, ChangelogDialog). It also
+ * tells an update from any other start: once after one, the notification with the new features opens (NewFeatures), or,
+ * in 1.0.0, the dialog with the notice about the new design.
  */
 export const useChangelogStore = defineStore("changelog", () => {
   /** Null in a plain browser (`pnpm dev`), and until the shell has answered. */
@@ -69,10 +71,15 @@ export const useChangelogStore = defineStore("changelog", () => {
     }
     // storage full or disabled: without the mark, What's new would come back at every start
     if (!remember()) return;
-    if (previous && isNewer(now, previous) && all.some((r) => r.version === now)) {
+    const isUpdate =
+      previous !== null && isNewer(now, previous) && all.some((r) => r.version === now);
+    if (isUpdate && newDesign.value) {
       updated.value = true;
       open.value = true;
     }
+    useNewFeaturesStore().start(
+      previous === null ? "install" : isUpdate && !newDesign.value ? "update" : "nothing",
+    );
   }
 
   /** Keeps the version that runs, and whether the notice about the new design shows. False when it can't. */

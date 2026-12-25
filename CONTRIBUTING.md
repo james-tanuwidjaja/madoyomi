@@ -29,7 +29,7 @@ Thanks for helping. Madoyomi is a Windows desktop app (Tauri 2 + Vue 3) with a K
 
 ## Releases
 
-Tags, releases and version bumps are the maintainer's. Leave `VERSION` and its copies alone in a pull request. If your change is something a user would notice, add a line for it under `## Unreleased` at the top of [CHANGELOG.md](CHANGELOG.md), in plain words for users (the app's update dialog shows these notes as they are). The release checklist is [RELEASING.md](RELEASING.md).
+Tags, releases and version bumps are the maintainer's. Leave `VERSION` and its copies alone in a pull request. If your change is something a user would notice, add a line for it under `## Unreleased` at the top of [CHANGELOG.md](CHANGELOG.md), in plain words for users (the app's update dialog shows these notes as they are). A new feature also goes in [`app/src/utils/newFeatures.ts`](app/src/utils/newFeatures.ts), with a `<NewBadge>` where it is, so the notification after the update leads users to it. The release checklist is [RELEASING.md](RELEASING.md).
 
 ## Development
 
