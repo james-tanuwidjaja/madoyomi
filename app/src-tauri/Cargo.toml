@@ -53,6 +53,8 @@ windows-sys = { version = "0.61", features = [
   "Win32_System_LibraryLoader",
   "Win32_UI_WindowsAndMessaging",
 ] }
+# "Start with Windows" (src/autostart.rs): the user's own part of the registry.
+winreg = "0.56"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

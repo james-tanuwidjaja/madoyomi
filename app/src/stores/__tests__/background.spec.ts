@@ -45,12 +45,12 @@ describe("the background store", () => {
   });
 
   it("shows the answer in Settings when it is open", async () => {
-    shell.invoke.mockResolvedValue({ keepRunning: false });
+    shell.invoke.mockResolvedValue({ keepRunning: false, startWithWindows: true });
     const background = useBackgroundStore();
     await background.loadSettings();
-    shell.invoke.mockResolvedValue({ keepRunning: true });
+    shell.invoke.mockResolvedValue({ keepRunning: true, startWithWindows: true });
     await background.answer("background");
-    expect(background.settings).toEqual({ keepRunning: true });
+    expect(background.settings).toEqual({ keepRunning: true, startWithWindows: true });
   });
 
   it("pauses an episode in the window when it goes to the tray", async () => {

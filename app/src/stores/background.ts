@@ -12,14 +12,16 @@ export const WINDOW_HIDDEN_EVENT = "window-hidden";
 /** Mirrors `BackgroundSettings`. */
 export interface BackgroundSettings {
   keepRunning: boolean;
+  /** Whether Madoyomi starts with Windows, in the tray; null when this build isn't installed. */
+  startWithWindows: boolean | null;
 }
 
 /** Mirrors `CloseAnswer`. */
 export type CloseAnswer = "quit" | "background" | "cancel";
 
 /**
- * "Keep running in the background": closing the window hides it to the system tray. The shell does it and keeps the
- * setting; here is the question at the first close (CloseDialog), the switch in Settings, and what has to stop when
+ * "Keep running in the background": closing the window hides it to the system tray. "Start with Windows": Madoyomi
+ * opens there at sign-in. The shell does both and keeps the settings; here is the question at the first close (CloseDialog), the switches in Settings, and what has to stop when
  * nobody sees the window.
  */
 export const useBackgroundStore = defineStore("background", () => {
@@ -55,11 +57,15 @@ export const useBackgroundStore = defineStore("background", () => {
     settings.value = await invoke<BackgroundSettings>("set_keep_running", { on });
   }
 
+  async function setStartWithWindows(on: boolean) {
+    settings.value = await invoke<BackgroundSettings>("set_start_with_windows", { on });
+  }
+
   async function answer(value: CloseAnswer) {
     asking.value = false;
     await invoke("answer_close", { answer: value });
     if (settings.value && value === "background") await loadSettings();
   }
 
-  return { settings, asking, start, loadSettings, setKeepRunning, answer };
+  return { settings, asking, start, loadSettings, setKeepRunning, setStartWithWindows, answer };
 });

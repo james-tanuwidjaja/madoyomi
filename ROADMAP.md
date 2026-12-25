@@ -6,7 +6,7 @@ Ideas and requests are welcome as [feature requests](https://github.com/james-ta
 
 ## Next
 
-- **Start with Windows**: open Madoyomi in the background when you sign in to Windows.
+Nothing right now: what was planned has shipped.
 
 ## Exploring
 

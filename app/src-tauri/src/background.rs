@@ -7,12 +7,15 @@
 //! - The tray icon is there while the setting is on: a click opens the window, its menu has Open and Quit. Without a
 //!   tray icon (Windows refused it) the window is minimized instead, so it can always be reached. Opening Madoyomi
 //!   again shows the window too (src/instance.rs).
+//! - A start at sign-in (src/autostart.rs) opens no window, only the tray icon, whatever the setting: closing the window
+//!   later still does what the setting says.
 //! - [`HIDDEN_EVENT`] tells the UI that nobody sees it now: it pauses an episode in the window and auto-scroll.
 
+use crate::autostart;
 use crate::settings_file;
 use crate::sidecar::Backend;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -31,6 +34,9 @@ const TRAY_ID: &str = "main";
 pub struct StoredSettings {
     /// Whether closing the window keeps Madoyomi running; `None` until the user has chosen.
     pub keep_running: Option<bool>,
+    /// The next start shows the window even with `--background`: an update and a restart from the app pass its
+    /// arguments on, and the user is there.
+    pub show_next_start: bool,
 }
 
 /// What Settings -> General shows.
@@ -38,13 +44,20 @@ pub struct StoredSettings {
 #[serde(rename_all = "camelCase")]
 pub struct BackgroundSettings {
     pub keep_running: bool,
+    /// Whether Madoyomi starts with Windows; `null` when this build isn't installed.
+    pub start_with_windows: Option<bool>,
 }
 
-impl From<&StoredSettings> for BackgroundSettings {
-    fn from(stored: &StoredSettings) -> Self {
+impl BackgroundSettings {
+    fn of(stored: &StoredSettings, start_with_windows: Option<bool>) -> Self {
         Self {
             keep_running: stored.keep_running == Some(true),
+            start_with_windows,
         }
+    }
+
+    fn now(stored: &StoredSettings) -> Self {
+        Self::of(stored, autostart::is_on())
     }
 }
 
@@ -90,13 +103,44 @@ fn log(app: &AppHandle, msg: &str) {
         .log_shell(&format!("background: {msg}"));
 }
 
-/// At start, once the backend is managed: the tray icon, if the setting is on.
+/// Whether this start opens the window: always, but at sign-in only when the app itself asked for it
+/// ([`show_next_start`], which counts once).
+fn opens_window(in_background: bool, path: &Path) -> bool {
+    let mut stored: StoredSettings = settings_file::load(path);
+    let asked = std::mem::take(&mut stored.show_next_start);
+    if asked {
+        let _ = settings_file::save(&stored, path);
+    }
+    asked || !in_background
+}
+
+/// At start, once the backend is managed: the window (made hidden, tauri.conf.json), or only the tray icon at sign-in.
 pub fn start(app: &AppHandle) {
-    let stored: StoredSettings = settings_file::load(&settings_path(app));
-    if stored.keep_running == Some(true)
+    let path = settings_path(app);
+    let stored: StoredSettings = settings_file::load(&path);
+    let window = opens_window(autostart::in_background(std::env::args_os().skip(1)), &path);
+    if window {
+        show(app);
+    } else {
+        log(app, "started with Windows, in the tray");
+    }
+    if (!window || stored.keep_running == Some(true))
         && let Err(e) = set_tray(app, true)
     {
         log(app, &format!("no tray icon: {e}"));
+        if !window && let Some(main) = app.get_webview_window("main") {
+            let _ = main.minimize();
+        }
+    }
+}
+
+/// Before the app restarts by itself (after an update, or a failed one).
+pub fn show_next_start(app: &AppHandle) {
+    let path = settings_path(app);
+    let mut stored: StoredSettings = settings_file::load(&path);
+    stored.show_next_start = true;
+    if let Err(e) = settings_file::save(&stored, &path) {
+        log(app, &format!("the next start may stay in the tray: {e}"));
     }
 }
 
@@ -207,7 +251,22 @@ fn save_keep_running(app: &AppHandle, on: bool) -> Result<StoredSettings, String
 #[tauri::command]
 pub fn get_background_settings(app: AppHandle) -> BackgroundSettings {
     let stored: StoredSettings = settings_file::load(&settings_path(&app));
-    (&stored).into()
+    BackgroundSettings::now(&stored)
+}
+
+/// The switch in Settings -> General.
+#[tauri::command]
+pub fn set_start_with_windows(app: AppHandle, on: bool) -> Result<BackgroundSettings, String> {
+    autostart::set(on, crate::sidecar::data_dir_from_args().as_deref())?;
+    log(
+        &app,
+        if on {
+            "starts with Windows"
+        } else {
+            "no longer starts with Windows"
+        },
+    );
+    Ok(get_background_settings(app))
 }
 
 /// The switch in Settings -> General, which also answers the question for good.
@@ -220,7 +279,7 @@ pub fn set_keep_running(app: AppHandle, on: bool) -> Result<BackgroundSettings, 
     if !on {
         let _ = set_tray(&app, false);
     }
-    Ok((&stored).into())
+    Ok(BackgroundSettings::now(&stored))
 }
 
 /// The user answered the question [`CLOSE_ASKED_EVENT`] asked. What was asked for happens even when the answer can't be
@@ -266,14 +325,39 @@ mod tests {
         let path = dir.join(SETTINGS_FILE);
         let stored: StoredSettings = settings_file::load(&path);
         assert_eq!(stored.keep_running, None);
-        assert!(!BackgroundSettings::from(&stored).keep_running);
+        assert!(!BackgroundSettings::of(&stored, None).keep_running);
 
         let on = StoredSettings {
             keep_running: Some(true),
+            ..Default::default()
         };
         settings_file::save(&on, &path).unwrap();
         assert_eq!(settings_file::load::<StoredSettings>(&path), on);
-        assert!(BackgroundSettings::from(&on).keep_running);
+        assert_eq!(
+            serde_json::to_value(BackgroundSettings::of(&on, Some(false))).unwrap(),
+            serde_json::json!({"keepRunning": true, "startWithWindows": false})
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_start_at_sign_in_opens_no_window_except_after_a_restart_from_the_app() {
+        let dir = std::env::temp_dir().join(format!("madoyomi-bg-start-{}", std::process::id()));
+        let path = dir.join(SETTINGS_FILE);
+        assert!(opens_window(false, &path));
+        assert!(!opens_window(true, &path));
+        assert!(!path.exists());
+
+        let asked = StoredSettings {
+            keep_running: Some(false),
+            show_next_start: true,
+        };
+        settings_file::save(&asked, &path).unwrap();
+        assert!(opens_window(true, &path));
+        // once
+        assert!(!opens_window(true, &path));
+        let stored: StoredSettings = settings_file::load(&path);
+        assert_eq!(stored.keep_running, Some(false));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

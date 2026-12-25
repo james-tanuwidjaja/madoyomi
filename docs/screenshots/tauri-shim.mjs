@@ -51,7 +51,7 @@ export function tauriShim(cfg) {
         case "check_app_update":
           return cfg.appUpdate.outcome;
         case "get_background_settings":
-          return { keepRunning: false };
+          return { keepRunning: false, startWithWindows: false };
         case "plugin:event|listen":
           listeners.push({ event: args.event, handler: args.handler });
           return nextId++;

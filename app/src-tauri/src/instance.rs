@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub enum Claim {
     /// This process is the data dir's Madoyomi.
     First(Arc<Instance>),
-    /// Another one is, and has been asked to show its window.
+    /// Another one is.
     AlreadyRunning,
 }
 
@@ -24,8 +24,8 @@ pub struct Instance {
     closing: AtomicBool,
 }
 
-/// Claims `data_dir`. Call it on the main thread: the mutex belongs to the thread that made it.
-pub fn claim(data_dir: Option<&Path>) -> Claim {
+/// Claims `data_dir`. With `show`, a Madoyomi that already runs there shows its window (not for a start at sign-in). Call it on the main thread: the mutex belongs to the thread that made it.
+pub fn claim(data_dir: Option<&Path>, show: bool) -> Claim {
     let first = |signals| {
         Claim::First(Arc::new(Instance {
             signals,
@@ -35,7 +35,7 @@ pub fn claim(data_dir: Option<&Path>) -> Claim {
     let Some(dir) = data_dir else {
         return first(None);
     };
-    match platform::claim(&name(dir)) {
+    match platform::claim(&name(dir), show) {
         platform::Claimed::First(signals) => first(signals),
         platform::Claimed::AlreadyRunning => Claim::AlreadyRunning,
     }
@@ -154,7 +154,7 @@ mod platform {
         s.encode_utf16().chain(Some(0)).collect()
     }
 
-    pub fn claim(name: &str) -> Claimed {
+    pub fn claim(name: &str, show: bool) -> Claimed {
         let mutex_name = wide(name);
         // SAFETY: the name outlives the call. The mutex's handle is never closed: Windows does it, and frees the mutex,
         // when the process ends.
@@ -165,6 +165,9 @@ mod platform {
         let signals = Signals::create(name);
         if mutex.is_null() || !existed {
             return Claimed::First(signals);
+        }
+        if !show {
+            return Claimed::AlreadyRunning;
         }
         let Some(signals) = signals else {
             return Claimed::First(None);
@@ -205,7 +208,7 @@ mod platform {
         pub fn shown(&self) {}
     }
 
-    pub fn claim(_: &str) -> Claimed {
+    pub fn claim(_: &str, _: bool) -> Claimed {
         Claimed::First(None)
     }
 }
@@ -242,7 +245,7 @@ mod tests {
             let (end, ended) = mpsc::channel::<()>();
             let (shown_tx, shown) = mpsc::channel();
             let thread = thread::spawn(move || {
-                let Claim::First(instance) = claim(Some(&dir)) else {
+                let Claim::First(instance) = claim(Some(&dir), true) else {
                     panic!("nothing else runs in this folder");
                 };
                 instance.listen(move || shown_tx.send(()).unwrap_or(()));
@@ -260,10 +263,16 @@ mod tests {
         fn a_second_one_shows_the_first_and_ends() {
             let dir = folder("second");
             let (shown, end, thread) = first_on_a_thread(dir.clone(), false);
-            assert!(matches!(claim(Some(&dir)), Claim::AlreadyRunning));
+            // a start at sign-in leaves the window as it is
+            assert!(matches!(claim(Some(&dir), false), Claim::AlreadyRunning));
+            assert!(shown.try_recv().is_err());
+            assert!(matches!(claim(Some(&dir), true), Claim::AlreadyRunning));
             assert!(shown.try_recv().is_ok());
             // another data dir is another Madoyomi
-            assert!(matches!(claim(Some(&folder("other"))), Claim::First(_)));
+            assert!(matches!(
+                claim(Some(&folder("other")), true),
+                Claim::First(_)
+            ));
             drop(end);
             thread.join().unwrap();
         }
@@ -272,7 +281,7 @@ mod tests {
         fn one_opened_while_the_first_quits_waits_and_starts() {
             let dir = folder("closing");
             let (shown, end, thread) = first_on_a_thread(dir.clone(), true);
-            let second = thread::spawn(move || matches!(claim(Some(&dir)), Claim::First(_)));
+            let second = thread::spawn(move || matches!(claim(Some(&dir), true), Claim::First(_)));
             thread::sleep(std::time::Duration::from_millis(200));
             assert!(!second.is_finished());
             drop(end);

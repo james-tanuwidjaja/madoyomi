@@ -1026,10 +1026,12 @@ describe("SettingsView: app updates", () => {
   let checkOnStart: boolean;
   let check: () => Promise<unknown>;
   let trayError: string | null;
+  let startWithWindows: boolean | null;
 
   beforeEach(() => {
     checkOnStart = false;
     trayError = null;
+    startWithWindows = false;
     check = async () => ({ result: "upToDate", currentVersion: "0.1.0" });
     shell.invoke.mockImplementation(async (cmd: string, args?: Record<string, unknown>) => {
       if (cmd === "get_app_update_settings") return { ...appSettings, checkOnStart };
@@ -1038,10 +1040,14 @@ describe("SettingsView: app updates", () => {
         return { ...appSettings, checkOnStart };
       }
       if (cmd === "check_app_update") return check();
-      if (cmd === "get_background_settings") return { keepRunning: false };
+      if (cmd === "get_background_settings") return { keepRunning: false, startWithWindows };
+      if (cmd === "set_start_with_windows") {
+        startWithWindows = args?.on === true;
+        return { keepRunning: false, startWithWindows };
+      }
       if (cmd === "set_keep_running") {
         if (trayError) throw new Error(trayError);
-        return { keepRunning: args?.on === true };
+        return { keepRunning: args?.on === true, startWithWindows };
       }
       return undefined;
     });
@@ -1063,6 +1069,24 @@ describe("SettingsView: app updates", () => {
     await flushPromises();
     expect(keep().attributes("data-state")).toBe("checked");
     expect(wrapper.find("#settings-general ~ .card [role='alert']").text()).toBe(trayError);
+  });
+
+  it("starts with Windows when it is switched on, off by default", async () => {
+    await mountSettings();
+    const start = () => wrapper.find("[data-testid='start-with-windows-switch']");
+    expect(start().attributes("data-state")).toBe("unchecked");
+    await start().trigger("click");
+    await flushPromises();
+    expect(shell.invoke).toHaveBeenCalledWith("set_start_with_windows", { on: true });
+    expect(start().attributes("data-state")).toBe("checked");
+  });
+
+  it("can't start a build with Windows that isn't installed", async () => {
+    startWithWindows = null;
+    await mountSettings();
+    const start = wrapper.find("[data-testid='start-with-windows-switch']");
+    expect(start.attributes("disabled")).toBeDefined();
+    expect(wrapper.text()).toContain("This build isn't installed, so it can't start with Windows.");
   });
 
   it("shows the check off by default under General, and turns it on", async () => {

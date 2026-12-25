@@ -1179,14 +1179,18 @@ fn resolve_data_dir(app: &AppHandle) -> PathBuf {
 /// default). The argument survives the updater's restart, which passes the app's arguments on but starts it with the
 /// user's own environment.
 pub(crate) fn known_data_dir() -> Option<PathBuf> {
-    if let Some(dir) = data_dir_arg(std::env::args_os().skip(1)) {
-        return Some(std::path::absolute(&dir).unwrap_or(dir));
-    }
-    env_path("MADOYOMI_DATA_DIR").or_else(|| {
-        std::env::var_os("APPDATA")
-            .filter(|v| !v.is_empty())
-            .map(|appdata| PathBuf::from(appdata).join("Madoyomi"))
-    })
+    data_dir_from_args()
+        .or_else(|| env_path("MADOYOMI_DATA_DIR"))
+        .or_else(|| {
+            std::env::var_os("APPDATA")
+                .filter(|v| !v.is_empty())
+                .map(|appdata| PathBuf::from(appdata).join("Madoyomi"))
+        })
+}
+
+/// `--data-dir` on this process's command line, absolute.
+pub(crate) fn data_dir_from_args() -> Option<PathBuf> {
+    data_dir_arg(std::env::args_os().skip(1)).map(|dir| std::path::absolute(&dir).unwrap_or(dir))
 }
 
 /// The path after `--data-dir` (or in `--data-dir=<path>`); the last one wins, an empty one counts as none.

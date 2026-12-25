@@ -1,3 +1,4 @@
+mod autostart;
 mod background;
 mod diagnostics;
 mod instance;
@@ -13,7 +14,10 @@ use tauri::{Manager, RunEvent, WindowEvent};
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Before anything else starts: opened again, Madoyomi shows the window of the one that runs (src/instance.rs).
-    let instance = match instance::claim(sidecar::known_data_dir().as_deref()) {
+    let instance = match instance::claim(
+        sidecar::known_data_dir().as_deref(),
+        !autostart::in_background(std::env::args_os().skip(1)),
+    ) {
         instance::Claim::First(instance) => instance,
         instance::Claim::AlreadyRunning => return,
     };
@@ -55,7 +59,8 @@ pub fn run() {
             // Start the JVM backend right away. The UI follows it through the `backend-status` event and
             // `get_backend_status`, and gets `{ baseUrl, token }` from `get_backend_info` once it is healthy.
             app.manage(sidecar::Backend::start(app.handle(), video_wid));
-            // Closing the window may keep Madoyomi running in the tray (src/background.rs).
+            // Shows the window, or not at sign-in; closing it may keep Madoyomi running in the tray
+            // (src/background.rs).
             background::start(app.handle());
             if let Some(main) = app.get_webview_window("main") {
                 let handle = app.handle().clone();
@@ -79,6 +84,7 @@ pub fn run() {
             sidecar::log_from_ui,
             background::get_background_settings,
             background::set_keep_running,
+            background::set_start_with_windows,
             background::answer_close,
             diagnostics::export_logs,
             diagnostics::pick_folder,

@@ -36,7 +36,7 @@
   </Steps>
   <Shot
     src="/screenshots/settings-general.png"
-    alt="Settings &rarr; General, with the theme, the colour themes, your own themes, Keep running in the background and Check for app updates"
+    alt="Settings &rarr; General, with the theme, the colour themes, your own themes, Keep running in the background, Start with Windows and Check for app updates"
   />
   <Shot src="/screenshots/app-update.png" alt="The dialog for a new version" />
   <p>Updates are signed: Madoyomi installs one only if its signature checks out.</p>
@@ -157,6 +157,28 @@
     <li>
       An episode playing in the Madoyomi window pauses when you close it. One in a separate mpv
       window plays on.
+    </li>
+  </ul>
+  <Heading id="start-with-windows">Start with Windows</Heading>
+  <p>
+    Turn on <Ui>Start with Windows</Ui> under <Ui>Settings &rarr; General</Ui>, and Madoyomi opens
+    in the system tray when you sign in, without its window. Click its icon there to open it.
+  </p>
+  <ul>
+    <li>
+      It's a setting of its own: closing the window still quits Madoyomi, unless
+      <Ui>Keep running in the background</Ui> is on too.
+    </li>
+    <li>
+      With
+      <RouterLink to="/guide/updates-and-history#on-a-schedule"
+        >Check when Madoyomi opens</RouterLink
+      >
+      on, it checks for new episodes and chapters about a minute after you sign in.
+    </li>
+    <li>
+      Windows lists it too, under <Ui>Startup apps</Ui> in Task Manager. Turning it off there also
+      turns it off in Madoyomi.
     </li>
   </ul>
   <Heading id="where-your-data-lives">Where your data lives</Heading>

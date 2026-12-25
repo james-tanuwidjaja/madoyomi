@@ -17,6 +17,7 @@
 //! - Going back to the old design ([`go_back_to_old_design`]), only in 1.0.0: the same install, from 0.6.0's own
 //!   release instead of the newest one. The version is fixed here, and the signature check is the same.
 
+use crate::background;
 use crate::instance::Instance;
 use crate::settings_file;
 use crate::sidecar::Backend;
@@ -442,6 +443,7 @@ impl InstallSteps for RealInstall<'_> {
                 backend.log_shell(&format!("app updates: couldn't skip {version}: {e}"));
             }
         }
+        background::show_next_start(self.app);
         self.update.install(bytes).map_err(|e| e.to_string())
     }
 }
@@ -573,6 +575,7 @@ async fn old_design(app: &AppHandle) -> Result<Update, String> {
 pub fn restart_app(app: AppHandle) {
     app.state::<Backend>()
         .log_shell("app updates: restarting the app");
+    background::show_next_start(&app);
     // the new one waits for this one to end
     app.state::<Arc<Instance>>().closing();
     app.restart();

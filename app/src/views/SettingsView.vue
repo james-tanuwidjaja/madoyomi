@@ -81,7 +81,8 @@ import VersionButton from "../components/VersionButton.vue";
  * Settings: the theme, the colour theme and language, where the backend keeps its data and logs, and the current
  * kind's sources that have settings of their own (each opens /settings/source/:id).
  *
- * General also has what closing the window does (the shell's setting; off by default, and asked at the first close).
+ * General also has what closing the window does (the shell's setting; off by default, and asked at the first close)
+ * and Start with Windows (off by default; an installed copy only).
  *
  * Player: where episodes play (in the Madoyomi window, or in a separate mpv window), then the backend's player
  * settings, each saved as it changes and used from the next play (the
@@ -144,16 +145,16 @@ watch(
   },
   { immediate: true },
 );
-/** General -> Keep running in the background: what closing the window does. */
+/** General -> Keep running in the background (what closing the window does) and Start with Windows. */
 const background = useBackgroundStore();
 watch(appManaged, (managed) => managed && void background.loadSettings(), { immediate: true });
-const backgroundError = ref<string | null>(null);
-async function setKeepRunning(on: boolean) {
-  backgroundError.value = null;
+const backgroundErrors = ref<{ keep?: string; start?: string }>({});
+async function setBackground(which: "keep" | "start", on: boolean) {
+  backgroundErrors.value = {};
   try {
-    await background.setKeepRunning(on);
+    await (which === "keep" ? background.setKeepRunning(on) : background.setStartWithWindows(on));
   } catch (e) {
-    backgroundError.value = e instanceof Error ? e.message : String(e);
+    backgroundErrors.value = { [which]: e instanceof Error ? e.message : String(e) };
   }
 }
 const appCheckSaving = ref(false);
@@ -622,8 +623,8 @@ const unknown = computed(
                 checks for new episodes and chapters go on. Click its icon there to open it again;
                 right-click it to quit.
               </span>
-              <span v-if="backgroundError" class="summary app-check-error" role="alert">
-                {{ backgroundError }}
+              <span v-if="backgroundErrors.keep" class="summary app-check-error" role="alert">
+                {{ backgroundErrors.keep }}
               </span>
             </div>
             <SwitchRoot
@@ -632,7 +633,32 @@ const unknown = computed(
               class="switch"
               aria-labelledby="settings-keep-running"
               data-testid="keep-running-switch"
-              @update:model-value="(v: boolean) => setKeepRunning(v)"
+              @update:model-value="(v: boolean) => setBackground('keep', v)"
+            >
+              <SwitchThumb class="switch-thumb" />
+            </SwitchRoot>
+          </div>
+          <div class="row">
+            <div class="text">
+              <span id="settings-start-with-windows">Start with Windows</span>
+              <span v-if="background.settings?.startWithWindows === null" class="summary">
+                This build isn't installed, so it can't start with Windows.
+              </span>
+              <span v-else class="summary">
+                Opens Madoyomi in the system tray when you sign in, without its window. Click its
+                icon there to open it.
+              </span>
+              <span v-if="backgroundErrors.start" class="summary app-check-error" role="alert">
+                {{ backgroundErrors.start }}
+              </span>
+            </div>
+            <SwitchRoot
+              :model-value="background.settings?.startWithWindows ?? false"
+              :disabled="typeof background.settings?.startWithWindows !== 'boolean'"
+              class="switch"
+              aria-labelledby="settings-start-with-windows"
+              data-testid="start-with-windows-switch"
+              @update:model-value="(v: boolean) => setBackground('start', v)"
             >
               <SwitchThumb class="switch-thumb" />
             </SwitchRoot>
