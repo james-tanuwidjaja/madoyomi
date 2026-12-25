@@ -44,6 +44,8 @@ data class MadoyomiBackupSettingsType(
     val intervalHours: Int,
     @GraphQLDescription("How many scheduled backups are kept (manual ones are never deleted)")
     val keep: Int,
+    @GraphQLDescription("Whether backups hold the local videos: their folders, titles and watch progress")
+    val includeLocalVideos: Boolean,
     @GraphQLDescription("Epoch milliseconds of the next scheduled backup; null while the schedule is off")
     val nextScheduledAt: Long?,
     @GraphQLDescription("The folder the backups are written to")
@@ -53,7 +55,14 @@ data class MadoyomiBackupSettingsType(
 ) {
     constructor(
         s: BackupSettings,
-    ) : this(s.intervalHours, s.keep, BackupScheduler.nextAt, BackupFiles.dir().absolutePath, BackupScheduler.lastError)
+    ) : this(
+        s.intervalHours,
+        s.keep,
+        s.includeLocalVideos,
+        BackupScheduler.nextAt,
+        BackupFiles.dir().absolutePath,
+        BackupScheduler.lastError,
+    )
 }
 
 class MadoyomiBackupQuery {
@@ -111,6 +120,7 @@ class MadoyomiBackupMutation {
         val clientMutationId: String? = null,
         val intervalHours: Int? = null,
         val keep: Int? = null,
+        val includeLocalVideos: Boolean? = null,
     )
 
     data class SetMadoyomiBackupSettingsPayload(
@@ -173,7 +183,9 @@ class MadoyomiBackupMutation {
     fun setMadoyomiBackupSettings(input: SetMadoyomiBackupSettingsInput): SetMadoyomiBackupSettingsPayload =
         SetMadoyomiBackupSettingsPayload(
             input.clientMutationId,
-            MadoyomiBackupSettingsType(BackupSettingsStore.update(BackupSettings.Patch(input.intervalHours, input.keep))),
+            MadoyomiBackupSettingsType(
+                BackupSettingsStore.update(BackupSettings.Patch(input.intervalHours, input.keep, input.includeLocalVideos)),
+            ),
         )
 
     @RequireAuth

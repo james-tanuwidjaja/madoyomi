@@ -21,6 +21,12 @@ export interface NewFeature {
  */
 export const NEW_FEATURES = [
   {
+    id: "local-videos-library",
+    title: "Your own videos in the library",
+    text: "The videos in your folders are in the library by themselves, in their own tab.",
+    to: "/settings#settings-local-videos",
+  },
+  {
     id: "webtoon-detection",
     title: "Smarter webtoon detection",
     text: "Titles open in the right reading mode more often. You can go back to how it was.",

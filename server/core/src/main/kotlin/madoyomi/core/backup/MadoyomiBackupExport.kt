@@ -22,6 +22,7 @@ import madoyomi.core.extension.SignatureTrustOrigin
 import madoyomi.core.extension.TrustedSignatureTable
 import madoyomi.core.library.LibraryUpdateSettingsStore
 import madoyomi.core.local.LocalVideoFolders
+import madoyomi.core.local.LocalVideoShelf
 import madoyomi.core.local.LocalVideoSource
 import madoyomi.core.player.PlayerSettingsStore
 import madoyomi.core.reader.ReaderSettingsStore
@@ -53,7 +54,8 @@ import java.io.File
  * through upstream's handlers (library manga with their chapters, history, categories, meta: the per-manga reader
  * settings), and Madoyomi's own: the anime library with its seasons, episodes, positions, history and categories, the
  * manga categories' flags, the repos, the certificates the user trusted, the installed extensions (not the APKs), each
- * source's preferences and the backend's settings files. Not the downloads, the page cache, the update marks, the
+ * source's preferences and the backend's settings files. The user's own videos only with
+ * [BackupSettings.includeLocalVideos]: their folders, titles, progress and category. Not the downloads, the page cache, the update marks, the
  * download queue or the app's own per-device settings (the webview's localStorage).
  */
 object MadoyomiBackupExport {
@@ -88,7 +90,8 @@ object MadoyomiBackupExport {
         dbTransaction {
             val manga = BackupMangaHandler.backup(userId, MANGA_FLAGS)
             val extensions = extensions()
-            val anime = anime()
+            val localVideos = BackupSettingsStore.current().includeLocalVideos
+            val anime = anime(localVideos)
             MadoyomiBackup(
                 backupManga = manga,
                 backupCategories = BackupCategoryHandler.backup(userId, MANGA_FLAGS),
@@ -96,20 +99,25 @@ object MadoyomiBackupExport {
                 meta = BackupGlobalMetaHandler.backup(userId, MANGA_FLAGS),
                 info = BackupInfo(appVersion = MadoyomiBuildInfo.version, createdAt = now, automatic = automatic),
                 anime = anime,
-                animeCategories = animeCategories(),
+                animeCategories = animeCategories(localVideos),
                 animeSources = animeSources(anime.map { it.source }.toSet()),
                 mangaCategoryFlags = mangaCategoryFlags(userId),
                 repos = repos(),
                 trustedCertificates = certificates(),
                 extensions = extensions,
                 sourcePreferences = sourcePreferences(extensions),
-                settingsFiles = settings(),
+                settingsFiles = settings(localVideos),
             )
         }
 
     /** The library anime and, recursively, their seasons. */
-    private fun anime(): List<AnimeBackup> {
-        val rows = AnimeTable.selectAll().where { AnimeTable.inLibrary eq true }.toMutableList()
+    private fun anime(localVideos: Boolean): List<AnimeBackup> {
+        val rows =
+            AnimeTable
+                .selectAll()
+                .where { AnimeTable.inLibrary eq true }
+                .filter { localVideos || it[AnimeTable.sourceReference] != LocalVideoSource.ID }
+                .toMutableList()
         var frontier = rows.map { it[AnimeTable.id].value }
         val seen = frontier.toMutableSet()
         while (frontier.isNotEmpty()) {
@@ -198,8 +206,8 @@ object MadoyomiBackupExport {
             .firstOrNull()
             ?.get(AnimeTable.url)
 
-    private fun animeCategories(): List<AnimeCategoryBackup> =
-        AnimeCategories.list().map {
+    private fun animeCategories(localVideos: Boolean): List<AnimeCategoryBackup> =
+        AnimeCategories.list().filter { localVideos || !LocalVideoShelf.isTab(it) }.map {
             AnimeCategoryBackup(
                 name = it[AnimeCategoryTable.name],
                 order = it[AnimeCategoryTable.order],
@@ -308,9 +316,9 @@ object MadoyomiBackupExport {
         }
     }
 
-    private fun settings(): List<SettingsFileBackup> =
+    private fun settings(localVideos: Boolean): List<SettingsFileBackup> =
         settingsFiles().mapNotNull { (name, file) ->
-            if (!file.isFile) return@mapNotNull null
+            if (!file.isFile || (name == LocalVideoFolders.FILE_NAME && !localVideos)) return@mapNotNull null
             val parsed = runCatching { json.parseToJsonElement(file.readText()) as? JsonObject }.getOrNull() ?: return@mapNotNull null
             SettingsFileBackup(name, json.encodeToString(JsonObject.serializer(), JsonObject(parsed - TRANSIENT_KEYS)))
         }

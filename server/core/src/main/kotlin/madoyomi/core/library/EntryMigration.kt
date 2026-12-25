@@ -17,6 +17,7 @@ import madoyomi.core.downloads.AnimeDownloads
 import madoyomi.core.downloads.MangaDownloads
 import madoyomi.core.error.ErrorCode
 import madoyomi.core.error.MadoyomiException
+import madoyomi.core.local.LocalVideoShelf
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.leftJoin
@@ -339,6 +340,8 @@ object EntryMigration {
                     }
                 }
 
+                LocalVideoShelf.changedByUser(listOf(toId), inLibrary = true)
+                if (!options.keepOld) LocalVideoShelf.changedByUser(listOf(fromId), inLibrary = false)
                 val old = AnimeEntries.animeRow(fromId)
                 if (!AnimeEntries.animeRow(toId)[AnimeTable.inLibrary]) {
                     val oldAddedAt = old[AnimeTable.addedAt]

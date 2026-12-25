@@ -1,15 +1,17 @@
 import { api } from "../client";
-import type { LocalVideoFolder } from "../types";
+import type { LocalVideoFolder, LocalVideosSync } from "../types";
 
 /*
  * The folders of the user's own videos (Settings, Local videos). What is in them is browsed as the built-in source
- * `LOCAL_VIDEOS_SOURCE_ID`, and its episodes play with `playDownloadedEpisode`.
+ * `LOCAL_VIDEOS_SOURCE_ID`, and its episodes play with `playDownloadedEpisode`. `syncLocalVideos` brings the library in
+ * step with the folders that show in it.
  */
 
 const FOLDER_FIELDS = `
   key
   path
   reachable
+  showInLibrary
 `;
 
 export const LOCAL_VIDEO_FOLDERS_QUERY = /* GraphQL */ `
@@ -50,6 +52,26 @@ export const REMOVE_LOCAL_VIDEO_FOLDER_MUTATION = /* GraphQL */ `
   }
 `;
 
+export const SHOW_LOCAL_VIDEO_FOLDER_MUTATION = /* GraphQL */ `
+  mutation ShowLocalVideoFolder($key: String!, $inLibrary: Boolean!) {
+    showLocalVideoFolder(input: { key: $key, inLibrary: $inLibrary }) {
+      localVideoFolders {
+        ${FOLDER_FIELDS}
+      }
+    }
+  }
+`;
+
+export const SYNC_LOCAL_VIDEOS_MUTATION = /* GraphQL */ `
+  mutation SyncLocalVideos {
+    syncLocalVideos(input: {}) {
+      added
+      removed
+      updated
+    }
+  }
+`;
+
 interface FoldersPayload {
   localVideoFolders: LocalVideoFolder[];
 }
@@ -59,12 +81,20 @@ export async function fetchLocalVideoFolders(signal?: AbortSignal): Promise<Loca
   return data.localVideoFolders;
 }
 
+/** Reads the folders again and adds, updates and takes out their titles in the library. */
+export async function syncLocalVideos(): Promise<LocalVideosSync> {
+  const data = await api.gql<{ syncLocalVideos: LocalVideosSync }>(SYNC_LOCAL_VIDEOS_MUTATION);
+  return data.syncLocalVideos;
+}
+
 /** What to do with the folders; each answers with the folders as they are then. */
 export type LocalVideoFolderChange =
   | { action: "add"; path: string }
   /** The folder `key` is at `path` now: its titles stay the same ones. */
   | { action: "change"; key: string; path: string }
-  /** Its files stay, and so do its titles in the library. */
+  /** Its titles are in the library by themselves, or leave it. */
+  | { action: "show"; key: string; inLibrary: boolean }
+  /** Its titles leave the library; its files stay. */
   | { action: "remove"; key: string };
 
 export async function changeLocalVideoFolders(
@@ -84,6 +114,13 @@ export async function changeLocalVideoFolders(
         { key: change.key, path: change.path },
       );
       return data.changeLocalVideoFolder.localVideoFolders;
+    }
+    case "show": {
+      const data = await api.gql<{ showLocalVideoFolder: FoldersPayload }>(
+        SHOW_LOCAL_VIDEO_FOLDER_MUTATION,
+        { key: change.key, inLibrary: change.inLibrary },
+      );
+      return data.showLocalVideoFolder.localVideoFolders;
     }
     case "remove": {
       const data = await api.gql<{ removeLocalVideoFolder: FoldersPayload }>(

@@ -7,6 +7,7 @@ package madoyomi.api.graphql
 
 import com.expediagroup.graphql.generator.annotations.GraphQLDescription
 import graphql.schema.DataFetchingEnvironment
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import madoyomi.core.anime.model.table.EpisodeTable
@@ -18,6 +19,7 @@ import madoyomi.core.library.LibraryUpdateSettings
 import madoyomi.core.library.LibraryUpdateSettingsStore
 import madoyomi.core.library.LibraryUpdater
 import madoyomi.core.library.LibraryUpdatesFeed
+import madoyomi.core.local.LocalVideoShelf
 import madoyomi.exthost.ExtensionKind
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -265,6 +267,8 @@ class LibraryUpdateQuery {
 }
 
 class LibraryUpdateMutation {
+    private val logger = KotlinLogging.logger {}
+
     data class StartLibraryUpdateInput(
         val clientMutationId: String? = null,
         @GraphQLDescription("The kind to check; null: both")
@@ -324,6 +328,11 @@ class LibraryUpdateMutation {
                 throw MadoyomiException(ErrorCode.BAD_REQUEST, "categoryId needs a kind", mapOf("field" to "kind"))
             }
             val kinds = input.kind?.let(::listOf) ?: listOf(ExtensionKind.ANIME, ExtensionKind.MANGA)
+            // the titles the folders have now, before their episodes are checked
+            if (ExtensionKind.ANIME in kinds) {
+                runCatching { LocalVideoShelf.sync(newEpisodes = false) }
+                    .onFailure { logger.warn(it) { "library update: the local videos couldn't be read" } }
+            }
             val targets = kinds.map { LibraryUpdater.Target(it, input.categoryId, userId) }
             LibraryCheckPayload(input.clientMutationId, LibraryCheckType(LibraryUpdater.start(targets, LibraryUpdater.Trigger.MANUAL)))
         }

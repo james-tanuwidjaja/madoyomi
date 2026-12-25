@@ -19,7 +19,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.Date
 
-/** The scheduled backups (Settings → Backup), in `<data dir>/backup-settings.json`. */
+/** What backups hold and when they are made by themselves (Settings, Backup), in `<data dir>/backup-settings.json`. */
 @Serializable
 data class BackupSettings(
     /** Hours between scheduled backups: 0 (off on a fresh install, the user's decision), 24 (daily) or 168 (weekly). */
@@ -28,10 +28,16 @@ data class BackupSettings(
     val keep: Int = 7,
     /** Epoch milliseconds the schedule counts from (the last scheduled backup, or when it was turned on). */
     val scheduleAnchorAt: Long = 0,
+    /**
+     * Whether backups, manual ones too, hold the user's own videos: their folders, titles and watch progress. Off (the
+     * user's decision): the titles come back from the folders, wherever these are then.
+     */
+    val includeLocalVideos: Boolean = false,
 ) {
     data class Patch(
         val intervalHours: Int? = null,
         val keep: Int? = null,
+        val includeLocalVideos: Boolean? = null,
     )
 
     companion object {
@@ -92,12 +98,16 @@ object BackupSettingsStore {
                         intervalHours = interval,
                         keep = patch.keep ?: before.keep,
                         scheduleAnchorAt = if (before.intervalHours != interval && interval != 0) now else before.scheduleAnchorAt,
+                        includeLocalVideos = patch.includeLocalVideos ?: before.includeLocalVideos,
                     )
                 if (next != before) store(next)
                 before to next
             }
         if (next != before) {
-            logger.info { "backup settings changed: intervalHours=${next.intervalHours} keep=${next.keep}" }
+            logger.info {
+                "backup settings changed: intervalHours=${next.intervalHours} keep=${next.keep} " +
+                    "includeLocalVideos=${next.includeLocalVideos}"
+            }
             if (next.intervalHours != before.intervalHours) onChange?.invoke(next)
             if (next.keep < before.keep) BackupFiles.prune(next.keep)
         }

@@ -23,9 +23,10 @@ const ABSTRACT = new Set(["Filter", "Preference"]);
 
 /**
  * What the capture can switch (POST /__mock/state): a playing episode ("APP" or "SEPARATE"), a running library
- * update, and `empty` (a first start: no repo, extension, source or library yet; adding a repo ends it).
+ * update, `empty` (a first start: no repo, extension, source or library yet; adding a repo ends it),
+ * and `localVideos` (the library has them, in their category).
  */
-const state = { playing: null, updating: false, empty: false, tachibk: false };
+const state = { playing: null, updating: false, empty: false, tachibk: false, localVideos: false };
 
 /** The answers of a first start, over `root`'s while `state.empty`. */
 const EMPTY_QUEUE = {
@@ -132,6 +133,7 @@ const root = {
     return { hasNextPage: r.hasNextPage, mangas: r.items };
   },
   localVideoFolders: () => data.localVideoFolders,
+  syncLocalVideos: () => ({ added: 0, removed: 0, updated: 0 }),
   sourceBrowser: () => ({ state: "OFF", percent: null, error: null }),
   updateAnimeSourcePreference: () => ({
     preferences: data.sources[0].preferences,
@@ -147,7 +149,11 @@ const root = {
   manga: ({ id }) => mangaNode(byId(data.manga, id)),
   episodes: ({ condition }) => ({ nodes: data.episodesOf(condition.animeId) }),
   chapters: ({ condition }) => ({ nodes: data.chaptersOf(condition.mangaId) }),
-  animes: () => ({ nodes: data.libraryAnime() }),
+  animes: () => ({
+    nodes: state.localVideos
+      ? [...data.libraryAnime(), ...data.libraryLocalVideos()]
+      : data.libraryAnime(),
+  }),
   mangas: () => ({ nodes: data.libraryManga() }),
   fetchAnimeAndEpisodes: ({ input }) => ({
     anime: byId(data.anime, input.id),
@@ -180,7 +186,8 @@ const root = {
 
   // categories
   categories: () => ({ nodes: data.mangaCategories }),
-  animeCategories: () => data.animeCategories,
+  animeCategories: () =>
+    state.localVideos ? [...data.animeCategories, data.localVideosCategory] : data.animeCategories,
   updateMangasCategories: () => ({ mangas: [] }),
   updateAnimesCategories: () => ({ animes: [] }),
 

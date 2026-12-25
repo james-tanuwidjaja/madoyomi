@@ -150,6 +150,7 @@ async function main() {
         updating: false,
         empty: false,
         tachibk: false,
+        localVideos: false,
         ...shot.state,
       });
       const context = await browser.newContext({

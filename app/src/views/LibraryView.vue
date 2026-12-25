@@ -9,6 +9,7 @@ import {
 } from "../composables/useCategories";
 import { useLibrary } from "../composables/useEntries";
 import { useUpdateMarks } from "../composables/useLibraryUpdates";
+import { useLocalVideosSync } from "../composables/useLocalVideos";
 import { useBackendStore } from "../stores/backend";
 import { useLibraryCategoryStore } from "../stores/libraryCategory";
 import {
@@ -59,6 +60,8 @@ import VirtualGrid from "../components/VirtualGrid.vue";
  * "Update library" checks the kind's library for new items ("Update <tab>" only the open category),
  * and a card an update check found new items in shows "N new" until the entry is opened.
  *
+ * The videos in the user's folders (Settings, Local videos) are brought in on each visit (composables/useLocalVideos.ts).
+ *
  * Search and filters (since 0.4.0): the search box finds titles in the open tab by every word typed (case and
  * accents ignored; cleared when the kind changes or the page is left), and "Unread/Unwatched", "Downloaded" and
  * "Started" show only those titles (stores/libraryFilters.ts; kept per kind on this device). The tabs' counts stay
@@ -72,6 +75,7 @@ const filterStore = useLibraryFiltersStore();
 
 const kind = computed(() => mediaKind.kind);
 const library = useLibrary(kind);
+const localVideos = useLocalVideosSync(kind);
 const categories = useCategories(kind);
 const setCategorySort = useSetCategorySort();
 const removeFromLibrary = useRemoveFromLibrary();
@@ -274,6 +278,7 @@ function onKeydown(event: KeyboardEvent) {
     <p v-else-if="library.isPending.value" class="muted">
       {{ backend.ready ? "Loading\u2026" : "Waiting for the backend\u2026" }}
     </p>
+    <p v-else-if="all.length === 0 && localVideos.isLoading.value" class="muted">Loading&hellip;</p>
     <div v-else-if="all.length === 0" class="empty" data-testid="library-empty">
       <h2>Your {{ kind }} library is empty.</h2>
       <p class="muted">Find something in Browse, open it and choose "Add to library".</p>

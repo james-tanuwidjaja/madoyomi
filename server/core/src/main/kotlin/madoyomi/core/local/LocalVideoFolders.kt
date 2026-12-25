@@ -31,11 +31,17 @@ data class LocalVideoFolder(
     val key: String,
     /** Absolute. */
     val path: String,
+    /** Its titles are in the library by themselves ([LocalVideoShelf]); else the user adds them one by one. */
+    val showInLibrary: Boolean = true,
 )
 
 @Serializable
 data class LocalVideoSettings(
     val folders: List<LocalVideoFolder> = emptyList(),
+    /** The urls of the titles the user took out of the library, which [LocalVideoShelf] doesn't add again. */
+    val removed: List<String> = emptyList(),
+    /** Whether [LocalVideoShelf] makes its category when it is missing: not after the user deleted it. */
+    val tab: Boolean = true,
 )
 
 /**
@@ -44,6 +50,8 @@ data class LocalVideoSettings(
  *
  * Nothing in these folders is ever written, renamed, moved or deleted. A folder that isn't there (an unplugged drive)
  * stays chosen and is reported as unreachable; its titles stay in the library.
+ *
+ * The file also keeps what the user decided about these titles in the library, for [LocalVideoShelf].
  */
 object LocalVideoFolders {
     private val logger = KotlinLogging.logger {}
@@ -69,6 +77,7 @@ object LocalVideoFolders {
         val path: String,
         /** The folder is there (one on an unplugged drive isn't). */
         val reachable: Boolean,
+        val showInLibrary: Boolean,
     )
 
     /** A file or folder of a chosen folder: [path] and [root] are real paths, [path] strictly inside [root]. */
@@ -83,17 +92,19 @@ object LocalVideoFolders {
     fun file(): File = fileOverride ?: File(applicationDirs.dataRoot, FILE_NAME)
 
     /** The chosen folders (read once per file, then kept until they change). */
+    fun list(): List<LocalVideoFolder> = settings().folders
+
     @Synchronized
-    fun list(): List<LocalVideoFolder> {
+    fun settings(): LocalVideoSettings {
         val file = file().absoluteFile
-        loaded?.let { (f, s) -> if (f == file) return s.folders }
+        loaded?.let { (f, s) -> if (f == file) return s }
         val settings = read(file)
         loaded = file to settings
-        return settings.folders
+        return settings
     }
 
     /** The chosen folders and whether each one is there. Looks at the disk, so it can take a while for a network drive. */
-    fun status(): List<Status> = list().map { Status(it.key, it.path, File(it.path).isDirectory) }
+    fun status(): List<Status> = list().map { Status(it.key, it.path, File(it.path).isDirectory, it.showInLibrary) }
 
     /** Forgets what was read, so the next [list] reads the file again (after a restore, and for tests). */
     @Synchronized
@@ -108,7 +119,7 @@ object LocalVideoFolders {
             val before = list()
             checkApart(folder, before)
             val added = LocalVideoFolder(uniqueKey(folder, before.map { it.key }), folder.path)
-            save(before + added)
+            save(settings().copy(folders = before + added, tab = true))
             logger.info { "local videos: a folder was added (${before.size + 1} now)" }
             return added
         }
@@ -125,18 +136,65 @@ object LocalVideoFolders {
             val old = before.firstOrNull { it.key == key } ?: throw unknown(key)
             checkApart(folder, before - old)
             val changed = old.copy(path = folder.path)
-            save(before.map { if (it == old) changed else it })
+            save(settings().copy(folders = before.map { if (it == old) changed else it }))
             logger.info { "local videos: a folder was moved" }
             return changed
         }
     }
 
-    /** Takes the folder [key] off the list. Its files stay, and so do its titles in the library. */
+    /** The titles of the folder [key] are in the library by themselves, or not any more. */
+    fun show(
+        key: String,
+        inLibrary: Boolean,
+    ) {
+        synchronized(this) {
+            val settings = settings()
+            if (settings.folders.none { it.key == key }) throw unknown(key)
+            save(
+                settings.copy(
+                    folders = settings.folders.map { if (it.key == key) it.copy(showInLibrary = inLibrary) else it },
+                    tab = settings.tab || inLibrary,
+                ),
+            )
+        }
+    }
+
+    /** The user took the titles [urls] out of the library ([removed]), or added them again. */
+    fun setRemoved(
+        urls: List<String>,
+        removed: Boolean,
+    ) {
+        synchronized(this) {
+            val settings = settings()
+            val shown =
+                settings.folders
+                    .filter { it.showInLibrary }
+                    .map { it.key }
+                    .toSet()
+            val next =
+                if (removed) {
+                    // a folder that doesn't show there has nothing to keep out
+                    (settings.removed + urls.filter { it.substringBefore('/') in shown }).distinct()
+                } else {
+                    settings.removed - urls.toSet()
+                }
+            if (next != settings.removed) save(settings.copy(removed = next))
+        }
+    }
+
+    fun setTab(tab: Boolean) {
+        synchronized(this) {
+            val settings = settings()
+            if (settings.tab != tab) save(settings.copy(tab = tab))
+        }
+    }
+
+    /** Takes the folder [key] off the list. Its files stay. */
     fun remove(key: String) {
         synchronized(this) {
             val before = list()
             val old = before.firstOrNull { it.key == key } ?: throw unknown(key)
-            save(before - old)
+            save(settings().let { s -> s.copy(folders = before - old, removed = s.removed.filterNot { it.startsWith("$key/") }) })
             logger.info { "local videos: a folder was removed (${before.size - 1} left)" }
         }
     }
@@ -262,9 +320,8 @@ object LocalVideoFolders {
             .first { candidate -> taken.none { it.equals(candidate, ignoreCase = true) } }
     }
 
-    private fun save(folders: List<LocalVideoFolder>) {
+    private fun save(settings: LocalVideoSettings) {
         val file = file().absoluteFile
-        val settings = LocalVideoSettings(folders)
         write(file, settings)
         loaded = file to settings
     }
@@ -275,10 +332,11 @@ object LocalVideoFolders {
             runCatching { json.decodeFromString(LocalVideoSettings.serializer(), file.readText(Charsets.UTF_8)) }
                 .onFailure { logger.warn(it) { "could not read ${file.path}; no local video folders" } }
                 .getOrDefault(LocalVideoSettings())
-        return LocalVideoSettings(
-            settings.folders
-                .filter { isPlainName(it.key) && File(it.path).isAbsolute }
-                .distinctBy { it.key.lowercase() },
+        return settings.copy(
+            folders =
+                settings.folders
+                    .filter { isPlainName(it.key) && File(it.path).isAbsolute }
+                    .distinctBy { it.key.lowercase() },
         )
     }
 

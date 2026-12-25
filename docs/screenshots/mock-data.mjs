@@ -296,12 +296,12 @@ export const localVideos = [
   url: `Videos/${title}`,
   title,
   thumbnailUrl: cover(`a${301 + i}`),
-  inLibrary: i === 5,
+  inLibrary: true,
 }));
 
 export const localVideoFolders = [
-  { key: "Videos", path: "D:\\Videos", reachable: true },
-  { key: "Family", path: "E:\\Family", reachable: true },
+  { key: "Videos", path: "D:\\Videos", reachable: true, showInLibrary: true },
+  { key: "Family", path: "E:\\Family", reachable: true, showInLibrary: true },
 ];
 
 export const manga = MANGA_TITLES.map((title, i) => ({
@@ -359,6 +359,8 @@ export const animeCategories = [
   category(2, 2, "Plan to watch"),
   category(3, 3, "Favorites"),
 ];
+/** The category the local videos are in, once there are any (mock-server.mjs, `state.localVideos`). */
+export const localVideosCategory = category(4, 4, "Local videos");
 export const mangaCategories = [
   category(0, 0, "Default", true),
   category(11, 1, "Reading"),
@@ -469,6 +471,18 @@ export function libraryAnime() {
         downloadCount: eps.filter((e) => e.downloaded).length,
       };
     });
+}
+
+export function libraryLocalVideos() {
+  return localVideos.map((a, i) => ({
+    ...a,
+    categories: [{ id: localVideosCategory.id }],
+    unwatchedCount: i % 3 === 1 ? 0 : 1,
+    lastSeenAt: "0",
+    latestUploadAt: String(NOW - i * DAY),
+    latestFetchedAt: sec(NOW - i * DAY),
+    downloadCount: 0,
+  }));
 }
 
 export function libraryManga() {
@@ -768,6 +782,7 @@ export const backups = [
 export const backupSettings = {
   intervalHours: 24,
   keep: 5,
+  includeLocalVideos: false,
   nextScheduledAt: String(NOW + 11 * HOUR),
   folder: `${ROAMING}\\backups`,
   lastError: null,

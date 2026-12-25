@@ -10,16 +10,21 @@ import madoyomi.core.anime.AnimeThumbnails
 import madoyomi.core.anime.EpisodePreviews
 import madoyomi.core.anime.model.table.AnimeTable
 import madoyomi.core.backup.BackupFiles
+import madoyomi.core.backup.BackupSettingsStore
+import madoyomi.core.backup.MadoyomiBackupRestore
+import madoyomi.core.backup.RestoreState
 import madoyomi.core.downloads.DownloadTools
 import madoyomi.core.downloads.ProcessArgs
 import madoyomi.core.error.ErrorCode
 import madoyomi.core.error.MadoyomiException
+import madoyomi.core.library.AnimeHistory
 import madoyomi.core.library.LibraryUpdater
 import madoyomi.core.local.LocalVideoFolders
 import madoyomi.core.local.LocalVideoLibrary
 import madoyomi.core.local.LocalVideoSource
 import madoyomi.core.player.PlaybackSessions
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.update
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assumptions.assumeTrue
@@ -61,12 +66,18 @@ class LocalVideosApiTest : AnimeApiTest() {
         LocalVideoFolders.fileOverride = tmp.resolve("local-videos.json").toFile()
         LocalVideoFolders.reload()
         LocalVideoLibrary.reset()
+        BackupFiles.dirOverride = tmp.resolve("backups").toFile()
+        BackupSettingsStore.fileOverride = tmp.resolve("backup-settings.json").toFile()
+        BackupSettingsStore.reload()
         // ids repeat across the per-test databases, the cached pictures don't
         ImageResponse.clearImages(Injekt.get<ApplicationDirs>().tempThumbnailCacheRoot)
     }
 
     @AfterEach
     fun tearDown() {
+        BackupFiles.dirOverride = null
+        BackupSettingsStore.fileOverride = null
+        BackupSettingsStore.reload()
         LocalVideoFolders.fileOverride = null
         LocalVideoFolders.reload()
         LocalVideoLibrary.reset()
@@ -332,29 +343,152 @@ class LocalVideosApiTest : AnimeApiTest() {
         }
     }
 
+    private fun sync() =
+        graphql("mutation { syncLocalVideos(input: {}) { added removed updated } }").assertNoErrors().dataPath("syncLocalVideos")
+
+    private fun changes(
+        added: Int = 0,
+        removed: Int = 0,
+        updated: Int = 0,
+    ) = mapOf("added" to added, "removed" to removed, "updated" to updated)
+
+    /** The library's titles with the names of their categories. */
+    private fun library(): Map<String, List<String>> =
+        graphql("{ animes(condition: {inLibrary: true}) { nodes { title categories { name } } } }")
+            .assertNoErrors()
+            .dataPath("animes", "nodes")
+            .asList
+            .associate { node -> node.path("title") as String to node.path("categories").asList.map { it.path("name") as String } }
+
+    private fun setInLibrary(
+        animeId: Int,
+        inLibrary: Boolean,
+    ) = graphql("mutation { updateAnime(input: {id: $animeId, patch: {inLibrary: $inLibrary}}) { anime { id } } }").assertNoErrors()
+
+    private fun show(inLibrary: Boolean) =
+        graphql(
+            """mutation { showLocalVideoFolder(input: {key: "Videos", inLibrary: $inLibrary}) { localVideoFolders { key showInLibrary } } }""",
+        )
+
     @Test
-    fun `a backup carries the folders and its report misses no source, and the log export has no path`() {
+    fun `the titles of a folder are in the library by themselves, and what the user takes out stays out`() {
+        put("Some Film/Some Film.mkv")
+        put("Some Show/1x01.mkv")
+        put("Some Show/1x02.mkv")
+        assertEquals(changes(), sync())
+        add().assertNoErrors()
+        assertEquals(changes(added = 2), sync())
+        val tab = listOf("Local videos")
+        assertEquals(mapOf("Some Film" to tab, "Some Show" to tab), library())
+
+        val film = browse().getValue("Some Film")
+        setInLibrary(film, false)
+        assertEquals(changes(), sync())
+        assertEquals(setOf("Some Show"), library().keys)
+        setInLibrary(film, true)
+        assertEquals(mapOf("Some Film" to tab, "Some Show" to tab), library())
+
+        assertEquals(
+            listOf(mapOf("key" to "Videos", "showInLibrary" to false)),
+            show(false).assertNoErrors().dataPath("showLocalVideoFolder", "localVideoFolders"),
+        )
+        assertEquals(emptyMap(), library())
+        assertEquals(changes(), sync())
+        show(true).assertNoErrors()
+        assertEquals(changes(added = 2), sync())
+
+        graphql("""mutation { removeLocalVideoFolder(input: {key: "Videos"}) { localVideoFolders { key } } }""").assertNoErrors()
+        assertEquals(emptyMap(), library())
+        assertEquals("NOT_FOUND", show(true).errorCode)
+    }
+
+    @Test
+    fun `a library update brings new titles in and takes gone ones out before it checks`() {
+        put("Some Film/Some Film.mkv")
+        val gone = put("Gone Film/Gone Film.mkv")
+        add().assertNoErrors()
+        sync()
+        assertTrue(gone.delete())
+        put("New Film/New Film.mkv")
+        LibraryUpdater.reset()
+        try {
+            graphql("mutation { startLibraryUpdate(input: {kind: ANIME}) { libraryCheck { total } } }").assertNoErrors()
+            runBlocking { LibraryUpdater.awaitIdle() }
+            assertEquals(2, LibraryUpdater.status.value.done)
+            assertEquals(emptyList(), LibraryUpdater.status.value.failures)
+        } finally {
+            LibraryUpdater.reset()
+        }
+        assertEquals(setOf("Some Film", "New Film"), library().keys)
+    }
+
+    @Test
+    fun `the log export has no path or title of the local videos`() {
         put("Some Film/Some Film.mkv")
         add().assertNoErrors()
-        library(browse().getValue("Some Film"))
-
+        sync()
         val report = graphql("{ diagnostics }").assertNoErrors().dataPath("diagnostics") as String
         assertFalse("Some Film" in report)
         assertFalse(videos.path.replace("\\", "\\\\") in report, "where the videos are stays out")
         assertTrue(Regex(""""localVideos": \{\s*"folders": 1,\s*"reachable": 1""") in report, report)
+    }
 
-        val name =
-            graphql("mutation { createMadoyomiBackup(input: {}) { backup { name } } }")
+    private fun backup(): String =
+        graphql("mutation { createMadoyomiBackup(input: {}) { backup { name } } }")
+            .assertNoErrors()
+            .dataPath("createMadoyomiBackup", "backup", "name") as String
+
+    private fun restore(
+        name: String,
+        mode: String,
+    ) {
+        graphql("""mutation { restoreMadoyomiBackup(input: {name: "$name", mode: $mode, settings: false}) { status { state } } }""")
+            .assertNoErrors()
+        val status = runBlocking { MadoyomiBackupRestore.awaitEnd() }
+        assertEquals(RestoreState.SUCCESS, status.state, "${status.problems}")
+    }
+
+    private fun watched(animeId: Int) = graphql("{ anime(id: $animeId) { episodes { nodes { isWatched } } } }").assertNoErrors()
+
+    @Test
+    fun `a backup holds the local videos only when it is told to, and restoring one without them leaves them alone`() {
+        put("Some Film/Some Film.mkv")
+        add().assertNoErrors()
+        sync()
+        val film = browse().getValue("Some Film")
+        val episode = fetchEpisodes(film).single()
+        graphql("mutation { updateEpisode(input: {id: $episode, patch: {isWatched: true}}) { episode { id } } }").assertNoErrors()
+        AnimeHistory.stamp(episode, 1_700_000_000)
+
+        fun report(name: String) =
+            graphql(
+                """{ validateMadoyomiBackup(name: "$name") { anime animeCategories animeHistory settingsFiles missingSources { id } } }""",
+            ).assertNoErrors()
+                .dataPath("validateMadoyomiBackup")
+
+        val without = backup()
+        assertEquals(listOf<Any?>(0, 0, 0), listOf("anime", "animeCategories", "animeHistory").map { report(without).path(it) })
+        assertFalse(LocalVideoFolders.FILE_NAME in report(without).path("settingsFiles").asList)
+        restore(without, "REPLACE")
+        assertEquals(mapOf("Some Film" to listOf("Local videos")), library())
+        assertEquals(1_700_000_000L, AnimeHistory.lastSeenOf(listOf(episode))[episode])
+
+        assertEquals(
+            true,
+            graphql("mutation { setMadoyomiBackupSettings(input: {includeLocalVideos: true}) { settings { includeLocalVideos } } }")
                 .assertNoErrors()
-                .dataPath("createMadoyomiBackup", "backup", "name") as String
-        try {
-            val valid =
-                graphql("""{ validateMadoyomiBackup(name: "$name") { anime settingsFiles missingSources { id } } }""").assertNoErrors()
-            assertEquals(1, valid.dataPath("validateMadoyomiBackup", "anime"))
-            assertEquals(emptyList<Any>(), valid.dataPath("validateMadoyomiBackup", "missingSources"))
-            assertTrue(LocalVideoFolders.FILE_NAME in valid.dataPath("validateMadoyomiBackup", "settingsFiles").asList)
-        } finally {
-            File(BackupFiles.dir(), name).delete()
-        }
+                .dataPath("setMadoyomiBackupSettings", "settings", "includeLocalVideos"),
+        )
+        Thread.sleep(1_100) // a backup's name has the second it was made
+        val with = backup()
+        assertEquals(listOf<Any?>(1, 1, 1), listOf("anime", "animeCategories", "animeHistory").map { report(with).path(it) })
+        assertEquals(emptyList<Any>(), report(with).path("missingSources"))
+        assertTrue(LocalVideoFolders.FILE_NAME in report(with).path("settingsFiles").asList)
+        // a new PC, where the titles were never seen
+        dbTransaction { AnimeTable.deleteWhere { AnimeTable.sourceReference eq LocalVideoSource.ID } }
+        restore(with, "MERGE")
+        assertEquals(mapOf("Some Film" to listOf("Local videos")), library())
+        assertEquals(changes(), sync())
+        assertEquals(true, watched(browse().getValue("Some Film")).dataPath("anime", "episodes", "nodes", "0", "isWatched"))
     }
 }

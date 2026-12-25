@@ -203,6 +203,7 @@ beforeEach(() => {
   backupSettings = {
     intervalHours: 0,
     keep: 7,
+    includeLocalVideos: false,
     nextScheduledAt: null,
     folder: "D:\\data\\backups",
     lastError: null,
@@ -772,6 +773,16 @@ describe("SettingsView: Backup", () => {
     await keep.trigger("change");
     await flushPromises();
     expect(ops.setBackupSettings).toHaveBeenLastCalledWith({ keep: 3 });
+  });
+
+  it("leaves the local videos out of backups until it is switched on", async () => {
+    await mountSettings();
+    const include = () => wrapper.find('[data-testid="backup-local-videos"]');
+    expect(include().attributes("data-state")).toBe("unchecked");
+    await include().trigger("click");
+    await flushPromises();
+    expect(ops.setBackupSettings).toHaveBeenCalledWith({ includeLocalVideos: true });
+    expect(include().attributes("data-state")).toBe("checked");
   });
 
   it("deletes a backup on the second click, and opens the restore dialog for one", async () => {

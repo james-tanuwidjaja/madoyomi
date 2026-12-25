@@ -235,13 +235,38 @@
     </Step>
     <Step
       ><p>
-        With <Ui>Anime</Ui> chosen at the top, open <Ui>Browse &rarr; Local videos</Ui>. It lists
-        what is in your folders, and you add titles to your library as from any other source.
+        Open the <Ui>Library</Ui> with <Ui>Anime</Ui> chosen at the top. Everything in your folders
+        is there by itself, in its own <Ui>Local videos</Ui> tab.
       </p>
-      <Shot src="/screenshots/local-videos.png" alt="Browse &rarr; Local videos" />
+      <Shot src="/screenshots/library-local-videos.png" alt="The Local videos tab of the Library" />
     </Step>
     <Step>Open a title and click <Ui>Play</Ui>. It starts at once, where you stopped.</Step>
   </Steps>
+  <Heading id="local-videos-in-your-library" :level="3">Local videos in your library</Heading>
+  <ul>
+    <li>
+      The Library follows your folders. Each time you open it, new videos are added, a series gets
+      its new episodes, and a title whose files you deleted leaves. If the files come back, so does
+      the title, with your progress.
+    </li>
+    <li>
+      Don't want one of them there? Remove it as any other title: it stays out until you add it
+      again from <Ui>Browse &rarr; Local videos</Ui>, which always lists everything in your folders.
+    </li>
+    <li>
+      To keep a whole folder out, turn off <Ui>Show in library</Ui> under it in
+      <Ui>Settings &rarr; Local videos</Ui>. You can still add titles of it one by one from Browse.
+    </li>
+    <li>
+      <Ui>Local videos</Ui> is a category like the others: rename it, move titles to another one, or
+      delete it. If you delete it, your videos show with the titles that have no category.
+    </li>
+    <li>
+      Backups leave your local videos out unless you turn on
+      <RouterLink to="/guide/backups#local-videos">Include local videos</RouterLink>.
+    </li>
+  </ul>
+  <Shot src="/screenshots/local-videos.png" alt="Browse &rarr; Local videos" />
   <Heading id="how-your-folders-are-read" :level="3">How your folders are read</Heading>
   <ul>
     <li>
@@ -266,18 +291,15 @@
       <code>Harbor Walk.srt</code> or <code>Harbor Walk.en.srt</code> for
       <code>Harbor Walk.mkv</code>, besides the subtitles inside the video.
     </li>
-    <li>
-      New files show up when you open <Ui>Local videos</Ui> or click <Ui>Refresh</Ui> there. New
-      episodes of a series in your library are also found by <Ui>Update library</Ui>.
-    </li>
   </ul>
   <Heading id="when-a-folder-moves" :level="3">When a folder moves or a drive is unplugged</Heading>
   <p>
     Titles in your library stay there while their drive is unplugged, and play again once it is
     back. If the folder is somewhere else now, or its drive has another letter, choose
     <Ui>Change&hellip;</Ui> next to it in <Ui>Settings &rarr; Local videos</Ui>: your progress
-    stays. Renaming a file or folder inside it makes it a new title or episode. <Ui>Remove</Ui> only
-    takes the folder off the list; the files stay.
+    stays. Renaming a file or folder inside it makes it a new title or episode.
+    <Ui>Remove</Ui> takes the folder off the list and its titles out of your library; the files
+    stay, and your progress is back if you add the folder again.
   </p>
   <Heading id="player-settings">Player settings</Heading>
   <p>Under <Ui>Settings &rarr; Player</Ui>:</p>

@@ -109,9 +109,14 @@ object LocalVideoLibrary {
         val folders: List<LocalVideoFolder>,
         val unreachable: List<LocalVideoFolder>,
         val titles: List<LocalTitle>,
+        /** The urls of the folders inside a chosen one that couldn't be read. */
+        private val unread: List<String>,
         internal val startedAt: Long,
         internal val finishedAt: Long,
-    )
+    ) {
+        /** Whether the title [url] is in a folder that couldn't be read, so it may still be there. */
+        fun isUnread(url: String): Boolean = unread.any { url == it || url.startsWith("$it/") }
+    }
 
     private val lock = Mutex()
 
@@ -145,7 +150,7 @@ object LocalVideoLibrary {
             val own = LocalVideoFolders.ownFolders()
             val unreachable = mutableListOf<LocalVideoFolder>()
             val titles = mutableListOf<LocalTitle>()
-            var unreadable = 0
+            val unread = mutableListOf<String>()
             for (folder in folders) {
                 val root = runCatching { LocalVideoFolders.realRoot(folder) }.getOrNull()
                 if (root == null) {
@@ -163,7 +168,7 @@ object LocalVideoLibrary {
                         try {
                             list(dir)
                         } catch (_: IOException) {
-                            if (path.isEmpty()) unreachable += folder else unreadable++
+                            if (path.isEmpty()) unreachable += folder else unread += (listOf(folder.key) + path).joinToString("/")
                             continue
                         }
                     titles += titlesIn(folder.key, path, listing)
@@ -174,10 +179,10 @@ object LocalVideoLibrary {
             val finishedAt = System.nanoTime()
             logger.info {
                 "local videos: ${fitting.size} titles in ${folders.size - unreachable.size} of ${folders.size} folders, " +
-                    "$unreadable folders unreadable, ${titles.size - fitting.size} paths too long, " +
+                    "${unread.size} folders unreadable, ${titles.size - fitting.size} paths too long, " +
                     "${(finishedAt - startedAt) / 1_000_000} ms"
             }
-            Snapshot(folders, unreachable, fitting, startedAt, finishedAt)
+            Snapshot(folders, unreachable, fitting, unread, startedAt, finishedAt)
         }
 
     /**

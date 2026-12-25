@@ -385,6 +385,13 @@ export const shots = [
     clip: settingsSection("local-videos"),
   },
   {
+    name: "library-local-videos",
+    path: "/library",
+    state: { localVideos: true },
+    storage: { ...anime, "madoyomi.libraryCategory": JSON.stringify({ anime: 4, manga: null }) },
+    ready: "[data-testid=media-card]",
+  },
+  {
     name: "local-videos",
     path: "/browse/1883143175514989321",
     storage: anime,

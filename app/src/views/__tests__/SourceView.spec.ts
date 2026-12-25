@@ -375,8 +375,18 @@ describe("SourceView", () => {
   });
 
   describe("local videos", () => {
-    const videos: LocalVideoFolder = { key: "Videos", path: "D:\\Videos", reachable: true };
-    const gone: LocalVideoFolder = { key: "More", path: "F:\\More", reachable: false };
+    const videos: LocalVideoFolder = {
+      key: "Videos",
+      path: "D:\\Videos",
+      reachable: true,
+      showInLibrary: true,
+    };
+    const gone: LocalVideoFolder = {
+      key: "More",
+      path: "F:\\More",
+      reachable: false,
+      showInLibrary: true,
+    };
 
     beforeEach(() => {
       sources = [makeLocalVideos()];

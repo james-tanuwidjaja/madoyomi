@@ -94,6 +94,12 @@ object AnimeDetails {
             }
         }
 
+    /** Stores [episodes] (the newest first) as the ones of [animeId], as a fetch does, without asking its source. */
+    internal suspend fun storeEpisodes(
+        animeId: Int,
+        episodes: List<SEpisode>,
+    ): List<Int> = locks[Math.floorMod(animeId, locks.size)].withLock { reconcileEpisodes(animeId, episodes) }
+
     // what the DB has, handed to the source with the entry (a lib-17 source may update it rather than refetch)
     private fun storedEpisodes(animeId: Int): List<SEpisode> =
         dbTransaction {

@@ -12,6 +12,8 @@ import madoyomi.core.anime.model.table.AnimeCategoryTable
 import madoyomi.core.anime.model.table.AnimeTable
 import madoyomi.core.error.ErrorCode
 import madoyomi.core.error.MadoyomiException
+import madoyomi.core.local.LocalVideoFolders
+import madoyomi.core.local.LocalVideoShelf
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
@@ -183,6 +185,8 @@ object AnimeCategories {
                     .select(AnimeCategoryAnimeTable.anime)
                     .where { AnimeCategoryAnimeTable.category eq categoryId }
                     .map { it[AnimeCategoryAnimeTable.anime].value }
+            // the local videos don't make their category again
+            if (LocalVideoShelf.isTab(row)) LocalVideoFolders.setTab(false)
             AnimeCategoryTable.deleteWhere { AnimeCategoryTable.id eq categoryId }
             normalize()
             animeIds
