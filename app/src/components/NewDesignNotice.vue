@@ -1,29 +1,14 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
-import { useAppUpdateStore } from "../stores/appUpdate";
-import { NEW_DESIGN_URL, OLD_VERSION, useChangelogStore } from "../stores/changelog";
-import { releaseUrl } from "../utils/changelog";
+import { ref } from "vue";
+import { NEW_DESIGN_URL, OLD_VERSION } from "../stores/changelog";
 import { openExternal } from "../utils/openExternal";
-import UpdateProgress from "./UpdateProgress.vue";
+import GoBackQuestion from "./GoBackQuestion.vue";
 
 /**
- * Only in 1.0.0, for people who updated to it from the old design: what changed, a link to see it on the user guide's
- * site, and the way back to 0.6.0, which asks first.
+ * For people who have just updated from the old design: what changed, a link to see it on the user guide's site, and
+ * the way back to 0.6.0, which asks first. It stays in Settings (OldDesignRow).
  */
-const updates = useAppUpdateStore();
-const changelog = useChangelogStore();
 const asking = ref(false);
-/** Only an installed copy (setup.exe) can go back by itself; any other one gets the download page. */
-const canGoBack = computed(() => updates.settings?.install === "nsis");
-
-async function goBack() {
-  if (!canGoBack.value) return openExternal(releaseUrl(OLD_VERSION));
-  // 0.6.0 doesn't know the marks, so without this a later update to 1.0.0 would open no What's new
-  changelog.forget();
-  await updates.goBack();
-  // still here: it failed
-  changelog.remember();
-}
 </script>
 
 <template>
@@ -36,7 +21,8 @@ async function goBack() {
       </p>
       <p>
         All new versions will build on this design. If you prefer the old one, you can go back to
-        {{ OLD_VERSION }}, but it won't get new features or fixes.
+        {{ OLD_VERSION }}, but it won't get new features or fixes. You can also do that later, in
+        Settings &rarr; General.
       </p>
       <div class="actions">
         <a
@@ -53,41 +39,7 @@ async function goBack() {
     </template>
     <template v-else>
       <h3>Go back to {{ OLD_VERSION }}?</h3>
-      <p>
-        <template v-if="canGoBack">
-          Madoyomi downloads {{ OLD_VERSION }}, closes, and opens again with the old design.
-        </template>
-        <template v-else>
-          Download {{ OLD_VERSION }} from its release page, then close Madoyomi and install it.
-        </template>
-        Your library, history, downloads and settings stay as they are. Your own colour themes and
-        keyboard shortcuts are kept too, but {{ OLD_VERSION }} can't use them.
-      </p>
-      <p>
-        {{ OLD_VERSION }} won't get new features or fixes. To come back to the new design, use
-        Settings &rarr; General &rarr; Check now.
-      </p>
-      <UpdateProgress />
-      <p v-if="updates.installError" class="error" role="alert">{{ updates.installError }}</p>
-      <div v-if="!updates.installing" class="actions">
-        <button
-          v-if="updates.needsRestart"
-          type="button"
-          class="btn btn-accent"
-          data-action="restart-app"
-          @click="updates.restartApp()"
-        >
-          Restart Madoyomi
-        </button>
-        <template v-else>
-          <button type="button" class="btn btn-accent" data-action="go-back" @click="goBack">
-            {{ canGoBack ? `Go back to ${OLD_VERSION}` : "Open the release page" }}
-          </button>
-          <button type="button" class="btn" data-action="keep-new-design" @click="asking = false">
-            Keep the new design
-          </button>
-        </template>
-      </div>
+      <GoBackQuestion @keep="asking = false" />
     </template>
   </section>
 </template>
@@ -109,11 +61,6 @@ p {
 h3 {
   font-size: var(--font-size-body-large);
   font-weight: var(--font-weight-semibold);
-}
-
-.error {
-  color: var(--color-danger);
-  overflow-wrap: anywhere;
 }
 
 .actions {

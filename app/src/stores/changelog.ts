@@ -11,13 +11,17 @@ import { useNewFeaturesStore } from "./newFeatures";
 /** `localStorage` key of the version that ran last, which tells an update from any other start. */
 export const LAST_VERSION_KEY = "madoyomi.lastVersion";
 
-/** The version that brought the new design, and the last one before it, which its notice can go back to. */
+/** The version that brought the new design, and the last one before it, which every version can go back to. */
 export const NEW_DESIGN_VERSION = "1.0.0";
 export const OLD_VERSION = "0.6.0";
 /** The user guide's page about the new design. */
 export const NEW_DESIGN_URL = `${USER_GUIDE_URL}guide/new-design`;
-/** `localStorage` key set by an update from the old design to {@link NEW_DESIGN_VERSION}, while its notice shows. */
-export const FROM_OLD_DESIGN_KEY = "madoyomi.fromOldDesign";
+/**
+ * Where users say what they don't like about the new design: GitHub's form for a new discussion, opened in the
+ * browser. Nothing is sent until they post it there.
+ */
+export const DESIGN_FEEDBACK_URL =
+  "https://github.com/james-tanuwidjaja/madoyomi/discussions/new?category=ideas&title=New%20design%3A%20";
 
 function kept(key: string): string | null {
   try {
@@ -41,7 +45,7 @@ async function lastVersion(): Promise<string | null> {
 /**
  * Madoyomi's version and its changelog, which a click on the version opens (VersionButton, ChangelogDialog). It also
  * tells an update from any other start: once after one, the notification with the new features opens (NewFeatures), or,
- * in 1.0.0, the dialog with the notice about the new design.
+ * coming from the old design, the dialog with the notice about the new one.
  */
 export const useChangelogStore = defineStore("changelog", () => {
   /** Null in a plain browser (`pnpm dev`), and until the shell has answered. */
@@ -49,7 +53,7 @@ export const useChangelogStore = defineStore("changelog", () => {
   const open = ref(false);
   /** Whether the dialog opened by itself, after an update. */
   const updated = ref(false);
-  /** Whether the dialog has the notice about the new design: in 1.0.0 only, after an update from before it. */
+  /** Whether the dialog has the notice about the new design: until Madoyomi closes, after an update from before it. */
   const newDesign = ref(false);
 
   const all = changelogReleases(changelog);
@@ -65,15 +69,16 @@ export const useChangelogStore = defineStore("changelog", () => {
     const now = version.value;
     if (!now) return;
     const previous = await lastVersion();
-    if (now === NEW_DESIGN_VERSION) {
-      newDesign.value =
-        (previous !== null && isNewer(now, previous)) || kept(FROM_OLD_DESIGN_KEY) === "true";
+    try {
+      localStorage.setItem(LAST_VERSION_KEY, now);
+    } catch {
+      // storage full or disabled: without the mark, What's new would come back at every start
+      return;
     }
-    // storage full or disabled: without the mark, What's new would come back at every start
-    if (!remember()) return;
     const isUpdate =
       previous !== null && isNewer(now, previous) && all.some((r) => r.version === now);
-    if (isUpdate && newDesign.value) {
+    newDesign.value = isUpdate && isNewer(NEW_DESIGN_VERSION, previous);
+    if (newDesign.value) {
       updated.value = true;
       open.value = true;
     }
@@ -82,32 +87,10 @@ export const useChangelogStore = defineStore("changelog", () => {
     );
   }
 
-  /** Keeps the version that runs, and whether the notice about the new design shows. False when it can't. */
-  function remember() {
-    try {
-      if (version.value) localStorage.setItem(LAST_VERSION_KEY, version.value);
-      if (newDesign.value) localStorage.setItem(FROM_OLD_DESIGN_KEY, "true");
-      else localStorage.removeItem(FROM_OLD_DESIGN_KEY);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  /** Before going back to a version that doesn't know the marks. */
-  function forget() {
-    try {
-      localStorage.removeItem(LAST_VERSION_KEY);
-      localStorage.removeItem(FROM_OLD_DESIGN_KEY);
-    } catch {
-      // storage disabled: there are none
-    }
-  }
-
   function show() {
     updated.value = false;
     open.value = true;
   }
 
-  return { version, open, updated, newDesign, releases, start, show, remember, forget };
+  return { version, open, updated, newDesign, releases, start, show };
 });

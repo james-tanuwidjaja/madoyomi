@@ -552,6 +552,18 @@ export const shots = [
     },
   },
   {
+    name: "go-back",
+    path: "/settings#settings-general",
+    viewport: TALL,
+    storage: anime,
+    ready: "[data-testid=old-design-row]",
+    element: "[data-testid=go-back-dialog]",
+    setup: async (page) => {
+      await page.locator("[data-testid=old-design-row] [data-action=ask-go-back]").click();
+      await page.locator("[data-testid=go-back-dialog]").waitFor();
+    },
+  },
+  {
     name: "new-design-notice",
     path: "/library",
     storage: { ...anime, "madoyomi.lastVersion": "0.6.0" },

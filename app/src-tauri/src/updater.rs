@@ -14,7 +14,7 @@
 //!   backend is stopped the way the app's exit does (stdin closed: the server's shutdown quits mpv and leaves the
 //!   running downloads to be queued again at its next start; killed after its grace), and only then the installer
 //!   is started. On Windows the plugin exits the app once the installer runs; the installer starts the new version.
-//! - Going back to the old design ([`go_back_to_old_design`]), only in 1.0.0: the same install, from 0.6.0's own
+//! - Going back to the old design ([`go_back_to_old_design`]), from any version: the same install, from 0.6.0's own
 //!   release instead of the newest one. The version is fixed here, and the signature check is the same.
 
 use crate::background;
@@ -35,9 +35,7 @@ pub const PROGRESS_EVENT: &str = "app-update-progress";
 /// Where an MSI install (or anyone) gets the new version by hand.
 pub const RELEASES_URL: &str = "https://github.com/james-tanuwidjaja/madoyomi/releases/latest";
 const SETTINGS_FILE: &str = "app-update.json";
-/// The version that brought the new design, the only one that can go back.
-const NEW_DESIGN_VERSION: &str = "1.0.0";
-/// The last version with the old design. Its release has to stay up with its files.
+/// The last version with the old design. Its release has to stay up with its files (RELEASING.md).
 const OLD_DESIGN_VERSION: &str = "0.6.0";
 const OLD_DESIGN_FEED: &str =
     "https://github.com/james-tanuwidjaja/madoyomi/releases/download/v0.6.0/latest.json";
@@ -379,7 +377,7 @@ pub async fn check_app_update(
 struct RealInstall<'a> {
     app: &'a AppHandle,
     update: Update,
-    /// A version to skip once the installer starts: 1.0.0, so 0.6.0 doesn't offer it again at its next start.
+    /// A version to skip once the installer starts: this one, so 0.6.0 doesn't offer it again at its next start.
     skip: Option<String>,
 }
 
@@ -516,13 +514,8 @@ async fn install(
     })
 }
 
-/// Whether `version`, installed as `install`, can go back to the old design by itself.
-pub fn can_go_back(version: &str, install: InstallKind) -> bool {
-    version == NEW_DESIGN_VERSION && install == InstallKind::Nsis
-}
-
-/// Installs 0.6.0 over 1.0.0 (only on the NSIS install). The data stays: 0.6.0 reads all of it. Returns only when it
-/// failed.
+/// Installs 0.6.0 over this version (only on the NSIS install). The data stays: 0.6.0 reads all of it. Returns only
+/// when it failed.
 #[tauri::command]
 pub async fn go_back_to_old_design(
     app: AppHandle,
@@ -530,7 +523,7 @@ pub async fn go_back_to_old_design(
     updates: tauri::State<'_, AppUpdates>,
 ) -> Result<(), InstallError> {
     let current = current_version(&app);
-    if !can_go_back(&current, InstallKind::current()) {
+    if InstallKind::current() != InstallKind::Nsis {
         return Err(InstallError::new(format!(
             "This copy of Madoyomi can't go back to {OLD_DESIGN_VERSION} by itself."
         )));
@@ -613,12 +606,8 @@ mod tests {
     }
 
     #[test]
-    fn only_an_nsis_install_of_1_0_0_goes_back() {
-        assert!(can_go_back("1.0.0", InstallKind::Nsis));
-        assert!(!can_go_back("1.0.1", InstallKind::Nsis));
-        assert!(!can_go_back("0.6.0", InstallKind::Nsis));
-        assert!(!can_go_back("1.0.0", InstallKind::Msi));
-        assert!(!can_go_back("1.0.0", InstallKind::None));
+    fn the_old_design_is_0_6_0() {
+        assert_eq!(OLD_DESIGN_VERSION, "0.6.0");
         assert!(OLD_DESIGN_FEED.contains(&format!("/v{OLD_DESIGN_VERSION}/")));
     }
 

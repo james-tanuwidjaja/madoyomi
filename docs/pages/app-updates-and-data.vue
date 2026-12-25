@@ -13,9 +13,8 @@
   </p>
   <Shot src="/screenshots/changelog.png" alt="What's new in Madoyomi, over the library" />
   <p>
-    In 1.0.0 the list also tells you about
-    <RouterLink to="/guide/new-design">the new design</RouterLink>, and lets you
-    <RouterLink to="/guide/new-design#go-back">go back to 0.6.0</RouterLink>.
+    Prefer the old design? See
+    <RouterLink to="/guide/new-design#go-back">Go back to 0.6.0</RouterLink>.
   </p>
   <Heading id="new-features" :level="3">New features after an update <Unreleased /></Heading>
   <p>
@@ -59,7 +58,7 @@
   </Steps>
   <Shot
     src="/screenshots/settings-general.png"
-    alt="Settings &rarr; General, with the theme, the colour themes, your own themes, Keep running in the background, Start with Windows and Check for app updates"
+    alt="Settings &rarr; General, with the theme, the colour themes, your own themes, Keep running in the background, Start with Windows, Check for app updates and New design"
   />
   <Shot src="/screenshots/app-update.png" alt="The dialog for a new version" />
   <p>Updates are signed: Madoyomi installs one only if its signature checks out.</p>

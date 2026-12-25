@@ -14,6 +14,8 @@ While pull requests come in, each change a user would notice gets a line under *
 - The videos in your folders (Settings → Local videos) are now in your library by themselves, in their own Local videos tab. New ones are added when you open the Library, and titles whose files you deleted leave. A title you remove stays out. To keep a folder out, turn off Show in library under it.
 - Taking a folder off Settings → Local videos now also takes its titles out of your library. Your progress is kept in case you add it again.
 - Backups leave your local videos out, so they stay small. To keep their watch progress in backups too, turn on Settings → Backup → Include local videos.
+- You can go back to 0.6.0, the last version with the old design, at any time and on every install: Settings → General → New design. It asks first and says what to know. 0.6.0 won't get new features or fixes. Next to it you can tell us what you don't like about the new design, in a discussion on GitHub.
+- Restoring a backup with Replace no longer fails when you have opened a manga without adding it to your library.
 
 ## 1.0.1
 

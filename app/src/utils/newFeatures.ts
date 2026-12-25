@@ -21,6 +21,12 @@ export interface NewFeature {
  */
 export const NEW_FEATURES = [
   {
+    id: "old-design",
+    title: "Go back to the old design",
+    text: "Every version can go back to 0.6.0, and you can tell us what you don't like.",
+    to: "/settings#settings-general",
+  },
+  {
     id: "local-videos-library",
     title: "Your own videos in the library",
     text: "The videos in your folders are in the library by themselves, in their own tab.",

@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from "reka-ui";
 import { useAppUpdateStore } from "../stores/appUpdate";
-import { useChangelogStore } from "../stores/changelog";
+import { NEW_DESIGN_VERSION, useChangelogStore } from "../stores/changelog";
 import { releaseUrl } from "../utils/changelog";
 import { openExternal } from "../utils/openExternal";
 import NewDesignNotice from "./NewDesignNotice.vue";
@@ -18,8 +18,8 @@ import ReleaseNotes from "./ReleaseNotes.vue";
 
 /**
  * Madoyomi's changelog: the version in use first, the earlier ones below it. It opens from the version
- * (VersionButton) and the notification after an update (NewFeatures), and by itself once after the update to 1.0.0. The
- * update dialog comes first when both want to show.
+ * (VersionButton) and the notification after an update (NewFeatures), and by itself once after an update from the old
+ * design. The update dialog comes first when both want to show.
  */
 const changelog = useChangelogStore();
 const updates = useAppUpdateStore();
@@ -78,7 +78,7 @@ const url = computed(() => changelog.version && releaseUrl(changelog.version));
             </h3>
             <ReleaseNotes
               :notes="release.notes"
-              :skip-intro="changelog.newDesign && release.version === changelog.version"
+              :skip-intro="changelog.newDesign && release.version === NEW_DESIGN_VERSION"
             />
           </section>
         </div>

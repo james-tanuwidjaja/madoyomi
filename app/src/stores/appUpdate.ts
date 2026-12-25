@@ -140,7 +140,7 @@ export const useAppUpdateStore = defineStore("appUpdate", () => {
     if (available.value?.canInstall) await run("install_app_update");
   }
 
-  /** Installs 0.6.0 in place of 1.0.0 (NewDesignNotice). On success the app exits and 0.6.0 starts. */
+  /** Installs 0.6.0 in place of this version (GoBackQuestion). On success the app exits and 0.6.0 starts. */
   async function goBack() {
     await run("go_back_to_old_design");
   }

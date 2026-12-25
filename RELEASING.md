@@ -65,6 +65,10 @@ A run takes about 26–31 minutes with warm caches (0.1.0 and 0.1.1). A private 
 - **In a published release:** never replace its files. Installed copies may already have it, and the signature ties the version to the file. Release X.Y.(Z+1) instead.
 - **A failed run:** the job's summary has the server's test counts; on failure the test reports are kept as the run's artifact (`test-reports`, 7 days). `server/` flakes seen before: `LooperTest`, and `CefTest` after a leaked proxy (rerun the job).
 
+### Keep 0.6.0's release
+
+**Never delete the 0.6.0 release, its tag or its files, and never make it a draft again.** Every version can go back to 0.6.0, the last one with the old design: a setup.exe install downloads its `latest.json` and `Madoyomi_0.6.0_x64-setup.exe` from that release and checks the signature, and an MSI install opens the release's page. The version is fixed in `app/src-tauri/src/updater.rs` (`OLD_DESIGN_VERSION`). It stays until the maintainer says the option is no longer needed. It is signed with today's key: after a [key rotation](#the-updaters-key), versions with the new key can't install it by themselves any more.
+
 ### Known issues
 
 - **0.1.0 and 0.1.1's MSI after the per-user (NSIS) installer** (fixed in 0.1.2): Tauri's MSI reused the install folder recorded in `HKCU\Software\Madoyomi contributors\Madoyomi`, which the NSIS installer writes and its uninstall keeps, so on a PC that had the NSIS install those MSIs went into `%LOCALAPPDATA%\Madoyomi`. Since 0.1.2 `app/src-tauri/installer/msi-folder.wxs` keeps the MSI in Program Files (an earlier MSI install keeps its own folder) and refuses while the per-user copy is installed; `tools/check-release.ps1` checks both in the MSI's tables.

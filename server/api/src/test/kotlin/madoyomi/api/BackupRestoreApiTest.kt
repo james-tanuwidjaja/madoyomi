@@ -697,6 +697,8 @@ class BackupRestoreApiTest : AnimeApiTest() {
         episode(s2, position = 900, total = 1420, lastSeen = 1_700_009_999)
         val extraManga = mangaRow("Extra")
         inMangaLibrary(extraManga, 1_700_009_100)
+        // opened, but never added to the library: a Replace stopped at it
+        mangaRow("Opened")
 
         val merged = restore(name, mode = "MERGE")
         assertEquals(RestoreState.SUCCESS, merged.state, "problems: ${merged.problems}")
