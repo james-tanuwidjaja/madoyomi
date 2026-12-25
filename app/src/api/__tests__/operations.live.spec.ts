@@ -515,9 +515,10 @@ describe.skipIf(!baseUrl || !token)("operations against the live server", () => 
     };
     const read = async () =>
       (await client.gql<Meta>(operations.MANGA_READER_META_QUERY, { id: mangaId })).manga;
+    // the ones set here: the reader also keeps the shape of the pages it saw (madoyomi.reader.shape)
     const ours = (m: Meta["manga"]) =>
       m.meta
-        .filter((x) => x.key.startsWith("madoyomi.reader."))
+        .filter((x) => ["madoyomi.reader.mode", "madoyomi.reader.direction"].includes(x.key))
         .sort((a, b) => (a.key < b.key ? -1 : 1));
 
     const before = await read();

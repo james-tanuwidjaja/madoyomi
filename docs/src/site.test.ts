@@ -12,15 +12,15 @@ describe("vueSections", () => {
     "<template>",
     "  <p>Intro with <Ui>Add</Ui>, <code>%APPDATA%</code> &amp; &rarr; {{ version }}.</p>",
     '  <Heading id="1-download" step="1">Download</Heading>',
-    "  <Steps><Step>Click <Ui>More info</Ui>.</Step><Step>Then (<code>x.exe</code>).</Step></Steps>",
+    "  <Steps><Step>Click <Ui>More info</Ui> <Unreleased />.</Step><Step>Then (<code>x.exe</code>).</Step></Steps>",
     '  <Heading id="keys" :level="3"',
-    "    >Keys &amp; more</Heading",
+    "    >Keys &amp; more <Unreleased /></Heading",
     "  >",
     "  <table><tr><td>a</td><td>b</td></tr></table>",
     "</template>",
   ].join("\n");
 
-  it("splits a page at each <Heading>, with its id, level and text", () => {
+  it("splits a page at each <Heading>, with its id, level and text, without <Unreleased> tags", () => {
     assert.deepEqual(vueSections("Install", "/guide/install", sfc), [
       {
         page: "Install",

@@ -25,6 +25,11 @@ export const CHANGELOG_INTRO =
 /** Shown under **Unreleased** when it has lines: they're merged, but not in a version you can download yet. */
 export const UNRELEASED_NOTE = "_Not released yet: these changes come with the next version._";
 
+/** Whether CHANGELOG.md's **Unreleased** has lines: what is merged but not in a version yet. */
+export function hasUnreleased(source: string): boolean {
+  return changelogForSite(source).includes(UNRELEASED_NOTE);
+}
+
 /**
  * CHANGELOG.md as the Changelog page shows it: its title, the site's intro instead of the notes for contributors, then
  * every version. **Unreleased** is left out while it's empty, and marked as not released when it isn't.

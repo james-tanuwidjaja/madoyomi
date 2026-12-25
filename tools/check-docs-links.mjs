@@ -15,6 +15,7 @@
 // - Moved sections (movedAnchors in pages.ts) point to anchors that exist, and are gone from the old page.
 // - The Roadmap and Changelog pages render ../ROADMAP.md and ../CHANGELOG.md, so their URLs go through the same checks,
 //   and their relative links (to files in the repo, which the site sends to GitHub) must name files that exist.
+// - <Unreleased /> tags only while CHANGELOG.md's Unreleased has lines: a release empties it, and takes the tags out.
 // - Images only as PNGs in public/screenshots/, each under MAX_PNG_BYTES.
 //
 //   node tools/check-docs-links.mjs [docs-dir]     exit code 1 and one line per problem when something is wrong
@@ -24,7 +25,7 @@ import { dirname, extname, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { slugify } from "../docs/src/slug.ts";
 import { idsOf, templateOf } from "../docs/src/extract.ts";
-import { forSite } from "../docs/src/repo-docs.ts";
+import { forSite, hasUnreleased } from "../docs/src/repo-docs.ts";
 import * as sitePages from "../docs/src/pages.ts";
 
 export const PLACEHOLDER_REPO = "https://example.com/index.min.json";
@@ -243,6 +244,7 @@ export function checkDocs(docsDir, site = sitePages, repoDir = join(docsDir, "..
   // The site's pages: path -> anchors, and docs/pages/<name>.vue -> path
   const anchors = new Map();
   const pathOfFile = new Map();
+  let unreleased = true;
   const listed = [
     { path: site.home.path, file: site.home.file },
     { path: null, file: site.notFound.file },
@@ -269,6 +271,7 @@ export function checkDocs(docsDir, site = sitePages, repoDir = join(docsDir, "..
         ...checkRepoDoc(page.file, text, (target) => safeExists(join(repoDir, target))),
       );
       anchors.set(page.path, anchorsOf(forSite(page.file, text)));
+      if (page.file === "CHANGELOG.md") unreleased = hasUnreleased(text);
     }
   }
   if (safeExists(pagesDir) || statSafe(pagesDir)) {
@@ -333,6 +336,12 @@ export function checkDocs(docsDir, site = sitePages, repoDir = join(docsDir, "..
     const isPage = name.startsWith("pages/");
     if (ext !== ".vue" || !(isPage || name.startsWith("src/"))) continue;
     for (const { line, message } of vueProblems(text, isPage)) report(file, line, message);
+    if (isPage && !unreleased) {
+      text.split(/\r?\n/).forEach((line, i) => {
+        if (/<Unreleased\b/.test(line))
+          report(file, i + 1, "<Unreleased> with nothing under ## Unreleased in CHANGELOG.md");
+      });
+    }
     const self = isPage ? pathOfFile.get(name) : undefined;
     for (const { target, image, line } of extractSiteLinks(text)) {
       if (image && !/^\/screenshots\/[^/]+\.png$/.test(target)) {

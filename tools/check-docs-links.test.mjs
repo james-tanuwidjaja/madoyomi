@@ -356,6 +356,20 @@ describe("checkDocs", () => {
     ]);
   });
 
+  it("allows <Unreleased> only while CHANGELOG.md's Unreleased has lines", () => {
+    const page = {
+      "pages/faq.vue": vue(
+        '<Heading id="is-it-free">Is it free? <Unreleased /></Heading>\n<p>Yes.</p>\n<p>New <Unreleased /></p>',
+      ),
+    };
+    assert.deepEqual(check(page), [
+      "docs/pages/faq.vue:2: <Unreleased> with nothing under ## Unreleased in CHANGELOG.md",
+      "docs/pages/faq.vue:4: <Unreleased> with nothing under ## Unreleased in CHANGELOG.md",
+    ]);
+    const changelog = "# Changelog\n\n## Unreleased\n\n- New.\n\n## 0.5.1\n\n- A fix.\n";
+    assert.deepEqual(check(page, { "CHANGELOG.md": changelog }), []);
+  });
+
   it("finds nothing wrong in the real user guide", () => {
     const real = fileURLToPath(new URL("../docs/", import.meta.url));
     assert.deepEqual(checkDocs(real), []);

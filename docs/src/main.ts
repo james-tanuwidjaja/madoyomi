@@ -10,6 +10,7 @@ import Shot from "./components/Shot.vue";
 import Step from "./components/Step.vue";
 import Steps from "./components/Steps.vue";
 import Ui from "./components/Ui.vue";
+import Unreleased from "./components/Unreleased.vue";
 import "../../app/src/styles/tokens.css";
 import "./site.css";
 
@@ -25,4 +26,5 @@ createApp(App)
   .component("Step", Step)
   .component("Steps", Steps)
   .component("Ui", Ui)
+  .component("Unreleased", Unreleased)
   .mount("#app");

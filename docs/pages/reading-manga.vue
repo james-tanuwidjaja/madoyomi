@@ -86,7 +86,8 @@
     Madoyomi detects it as a webtoon, in the mode for webtoons (Long Strip (Webtoon) at first). You
     can change both modes in the
     <RouterLink to="/guide/reading-manga#reader-settings">reader's settings</RouterLink>.
-    <Ui>Webtoon detection</Ui> there says how webtoons are told from manga:
+    <Ui>Webtoon detection</Ui> there says how webtoons are told from manga <Unreleased />. In 1.0.1
+    it's the switch <Ui>Detect webtoons automatically</Ui>, which works like <Ui>Basic</Ui>.
   </p>
   <ul>
     <li>
@@ -235,7 +236,7 @@
     </li>
     <li>
       <Ui>All manga</Ui>: the <RouterLink to="#two-looks">Look of the reader</RouterLink>,
-      <Ui>Webtoon detection</Ui>, the <Ui>Reading mode for manga</Ui> and the
+      <Ui>Webtoon detection</Ui> <Unreleased />, the <Ui>Reading mode for manga</Ui> and the
       <Ui>Reading mode for webtoons</Ui>, the default direction, <Ui>Page fit</Ui> (fit screen,
       width or height, or original size), <Ui>Strip width</Ui> for the Long Strip modes, the
       <Ui>Background</Ui> around the pages, how many <Ui>Pages to preload</Ui>, and the
