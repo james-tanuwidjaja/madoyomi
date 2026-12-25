@@ -8,6 +8,7 @@ import type Shot from "./components/Shot.vue";
 import type Step from "./components/Step.vue";
 import type Steps from "./components/Steps.vue";
 import type Ui from "./components/Ui.vue";
+import type Unreleased from "./components/Unreleased.vue";
 
 declare module "vue" {
   export interface GlobalComponents {
@@ -20,6 +21,7 @@ declare module "vue" {
     Step: typeof Step;
     Steps: typeof Steps;
     Ui: typeof Ui;
+    Unreleased: typeof Unreleased;
   }
 }
 

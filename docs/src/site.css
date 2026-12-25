@@ -629,6 +629,22 @@ a {
   font-weight: var(--font-weight-semibold);
 }
 
+/* <Unreleased>: in the text or in a heading, the same size in both */
+.unreleased {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-family: var(--font-family);
+  font-size: 12px;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0;
+  line-height: 20px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
 /* a numbered step heading on the getting-started pages; what is under it lines up with its text */
 .prose .step-heading .header-anchor {
   display: flex;

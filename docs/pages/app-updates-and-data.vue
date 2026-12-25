@@ -17,7 +17,7 @@
     <RouterLink to="/guide/new-design">the new design</RouterLink>, and lets you
     <RouterLink to="/guide/new-design#go-back">go back to 0.6.0</RouterLink>.
   </p>
-  <Heading id="new-features" :level="3">New features after an update</Heading>
+  <Heading id="new-features" :level="3">New features after an update <Unreleased /></Heading>
   <p>
     After an update, a notification in the corner lists the new features. Click one, and Madoyomi
     closes the notification and takes you to it: its setting lights up for a moment.
@@ -153,7 +153,9 @@
     Your themes stay on this PC and aren't part of a
     <RouterLink to="/guide/backups">backup</RouterLink>, so copy the code of any you want to keep.
   </p>
-  <Heading id="keep-running-in-the-background">Keep running in the background</Heading>
+  <Heading id="keep-running-in-the-background"
+    >Keep running in the background <Unreleased
+  /></Heading>
   <p>
     Madoyomi can stay open when you close its window, so downloads and
     <RouterLink to="/guide/updates-and-history#on-a-schedule"
@@ -182,7 +184,7 @@
       window plays on.
     </li>
   </ul>
-  <Heading id="start-with-windows">Start with Windows</Heading>
+  <Heading id="start-with-windows">Start with Windows <Unreleased /></Heading>
   <p>
     Turn on <Ui>Start with Windows</Ui> under <Ui>Settings &rarr; General</Ui>, and Madoyomi opens
     in the system tray when you sign in, without its window. Click its icon there to open it.

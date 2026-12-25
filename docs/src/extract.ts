@@ -65,12 +65,13 @@ export function idsOf(template: string): Set<string> {
 const BLOCK =
   /^\/?(p|li|ul|ol|div|section|table|thead|tbody|tr|td|th|br|h[1-6]|figure|aside|Steps|Step|Shot|Callout|Heading|NextStep|template)\b/;
 
-/** Template HTML to plain text: no tags, comments or interpolations, entities decoded. */
+/** Template HTML to plain text: no tags, comments or interpolations, entities decoded. An <Unreleased> tag leaves no gap. */
 export function plainText(html: string): string {
   return decodeEntities(
     html
       .replace(/<!--[\s\S]*?-->/g, " ")
       .replace(/\{\{[\s\S]*?\}\}/g, " ")
+      .replace(/\s*<Unreleased\b[^>]*>/g, "")
       .replace(/<([^>]+)>/g, (_, tag: string) => (BLOCK.test(tag) ? " " : "")),
   )
     .replace(/\s+/g, " ")

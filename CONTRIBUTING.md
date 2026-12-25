@@ -238,7 +238,7 @@ The user guide at https://james-tanuwidjaja.github.io/madoyomi/ is built from `d
 |---|---|
 | `pnpm dev` | The site at http://localhost:5180, with hot reload |
 | `pnpm build` | Type-check and build the site into `dist-docs/` at the repo root (gitignored). `DOCS_BASE=/madoyomi/` builds it for GitHub Pages, as CI does; `pnpm preview` serves the build |
-| `pnpm check-links` | `tools/check-docs-links.mjs`: every page in `src/pages.ts` has its file and every file in `pages/` is listed; every link, anchor and screenshot in the pages and components resolves (and the links in `ROADMAP.md` and `CHANGELOG.md`); moved sections point to anchors that exist; external links are on its allowlist; download links only go to the latest release page (never a release file); the only repo URL is the placeholder `https://example.com/index.min.json`; screenshots are PNGs under 300 KB |
+| `pnpm check-links` | `tools/check-docs-links.mjs`: every page in `src/pages.ts` has its file and every file in `pages/` is listed; every link, anchor and screenshot in the pages and components resolves (and the links in `ROADMAP.md` and `CHANGELOG.md`); moved sections point to anchors that exist; external links are on its allowlist; download links only go to the latest release page (never a release file); `<Unreleased />` is used only while `CHANGELOG.md` has lines under **Unreleased**; the only repo URL is the placeholder `https://example.com/index.min.json`; screenshots are PNGs under 300 KB |
 | `pnpm test` | The link check's tests, and those of the site's build-time helpers (`src/site.test.ts`) |
 | `pnpm typecheck` / `pnpm format:check` | `vue-tsc` / Prettier |
 | `pnpm screenshots [names]` | Recapture the screenshots (all, or the named ones) into `public/screenshots/`: starts the app's UI (`app/`, port 1430) against a fake backend with made-up data (`screenshots/mock-server.mjs`, port 4567) and shoots it with Playwright in Edge (`DOCS_BROWSER` points at another Chromium). Needs `pnpm install` in `app/` too. `pnpm mock` runs the fake backend alone. To look at the app another way without touching the guide's pictures, set `DOCS_SHOTS_DIR` to another folder, with `DOCS_THEME` (`light`), `DOCS_COLOR` (a colour theme's id) or `DOCS_SIZE` (`960x600`) |
@@ -255,6 +255,7 @@ Pages use these components (registered globally in `docs/src/main.ts`, in `docs/
 | `<Compare>` | Two `<Shot>`s beside each other, such as before and after |
 | `<Callout type="note\|tip\|warning" [title="..."]>` | A note, tip or warning |
 | `<Ui>` | The name of a button, menu or setting, as the app writes it |
+| `<Unreleased />` | A tag on what is merged but not in a release yet: in a `<Heading>` after its text, or after a sentence. Where the released version works differently, say how beside it. The release takes the tags out ([RELEASING.md](RELEASING.md)) |
 | `<RouterLink to="/guide/<slug>#anchor">` | A link to another page (a plain `href="/..."` would miss the site's base) |
 | `<ExtLink href="https://...">` | A link off the site, in a new tab (on the link check's allowlist) |
 | `<NextStep to="/guide/<slug>">` | "Next:" at the end of a page: a card with the page's title and the text inside it |
