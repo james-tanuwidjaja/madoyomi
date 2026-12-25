@@ -36,7 +36,7 @@
   </Steps>
   <Shot
     src="/screenshots/settings-general.png"
-    alt="Settings &rarr; General, with the theme, the colour themes, your own themes and Check for app updates"
+    alt="Settings &rarr; General, with the theme, the colour themes, your own themes, Keep running in the background and Check for app updates"
   />
   <Shot src="/screenshots/app-update.png" alt="The dialog for a new version" />
   <p>Updates are signed: Madoyomi installs one only if its signature checks out.</p>
@@ -130,6 +130,35 @@
     Your themes stay on this PC and aren't part of a
     <RouterLink to="/guide/backups">backup</RouterLink>, so copy the code of any you want to keep.
   </p>
+  <Heading id="keep-running-in-the-background">Keep running in the background</Heading>
+  <p>
+    Madoyomi can stay open when you close its window, so downloads and
+    <RouterLink to="/guide/updates-and-history#on-a-schedule"
+      >checks for new episodes and chapters</RouterLink
+    >
+    go on. The first time you close the window, it asks: <Ui>Quit</Ui>, or
+    <Ui>Keep running in the background</Ui>. It remembers your choice.
+  </p>
+  <Shot
+    src="/screenshots/close-question.png"
+    alt="The question when you close the window for the first time"
+  />
+  <ul>
+    <li>
+      To change it later, use <Ui>Keep running in the background</Ui> under
+      <Ui>Settings &rarr; General</Ui>.
+    </li>
+    <li>
+      While it runs in the background, its icon is in the system tray, by the clock. Windows may
+      keep it behind the <Ui>^</Ui> arrow there. Click the icon to open the window again, or
+      right-click it and choose <Ui>Quit Madoyomi</Ui>. Opening Madoyomi from the Start menu also
+      brings the window back.
+    </li>
+    <li>
+      An episode playing in the Madoyomi window pauses when you close it. One in a separate mpv
+      window plays on.
+    </li>
+  </ul>
   <Heading id="where-your-data-lives">Where your data lives</Heading>
   <p>
     Your library, settings, extensions, backups, logs and downloads are in

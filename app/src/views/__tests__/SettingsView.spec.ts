@@ -1025,9 +1025,11 @@ describe("SettingsView: app updates", () => {
   };
   let checkOnStart: boolean;
   let check: () => Promise<unknown>;
+  let trayError: string | null;
 
   beforeEach(() => {
     checkOnStart = false;
+    trayError = null;
     check = async () => ({ result: "upToDate", currentVersion: "0.1.0" });
     shell.invoke.mockImplementation(async (cmd: string, args?: Record<string, unknown>) => {
       if (cmd === "get_app_update_settings") return { ...appSettings, checkOnStart };
@@ -1036,11 +1038,32 @@ describe("SettingsView: app updates", () => {
         return { ...appSettings, checkOnStart };
       }
       if (cmd === "check_app_update") return check();
+      if (cmd === "get_background_settings") return { keepRunning: false };
+      if (cmd === "set_keep_running") {
+        if (trayError) throw new Error(trayError);
+        return { keepRunning: args?.on === true };
+      }
       return undefined;
     });
   });
 
   const appSwitch = () => wrapper.find("[data-testid='app-update-switch']");
+
+  it("keeps Madoyomi running in the background, off by default, and says why when it can't", async () => {
+    await mountSettings();
+    const keep = () => wrapper.find("[data-testid='keep-running-switch']");
+    expect(keep().attributes("data-state")).toBe("unchecked");
+    await keep().trigger("click");
+    await flushPromises();
+    expect(shell.invoke).toHaveBeenCalledWith("set_keep_running", { on: true });
+    expect(keep().attributes("data-state")).toBe("checked");
+
+    trayError = "Windows gave no tray icon: x";
+    await keep().trigger("click");
+    await flushPromises();
+    expect(keep().attributes("data-state")).toBe("checked");
+    expect(wrapper.find("#settings-general ~ .card [role='alert']").text()).toBe(trayError);
+  });
 
   it("shows the check off by default under General, and turns it on", async () => {
     await mountSettings();

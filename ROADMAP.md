@@ -6,7 +6,6 @@ Ideas and requests are welcome as [feature requests](https://github.com/james-ta
 
 ## Next
 
-- **Keep running in the background**: close the window to the system tray, so checks for new episodes and chapters and downloads go on.
 - **Start with Windows**: open Madoyomi in the background when you sign in to Windows.
 
 ## Exploring

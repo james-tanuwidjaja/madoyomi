@@ -1166,22 +1166,27 @@ fn env_path(name: &str) -> Option<PathBuf> {
     Some(std::path::absolute(&path).unwrap_or(path))
 }
 
-/// `--data-dir <path>` on the command line, else `MADOYOMI_DATA_DIR`, else `%APPDATA%\Madoyomi` (the server's own
-/// default), else Tauri's app data dir. The argument survives the updater's restart, which passes
-/// the app's arguments on but starts it with the user's own environment.
+/// The data dir: [`known_data_dir`], else Tauri's app data dir.
 fn resolve_data_dir(app: &AppHandle) -> PathBuf {
+    known_data_dir().unwrap_or_else(|| {
+        app.path()
+            .app_data_dir()
+            .unwrap_or_else(|_| PathBuf::from("Madoyomi"))
+    })
+}
+
+/// `--data-dir <path>` on the command line, else `MADOYOMI_DATA_DIR`, else `%APPDATA%\Madoyomi` (the server's own
+/// default). The argument survives the updater's restart, which passes the app's arguments on but starts it with the
+/// user's own environment.
+pub(crate) fn known_data_dir() -> Option<PathBuf> {
     if let Some(dir) = data_dir_arg(std::env::args_os().skip(1)) {
-        return std::path::absolute(&dir).unwrap_or(dir);
+        return Some(std::path::absolute(&dir).unwrap_or(dir));
     }
-    if let Some(dir) = env_path("MADOYOMI_DATA_DIR") {
-        return dir;
-    }
-    if let Some(appdata) = std::env::var_os("APPDATA").filter(|v| !v.is_empty()) {
-        return PathBuf::from(appdata).join("Madoyomi");
-    }
-    app.path()
-        .app_data_dir()
-        .unwrap_or_else(|_| PathBuf::from("Madoyomi"))
+    env_path("MADOYOMI_DATA_DIR").or_else(|| {
+        std::env::var_os("APPDATA")
+            .filter(|v| !v.is_empty())
+            .map(|appdata| PathBuf::from(appdata).join("Madoyomi"))
+    })
 }
 
 /// The path after `--data-dir` (or in `--data-dir=<path>`); the last one wins, an empty one counts as none.

@@ -27,9 +27,12 @@
     <li>
       <Ui>Check for new episodes and chapters</Ui>: <Ui>Off</Ui> (the default), or at fixed times by
       your PC's clock while Madoyomi runs. Every 6 hours is midnight, 6 AM, noon and 6 PM; every 12
-      hours is midnight and noon; every 24 hours is midnight. If one or more of these times passed
-      while Madoyomi was closed or the PC was asleep, it checks once, about a minute after it's
-      back.
+      hours is midnight and noon; every 24 hours is midnight. Madoyomi can
+      <RouterLink to="/guide/app-updates-and-data#keep-running-in-the-background"
+        >keep running in the background</RouterLink
+      >
+      for this. If one or more of these times passed while Madoyomi was closed or the PC was asleep,
+      it checks once, about a minute after it's back.
     </li>
     <li>
       <Ui>Check when Madoyomi opens</Ui>: one check about a minute after you open it, with the

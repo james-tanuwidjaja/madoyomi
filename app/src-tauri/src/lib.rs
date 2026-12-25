@@ -1,13 +1,22 @@
+mod background;
 mod diagnostics;
+mod instance;
+mod settings_file;
 mod sidecar;
 mod site_check;
 mod updater;
 mod video_host;
 
+use std::sync::Arc;
 use tauri::{Manager, RunEvent, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Before anything else starts: opened again, Madoyomi shows the window of the one that runs (src/instance.rs).
+    let instance = match instance::claim(sidecar::known_data_dir().as_deref()) {
+        instance::Claim::First(instance) => instance,
+        instance::Claim::AlreadyRunning => return,
+    };
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
@@ -16,6 +25,8 @@ pub fn run() {
         // The app's own updates (src/updater.rs), driven from Rust; the feed and the key in tauri.conf.json.
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updater::AppUpdates::new())
+        .manage(background::Background::default())
+        .manage(instance)
         .setup(|app| {
             // The video window mpv draws into when episodes play in the Madoyomi window (src/video_host.rs): made
             // before the backend starts, which gets its handle, and kept at the window's size.
@@ -44,6 +55,19 @@ pub fn run() {
             // Start the JVM backend right away. The UI follows it through the `backend-status` event and
             // `get_backend_status`, and gets `{ baseUrl, token }` from `get_backend_info` once it is healthy.
             app.manage(sidecar::Backend::start(app.handle(), video_wid));
+            // Closing the window may keep Madoyomi running in the tray (src/background.rs).
+            background::start(app.handle());
+            if let Some(main) = app.get_webview_window("main") {
+                let handle = app.handle().clone();
+                main.on_window_event(move |event| {
+                    if let WindowEvent::CloseRequested { api, .. } = event {
+                        background::close_requested(&handle, api);
+                    }
+                });
+            }
+            let handle = app.handle().clone();
+            app.state::<Arc<instance::Instance>>()
+                .listen(move || background::show(&handle));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -53,6 +77,9 @@ pub fn run() {
             sidecar::restart_backend,
             sidecar::open_backend_logs,
             sidecar::log_from_ui,
+            background::get_background_settings,
+            background::set_keep_running,
+            background::answer_close,
             diagnostics::export_logs,
             diagnostics::pick_folder,
             site_check::open_site_check,
@@ -70,6 +97,9 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
+            if let RunEvent::ExitRequested { .. } | RunEvent::Exit = event {
+                app.state::<Arc<instance::Instance>>().closing();
+            }
             if let RunEvent::Exit = event {
                 // Normal shutdown: the backend closes its database. Crashes are covered by the Windows job object.
                 app.state::<sidecar::Backend>().stop();

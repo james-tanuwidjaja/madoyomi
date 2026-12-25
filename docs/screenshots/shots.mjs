@@ -508,6 +508,15 @@ export const shots = [
     setup: (page) => page.getByText("Madoyomi 1.1.0 is out").waitFor(),
   },
   {
+    name: "close-question",
+    path: "/library",
+    storage: anime,
+    setup: async (page) => {
+      await page.evaluate(() => window.__shellEvent("close-asked"));
+      await page.locator("[data-testid=close-dialog]").waitFor();
+    },
+  },
+  {
     name: "changelog",
     path: "/library",
     storage: anime,

@@ -2,6 +2,7 @@
 import { RouterView, useRoute } from "vue-router";
 import AppShell from "./components/AppShell.vue";
 import BackendGate from "./components/BackendGate.vue";
+import CloseDialog from "./components/CloseDialog.vue";
 import PlayerWindowNotice from "./components/PlayerWindowNotice.vue";
 import { useBackGestures } from "./composables/useBack";
 import { usePlayerRouting } from "./composables/usePlayerRouting";
@@ -22,6 +23,7 @@ usePlayerRouting();
     </AppShell>
   </BackendGate>
   <PlayerWindowNotice />
+  <CloseDialog />
 </template>
 
 <style>

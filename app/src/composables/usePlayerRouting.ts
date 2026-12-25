@@ -39,8 +39,10 @@ export function usePlayerRouting() {
         }
         if (isTauri()) {
           const win = getCurrentWindow();
+          // it may be in the tray
           void win
-            .unminimize()
+            .show()
+            .then(() => win.unminimize())
             .then(() => win.setFocus())
             .catch(() => null);
         }

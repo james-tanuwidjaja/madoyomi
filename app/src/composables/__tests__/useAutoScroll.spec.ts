@@ -6,6 +6,7 @@ import { flushPromises } from "@vue/test-utils";
 
 const shell = vi.hoisted(() => ({
   resized: null as (() => void) | null,
+  events: {} as Record<string, () => void>,
   minimized: false,
   unlisten: vi.fn(),
 }));
@@ -17,6 +18,10 @@ vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({
     onResized: async (cb: typeof shell.resized) => {
       shell.resized = cb;
+      return shell.unlisten;
+    },
+    listen: async (event: string, cb: () => void) => {
+      shell.events[event] = cb;
       return shell.unlisten;
     },
     isMinimized: async () => shell.minimized,
@@ -70,13 +75,20 @@ describe("useAutoScroll in the app's window", () => {
     expect(onHidden).toHaveBeenCalledTimes(1);
   });
 
+  it("pauses when the window goes to the tray", async () => {
+    auto.start();
+    shell.events["window-hidden"]!();
+    expect(auto.running.value).toBe(false);
+    expect(onHidden).toHaveBeenCalledTimes(1);
+  });
+
   it("stops its frames and the window's events when the reader closes, and doesn't start after", async () => {
     auto.start();
     vi.advanceTimersByTime(100);
     expect(scroll).toHaveBeenCalled();
     scope.stop();
     await flushPromises();
-    expect(shell.unlisten).toHaveBeenCalledTimes(1);
+    expect(shell.unlisten).toHaveBeenCalledTimes(2);
     scroll.mockClear();
     auto.start();
     vi.advanceTimersByTime(100);
