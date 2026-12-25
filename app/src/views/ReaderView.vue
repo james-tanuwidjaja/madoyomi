@@ -14,6 +14,7 @@ import { useChapters, useManga } from "../composables/useEntries";
 import { useFullscreen } from "../composables/useFullscreen";
 import { useMangaReaderSettings } from "../composables/useMangaReaderSettings";
 import { usePageLoader } from "../composables/usePageLoader";
+import { usePageShape } from "../composables/usePageShape";
 import { useReaderDownloads } from "../composables/useReaderDownloads";
 import { useReadingProgress } from "../composables/useReadingProgress";
 import {
@@ -85,9 +86,10 @@ import WebtoonReader from "../components/reader/WebtoonReader.vue";
  * page list is fetched ahead, so one more step past the panel opens it at once, in place; the wheel at the strip's
  * bottom (top) does so in the webtoon mode.
  *
- * The settings. The mode and the direction are the manga's own (its meta), else by its genres and its
- * source's name (the mode), else the global defaults on this device (useMangaReaderSettings); the reader waits for
- * them before it shows a page. The controls' mode and direction buttons save this manga's own;
+ * The settings. The mode and the direction are the manga's own (its meta), else what its source states, else (the mode)
+ * by its source's name, its pages and its genres, else the global defaults on this device (useMangaReaderSettings); the
+ * reader waits for them before it shows a page. The first time a title opens, that includes a look at the shape of its
+ * first pages (usePageShape, 3 s at most), which is then kept. The controls' mode and direction buttons save this manga's own;
  * Shift is for the session. The settings sheet (their Settings button) sets both. The page fit, the
  * strip's width, the background and the preload count are global: a fit that makes a page bigger than the window
  * scrolls it with the wheel and the keys before the page turns.
@@ -132,7 +134,10 @@ const inStrip = computed(() => isStrip(mode.value));
 const direction = computed(() => settings.direction.value);
 /** The manga and its own settings are in (or couldn't be read): the mode won't change under the reader. */
 const modeReady = computed(
-  () => settings.ready.value && (manga.isSuccess.value || manga.isError.value),
+  () =>
+    settings.ready.value &&
+    (manga.isSuccess.value || manga.isError.value) &&
+    !(settings.wantsShape.value && shapeLook.looking.value),
 );
 const sheet = ref(false);
 const theme = computed(() => {
@@ -287,20 +292,36 @@ const heldPages = computed(() =>
     });
   }),
 );
+/** The pages to look at before the mode is known (usePageShape); null when it isn't looking. */
+const shapeSample = ref<number[] | null>(null);
 const loader = usePageLoader({
   pages,
   position: () => position.value ?? 0,
   wanted: () =>
-    inStrip.value
+    shapeSample.value ??
+    (inStrip.value
       ? webtoonWindow.value?.chapterId === props.chapterId
         ? webtoonWindow.value.pages
         : null
       : mode.value === "double"
         ? doubleWindow.value
-        : null,
+        : null),
   ahead: () => reader.prefs.preload,
   held: heldPages,
 });
+const shapeLook = usePageShape({
+  title: () => props.id,
+  needed: () => settings.wantsShape.value,
+  position,
+  pageCount,
+  size: (i) => {
+    const s = loader.state(i);
+    if (s?.status === "loaded") return loader.size(i) ?? null;
+    return s?.status === "error" ? null : undefined;
+  },
+  onShape: settings.setShape,
+});
+watch(shapeLook.sample, (pages) => (shapeSample.value = pages), { immediate: true });
 
 /** The double-page mode's spreads (null in the other modes): they change as the pages' sizes arrive. */
 const spreadList = computed(() =>
@@ -935,6 +956,7 @@ watch(
       :direction="direction"
       :fallback-mode="settings.fallbackMode.value"
       :fallback-direction="settings.fallbackDirection.value"
+      :direction-stated="settings.directionStated.value"
       :error="settings.error.value"
       @set-mode="settings.setMode($event)"
       @set-direction="settings.setDirection($event)"

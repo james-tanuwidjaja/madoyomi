@@ -23,21 +23,21 @@ describe("useReaderStore", () => {
   it("keeps each change, and a new app session starts from it", () => {
     const r = useReaderStore();
     r.set({ mode: "webtoon", fit: "width", background: "white", preload: 8 });
-    r.set({ detectWebtoons: false, webtoonMode: "longstrip-manga" });
+    r.set({ webtoonDetection: "off", webtoonMode: "longstrip-manga" });
     expect(stored()).toEqual({
       ...DEFAULT_READER_PREFS,
       mode: "webtoon",
       fit: "width",
       background: "white",
       preload: 8,
-      detectWebtoons: false,
+      webtoonDetection: "off",
       webtoonMode: "longstrip-manga",
     });
 
     setActivePinia(createPinia());
     const again = useReaderStore();
     expect(again.prefs.mode).toBe("webtoon");
-    expect(again.prefs.detectWebtoons).toBe(false);
+    expect(again.prefs.webtoonDetection).toBe("off");
     expect(again.prefs.webtoonMode).toBe("longstrip-manga");
     expect(again.prefs.preload).toBe(8);
   });
@@ -78,6 +78,21 @@ describe("useReaderStore", () => {
     expect(stored()).toEqual({ ...DEFAULT_READER_PREFS, mode: "double" });
   });
 
+  it("upgrades the detection's switch of 1.0.1 and before once: off stays off, on is Smart", () => {
+    localStorage.setItem(READER_PREFS_KEY, JSON.stringify({ detectWebtoons: false }));
+    const r = useReaderStore();
+    expect(r.prefs.webtoonDetection).toBe("off");
+    // without the old field, so a later choice stays
+    expect(stored()).toEqual({ ...DEFAULT_READER_PREFS, webtoonDetection: "off" });
+    r.set({ webtoonDetection: "basic" });
+    setActivePinia(createPinia());
+    expect(useReaderStore().prefs.webtoonDetection).toBe("basic");
+
+    setActivePinia(createPinia());
+    localStorage.setItem(READER_PREFS_KEY, JSON.stringify({ detectWebtoons: true }));
+    expect(useReaderStore().prefs.webtoonDetection).toBe("smart");
+  });
+
   it("ignores a value it doesn't know", () => {
     const r = useReaderStore();
     r.set({ stripWidth: 700, mode: "vertical" as never, direction: "ltr" });
@@ -88,7 +103,7 @@ describe("useReaderStore", () => {
 
   it("resets every global setting, and keeps Shift for the session only", () => {
     const r = useReaderStore();
-    r.set({ mode: "double", background: "black", detectWebtoons: false, webtoonMode: "paged" });
+    r.set({ mode: "double", background: "black", webtoonDetection: "off", webtoonMode: "paged" });
     r.toggleShift();
     r.reset();
     expect({ ...r.prefs }).toEqual(DEFAULT_READER_PREFS);

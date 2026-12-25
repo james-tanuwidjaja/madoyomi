@@ -570,8 +570,9 @@ describe("SettingsView: Reader settings on this device", () => {
     expect(
       ["mode", "webtoonMode", "direction", "fit", "stripWidth", "background", "preload"].map(value),
     ).toEqual(["paged", "webtoon", "rtl", "screen", "800", "dark", "4"]);
-    const detect = prefs.find<HTMLInputElement>('[data-pref="detectWebtoons"]');
-    expect(detect.element.checked).toBe(true);
+    const detect = prefs.find<HTMLSelectElement>('[data-pref="webtoonDetection"]');
+    expect(detect.element.value).toBe("smart");
+    expect(detect.findAll("option").map((o) => o.text())).toEqual(["Smart", "Basic", "Off"]);
     expect(
       prefs
         .find('[data-pref="fit"]')
@@ -581,12 +582,15 @@ describe("SettingsView: Reader settings on this device", () => {
 
     await prefs.find('[data-pref="mode"]').setValue("longstrip-manga");
     await prefs.find('[data-pref="webtoonMode"]').setValue("double");
-    await detect.setValue(false);
+    await detect.setValue("basic");
+    expect(prefs.find('[data-testid="detection-summary"]').text()).toContain(
+      "Uses only the genres",
+    );
     await prefs.find('[data-pref="stripWidth"]').setValue("0");
     expect(JSON.parse(localStorage.getItem("madoyomi.reader")!)).toMatchObject({
       mode: "longstrip-manga",
       webtoonMode: "double",
-      detectWebtoons: false,
+      webtoonDetection: "basic",
       stripWidth: 0,
     });
     expect(prefs.find('[data-pref="stripWidth"] option:checked').text()).toBe("Window width");

@@ -6,6 +6,8 @@ While pull requests come in, each change a user would notice gets a line under *
 
 ## Unreleased
 
+- Titles open in the right reading mode more often: Madoyomi now also uses the way a source says a title is read, and the shape of its first pages, not only its genres. The first time you open a title can take up to 3 seconds longer. To go back to how it was, choose Basic under Settings → Reader → Webtoon detection, or turn it Off.
+
 ## 1.0.1
 
 Updating from 0.6.0 or earlier? The whole app has had a new design since 1.0.0. See how it looks before you update: https://james-tanuwidjaja.github.io/madoyomi/guide/new-design

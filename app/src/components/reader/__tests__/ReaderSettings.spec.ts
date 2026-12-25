@@ -20,6 +20,7 @@ const props = {
   direction: "rtl" as const,
   fallbackMode: "webtoon" as const,
   fallbackDirection: "rtl" as const,
+  directionStated: false,
   error: null,
 };
 
@@ -60,6 +61,15 @@ describe("ReaderSettings", () => {
     expect(document.activeElement).toBe(wrapper.find('[data-action="close-settings"]').element);
   });
 
+  it("says when the direction is the one its source states", () => {
+    mountSheet({ directionStated: true, direction: "ltr", fallbackDirection: "ltr" });
+    const row = wrapper.find('label[for="reader-manga-direction"]');
+    expect(row.text()).toContain("Left to right \u00b7 Its source's");
+    wrapper.unmount();
+    mountSheet({ directionStated: true, own: { mode: null, direction: "rtl" } });
+    expect(wrapper.find('label[for="reader-manga-direction"]').text()).toContain("This manga's");
+  });
+
   it("emits the manga's choices, null for Use default, the reset and close", async () => {
     mountSheet({
       own: { mode: "paged", direction: "ltr" },
@@ -96,7 +106,7 @@ describe("ReaderSettings", () => {
     await wrapper.find('[data-pref="fit"]').setValue("height");
     await wrapper.find('[data-pref="stripWidth"]').setValue("1200");
     await wrapper.find('[data-pref="webtoonMode"]').setValue("longstrip-manga");
-    await wrapper.find('[data-pref="detectWebtoons"]').setValue(false);
+    await wrapper.find('[data-pref="webtoonDetection"]').setValue("off");
     await wrapper.find('[data-pref="background"]').setValue("gray");
     await wrapper.find('[data-pref="preload"]').setValue("12");
     await wrapper.find('[data-pref="autoScrollSpeed"]').setValue("240");
@@ -108,7 +118,7 @@ describe("ReaderSettings", () => {
       direction: "ltr",
       fit: "height",
       stripWidth: 1200,
-      detectWebtoons: false,
+      webtoonDetection: "off",
       webtoonMode: "longstrip-manga",
       background: "gray",
       preload: 12,
@@ -136,7 +146,7 @@ describe("ReaderSettings", () => {
       "For every title with no mode of its own that isn't detected as a webtoon.",
     );
 
-    await wrapper.find('[data-pref="detectWebtoons"]').setValue(false);
+    await wrapper.find('[data-pref="webtoonDetection"]').setValue("off");
     expect(mode().element.disabled).toBe(true);
     expect(manga()).toBe("For every title with no mode of its own.");
     expect(summary()).toBe(

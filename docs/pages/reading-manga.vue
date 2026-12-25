@@ -83,11 +83,24 @@
   </p>
   <p>
     A manga you haven't picked a mode for opens in the mode for manga (Single at first), or, when
-    Madoyomi detects it as a webtoon, in the mode for webtoons (Long Strip (Webtoon) at first). It
-    counts as a webtoon when it has the genre Long Strip, Webtoon, Manhwa or Manhua, or comes from a
-    webtoon site. You can change both modes, or turn the detection off, in the
+    Madoyomi detects it as a webtoon, in the mode for webtoons (Long Strip (Webtoon) at first). You
+    can change both modes in the
     <RouterLink to="/guide/reading-manga#reader-settings">reader's settings</RouterLink>.
+    <Ui>Webtoon detection</Ui> there says how webtoons are told from manga:
   </p>
+  <ul>
+    <li>
+      <Ui>Smart</Ui>, the default: the way the source says the title is read, which also sets the
+      direction. Most sources don't say; then a webtoon site counts, then the shape of the title's
+      first pages (long strips, or book pages), then its genres. The first time you open a title,
+      the reader can take up to 3 seconds longer to look at those pages. It remembers what it saw.
+    </li>
+    <li>
+      <Ui>Basic</Ui>: only the genres Long Strip, Webtoon, Manhwa and Manhua, and the names of
+      webtoon sites.
+    </li>
+    <li><Ui>Off</Ui>: every title opens in the mode for manga.</li>
+  </ul>
   <Heading id="turning-pages">Turning pages</Heading>
   <p>
     With the mouse, or with these keys to start with (you can
@@ -217,12 +230,12 @@
   <ul>
     <li>
       <Ui>This manga</Ui>: its own mode and direction, and <Ui>Reset</Ui> to go back to the
-      defaults. Under <Ui>Mode</Ui> it says where the mode comes from, such as a genre that made it
-      a webtoon: pick another mode there if that's wrong.
+      defaults. Under <Ui>Mode</Ui> it says where the mode comes from, such as its pages or a genre
+      that made it a webtoon: pick another mode there if that's wrong.
     </li>
     <li>
       <Ui>All manga</Ui>: the <RouterLink to="#two-looks">Look of the reader</RouterLink>,
-      <Ui>Detect webtoons automatically</Ui>, the <Ui>Reading mode for manga</Ui> and the
+      <Ui>Webtoon detection</Ui>, the <Ui>Reading mode for manga</Ui> and the
       <Ui>Reading mode for webtoons</Ui>, the default direction, <Ui>Page fit</Ui> (fit screen,
       width or height, or original size), <Ui>Strip width</Ui> for the Long Strip modes, the
       <Ui>Background</Ui> around the pages, how many <Ui>Pages to preload</Ui>, and the

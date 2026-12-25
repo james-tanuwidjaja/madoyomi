@@ -24,8 +24,11 @@ function stored(): ReaderPrefs {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(READER_PREFS_KEY) ?? "null");
     const prefs = parseReaderPrefs(raw);
-    // The page gap of 0.5.1 and before became a mode of its own (parseReaderPrefs): upgraded once, here.
-    if (raw && typeof raw === "object" && "pageGap" in raw) save(prefs);
+    // The page gap of 0.5.1 and before became a mode of its own, and the detection's switch of 1.0.1 and before a choice
+    // of three (parseReaderPrefs): upgraded once, here.
+    if (raw && typeof raw === "object" && ("pageGap" in raw || "detectWebtoons" in raw)) {
+      save(prefs);
+    }
     return prefs;
   } catch {
     return { ...DEFAULT_READER_PREFS };
@@ -34,7 +37,7 @@ function stored(): ReaderPrefs {
 
 /**
  * The reader's global settings, kept on this device like the theme: the look of the controls, the modes for manga and
- * for webtoons and whether webtoons are detected, the default direction (a manga's own mode and direction, in its meta, come first:
+ * for webtoons and how webtoons are detected, the default direction (a manga's own mode and direction, in its meta, come first:
  * `useMangaReaderSettings`), the page fit of the paged modes, the strip's width, the background, the preload count
  * and auto-scroll's speed, page timer and next chapter (whether it runs isn't kept).
  * A value that isn't known reads as its default

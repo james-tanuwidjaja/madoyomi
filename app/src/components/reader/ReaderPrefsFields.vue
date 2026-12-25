@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { useReaderStore } from "../../stores/reader";
 import { AUTO_SCROLL_SPEED, PAGE_TIMER } from "../../utils/autoScroll";
 import type { ReadingDirection } from "../../utils/pagedNav";
 import {
   BACKGROUND_LABELS,
+  DETECTION_HINTS,
+  DETECTION_LABELS,
   DIRECTION_LABELS,
   FIT_LABELS,
   modeOptionLabel,
@@ -16,10 +19,12 @@ import {
   READING_DIRECTIONS,
   STRIP_WIDTHS,
   stripWidthLabel,
+  WEBTOON_DETECTIONS,
   type PageFit,
   type ReaderBackground,
   type ReaderLook,
   type ReaderMode,
+  type WebtoonDetection,
 } from "../../utils/readerSettings";
 
 /**
@@ -29,6 +34,7 @@ import {
  */
 const props = defineProps<{ idPrefix: string }>();
 const reader = useReaderStore();
+const detects = computed(() => reader.prefs.webtoonDetection !== "off");
 
 const id = (name: string) => `${props.idPrefix}-${name}`;
 const value = (e: Event) => (e.target as HTMLSelectElement | HTMLInputElement).value;
@@ -55,28 +61,30 @@ const value = (e: Event) => (e.target as HTMLSelectElement | HTMLInputElement).v
       </select>
     </div>
     <div class="row">
-      <label class="text" :for="id('detect-webtoons')">
-        <span>Detect webtoons automatically</span>
-        <span class="summary">
-          Titles with the genre Long Strip, Webtoon, Manhwa or Manhua, and titles from webtoon
-          sites, open in the mode for webtoons.
+      <label class="text" :for="id('webtoon-detection')">
+        <span>Webtoon detection</span>
+        <span class="summary" data-testid="detection-summary">
+          {{ DETECTION_HINTS[reader.prefs.webtoonDetection] }}
         </span>
       </label>
-      <input
-        :id="id('detect-webtoons')"
-        type="checkbox"
-        class="check"
-        data-pref="detectWebtoons"
-        :checked="reader.prefs.detectWebtoons"
-        @change="reader.set({ detectWebtoons: ($event.target as HTMLInputElement).checked })"
-      />
+      <select
+        :id="id('webtoon-detection')"
+        class="field"
+        data-pref="webtoonDetection"
+        :value="reader.prefs.webtoonDetection"
+        @change="reader.set({ webtoonDetection: value($event) as WebtoonDetection })"
+      >
+        <option v-for="d in WEBTOON_DETECTIONS" :key="d" :value="d">
+          {{ DETECTION_LABELS[d] }}
+        </option>
+      </select>
     </div>
     <div class="row mode">
       <label class="text" :for="id('mode')">
         <span>Reading mode for manga</span>
         <span class="summary" data-testid="manga-mode-summary">
           For every title with no mode of its own{{
-            reader.prefs.detectWebtoons ? " that isn't detected as a webtoon" : ""
+            detects ? " that isn't detected as a webtoon" : ""
           }}.
         </span>
       </label>
@@ -94,7 +102,7 @@ const value = (e: Event) => (e.target as HTMLSelectElement | HTMLInputElement).v
       <label class="text" :for="id('webtoon-mode')">
         <span>Reading mode for webtoons</span>
         <span class="summary" data-testid="webtoon-mode-summary">
-          <template v-if="reader.prefs.detectWebtoons">
+          <template v-if="detects">
             For titles detected as webtoons, with no mode of their own.
           </template>
           <template v-else>
@@ -107,7 +115,7 @@ const value = (e: Event) => (e.target as HTMLSelectElement | HTMLInputElement).v
         class="field"
         data-pref="webtoonMode"
         :value="reader.prefs.webtoonMode"
-        :disabled="!reader.prefs.detectWebtoons"
+        :disabled="!detects"
         @change="reader.set({ webtoonMode: value($event) as ReaderMode })"
       >
         <option v-for="m in READER_MODES" :key="m" :value="m">{{ modeOptionLabel(m) }}</option>
@@ -117,7 +125,8 @@ const value = (e: Event) => (e.target as HTMLSelectElement | HTMLInputElement).v
       <label class="text" :for="id('direction')">
         <span>Default direction</span>
         <span class="summary"
-          >Single and Double pages, for a manga with no direction of its own.</span
+          >Single and Double pages, for a manga with no direction of its own (or, with Smart
+          detection, from its source).</span
         >
       </label>
       <select
