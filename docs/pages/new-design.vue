@@ -67,7 +67,7 @@
       >make your own colour theme</RouterLink
     >.
   </p>
-  <Heading id="go-back">Go back to 0.6.0 <Unreleased /></Heading>
+  <Heading id="go-back">Go back to 0.6.0</Heading>
   <p>
     If you prefer the old design, you can go back to 0.6.0 at any time, also when you never had it.
     0.6.0 won't get new features or fixes.
@@ -87,10 +87,7 @@
     If you installed the MSI, Madoyomi opens 0.6.0's release page instead. Download the MSI there,
     close Madoyomi and run it.
   </p>
-  <p>
-    After an update from 0.6.0 or older, What's new opens by itself once and offers the same. 1.0.0
-    has the option only there, and 1.0.1 doesn't have it.
-  </p>
+  <p>After an update from 0.6.0 or older, What's new opens by itself once and offers the same.</p>
   <Shot src="/screenshots/new-design-notice.png" alt="The notice about the new design" />
   <Heading id="before-you-go-back" :level="3">Before you go back</Heading>
   <p>Your library, history, progress and downloads stay as they are. A few things to know:</p>
@@ -121,7 +118,7 @@
       >latest release</ExtLink
     >.
   </p>
-  <Heading id="tell-us">Tell us what you don't like <Unreleased /></Heading>
+  <Heading id="tell-us">Tell us what you don't like</Heading>
   <p>
     <Ui>Tell us why</Ui>, beside <Ui>Go back to 0.6.0&hellip;</Ui>, opens a new discussion on GitHub
     in your browser. Say what you don't like about the new design, so we can make it better. You
