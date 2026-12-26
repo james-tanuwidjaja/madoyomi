@@ -236,19 +236,13 @@
     <Step
       ><p>
         Open the <Ui>Library</Ui> with <Ui>Anime</Ui> chosen at the top. Everything in your folders
-        is there by itself, in its own <Ui>Local videos</Ui> tab <Unreleased />.
-      </p>
-      <p>
-        In 1.0.1, open <Ui>Browse &rarr; Local videos</Ui> instead, and add titles to your library
-        from there.
+        is there by itself, in its own <Ui>Local videos</Ui> tab.
       </p>
       <Shot src="/screenshots/library-local-videos.png" alt="The Local videos tab of the Library" />
     </Step>
     <Step>Open a title and click <Ui>Play</Ui>. It starts at once, where you stopped.</Step>
   </Steps>
-  <Heading id="local-videos-in-your-library" :level="3"
-    >Local videos in your library <Unreleased
-  /></Heading>
+  <Heading id="local-videos-in-your-library" :level="3">Local videos in your library</Heading>
   <ul>
     <li>
       The Library follows your folders. Each time you open it, new videos are added, a series gets
@@ -305,8 +299,7 @@
     <Ui>Change&hellip;</Ui> next to it in <Ui>Settings &rarr; Local videos</Ui>: your progress
     stays. Renaming a file or folder inside it makes it a new title or episode.
     <Ui>Remove</Ui> takes the folder off the list and its titles out of your library; the files
-    stay, and your progress is back if you add the folder again <Unreleased />. In 1.0.1, the titles
-    stay in your library.
+    stay, and your progress is back if you add the folder again.
   </p>
   <Heading id="player-settings">Player settings</Heading>
   <p>Under <Ui>Settings &rarr; Player</Ui>:</p>

@@ -27,7 +27,7 @@
       backups are deleted; the ones you made yourself are kept.
     </li>
     <li>
-      <Ui>Include local videos</Ui> <Unreleased />: off by default,
+      <Ui>Include local videos</Ui>: off by default,
       <RouterLink to="#local-videos">see below</RouterLink>.
     </li>
     <li><Ui>Backup folder</Ui>, with <Ui>Show in Explorer</Ui>.</li>
@@ -40,7 +40,7 @@
     To keep a backup somewhere safe, copy the file out of the backup folder (<Ui>Show</Ui> next to
     it opens Explorer there).
   </p>
-  <Heading id="local-videos" :level="3">Your local videos <Unreleased /></Heading>
+  <Heading id="local-videos" :level="3">Your local videos</Heading>
   <p>
     Backups leave
     <RouterLink to="/guide/watching-anime#your-own-videos">your own videos</RouterLink> out: on
@@ -48,7 +48,6 @@
     To keep what you watched and where you stopped, turn on <Ui>Include local videos</Ui>. Backups
     made after that also hold the folders, the titles and your progress, but never the video files.
     Restoring a backup without them, <Ui>Replace</Ui> too, leaves the local videos here as they are.
-    In 1.0.1, backups always hold the ones in your library.
   </p>
   <Heading id="restore-a-backup">Restore a backup</Heading>
   <Steps>

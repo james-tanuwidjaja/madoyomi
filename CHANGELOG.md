@@ -6,6 +6,10 @@ While pull requests come in, each change a user would notice gets a line under *
 
 ## Unreleased
 
+## 1.1.0
+
+Updating from 0.6.0 or earlier? The whole app has had a new design since 1.0.0. See how it looks before you update: https://james-tanuwidjaja.github.io/madoyomi/guide/new-design
+
 - Titles open in the right reading mode more often: Madoyomi now also uses the way a source says a title is read, and the shape of its first pages, not only its genres. The first time you open a title can take up to 3 seconds longer. To go back to how it was, choose Basic under Settings → Reader → Webtoon detection, or turn it Off.
 - Madoyomi can keep running in the background when you close its window, so downloads and checks for new episodes and chapters go on. It asks the first time you close the window; to change it later, use Settings → General → Keep running in the background. Its icon in the system tray, by the clock, opens the window again or quits.
 - Opening Madoyomi while it already runs brings its window to the front, instead of starting it a second time.
