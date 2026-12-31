@@ -6,7 +6,11 @@ While pull requests come in, each change a user would notice gets a line under *
 
 ## Unreleased
 
+## 1.1.1
+
 This update is about safety. Updating is recommended for everyone. You still decide what to install, but Madoyomi now tells you more clearly what could happen, highlights the safe choice and marks the other one as not recommended.
+
+Updating from 0.6.0 or earlier? The whole app has had a new design since 1.0.0. See how it looks before you update: https://james-tanuwidjaja.github.io/madoyomi/guide/new-design
 
 - Before you add a repo, the page says what it means: all of its extensions can run on your PC with full access to it.
 - Before an extension is installed, Madoyomi looks through its code for things a normal extension doesn't need, like starting other programs. If it finds some, it explains why that can be a risk and asks you. You can also have it always refuse them: Settings → Sources → Refuse extensions with unusual code. The check is only a help and can miss things.

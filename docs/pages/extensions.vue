@@ -34,10 +34,10 @@
 
   <Heading id="unusual-code">When Madoyomi asks before installing</Heading>
   <p>
-    <Unreleased /> Before it installs or updates an extension, Madoyomi looks through its code for
-    things a normal extension doesn't need: starting other programs, code it can't look into,
-    internet connections of its own, or reaching into Madoyomi itself. If it finds some, it tells
-    you what and why that can be a risk.
+    Before it installs or updates an extension, Madoyomi looks through its code for things a normal
+    extension doesn't need: starting other programs, code it can't look into, internet connections
+    of its own, or reaching into Madoyomi itself. If it finds some, it tells you what and why that
+    can be a risk.
   </p>
   <Shot
     src="/screenshots/extension-question.png"
@@ -102,9 +102,9 @@
       <Ui>Update</Ui> on each.
     </li>
     <li>
-      <Unreleased /> An extension stays with the repo it came from. If another of your repos has a
-      newer version, the row says <Ui>Update in another repo</Ui>, and <Ui>Update&hellip;</Ui> shows
-      you both repos and their certificates first. <Ui>Keep the one I have</Ui> is the safe choice;
+      An extension stays with the repo it came from. If another of your repos has a newer version,
+      the row says <Ui>Update in another repo</Ui>, and <Ui>Update&hellip;</Ui> shows you both repos
+      and their certificates first. <Ui>Keep the one I have</Ui> is the safe choice;
       <Ui>Switch repos</Ui> only if you know and trust the other one. An update signed with another
       certificate asks the same way.
     </li>

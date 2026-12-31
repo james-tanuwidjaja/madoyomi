@@ -49,9 +49,9 @@
 
   <Heading id="http-addresses">Addresses that start with http</Heading>
   <p>
-    <Unreleased /> An address that starts with <code>http</code> instead of <code>https</code> isn't
-    protected: someone on the same network, like a public Wi-Fi, could change the repo's list on its
-    way to you. Madoyomi asks before it adds one. <Ui>Don't add it</Ui> is the safe choice;
+    An address that starts with <code>http</code> instead of <code>https</code> isn't protected:
+    someone on the same network, like a public Wi-Fi, could change the repo's list on its way to
+    you. Madoyomi asks before it adds one. <Ui>Don't add it</Ui> is the safe choice;
     <Ui>Add anyway</Ui> isn't recommended, but it's yours to decide.
   </p>
   <p>

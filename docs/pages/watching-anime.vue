@@ -57,8 +57,8 @@
   </Steps>
   <Shot src="/screenshots/video-picker.png" alt="The video picker" />
   <p>
-    <Unreleased /> Sources normally give videos from a website. If one gives another address for a
-    video, its subtitles or its audio, such as a file on your PC, Madoyomi shows it and asks first.
+    Sources normally give videos from a website. If one gives another address for a video, its
+    subtitles or its audio, such as a file on your PC, Madoyomi shows it and asks first.
     <Ui>Don't open it</Ui> (or <Ui>Play without them</Ui>) is the safe choice; <Ui>Open anyway</Ui>
     is only for addresses you know, like a video on your own network.
   </p>
