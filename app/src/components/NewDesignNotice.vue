@@ -21,8 +21,8 @@ const asking = ref(false);
       </p>
       <p>
         All new versions will build on this design. If you prefer the old one, you can go back to
-        {{ OLD_VERSION }}, but it won't get new features or fixes. You can also do that later, in
-        Settings &rarr; General.
+        {{ OLD_VERSION }}, but it won't get new features or fixes, not even security fixes. You can
+        also do that later, in Settings &rarr; General.
       </p>
       <div class="actions">
         <a

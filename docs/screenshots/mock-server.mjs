@@ -24,9 +24,25 @@ const ABSTRACT = new Set(["Filter", "Preference"]);
 /**
  * What the capture can switch (POST /__mock/state): a playing episode ("APP" or "SEPARATE"), a running library
  * update, `empty` (a first start: no repo, extension, source or library yet; adding a repo ends it),
- * and `localVideos` (the library has them, in their category).
+ * `localVideos` (the library has them, in their category), and `unusual` (installing asks about the extension's code).
  */
-const state = { playing: null, updating: false, empty: false, tachibk: false, localVideos: false };
+const state = {
+  playing: null,
+  updating: false,
+  empty: false,
+  tachibk: false,
+  localVideos: false,
+  unusual: false,
+};
+
+/** What installing answers while `state.unusual`: the question the app shows. */
+const UNUSUAL_CODE = {
+  message: "This extension's code does things a normal extension doesn't need.",
+  extensions: {
+    code: "RISKY_EXTENSION",
+    details: { findings: ["STARTS_PROGRAMS"], fileHash: "0".repeat(64), refused: false },
+  },
+};
 
 /** The answers of a first start, over `root`'s while `state.empty`. */
 const EMPTY_QUEUE = {
@@ -111,6 +127,8 @@ const root = {
   updateExtension: ({ input }) => ({
     extension: data.extensions.find((e) => e.pkgName === input.id),
   }),
+  extensionSafety: () => ({ refuseRisky: false }),
+  setExtensionSafety: ({ input }) => ({ settings: { refuseRisky: input.refuseRisky } }),
   trustExtension: ({ input }) => ({
     extension: {
       ...data.extensions.find((e) => e.pkgName === input.pkgName),
@@ -400,6 +418,9 @@ export function startMockServer({ port = 0, host = "127.0.0.1" } = {}) {
     if (url.pathname === "/api/graphql" && req.method === "POST") {
       try {
         const { query, variables } = JSON.parse(await readBody(req));
+        if (state.unusual && query.includes("updateExtension(")) {
+          return send(res, 200, "application/json", JSON.stringify({ errors: [UNUSUAL_CODE] }));
+        }
         return send(
           res,
           200,

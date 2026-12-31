@@ -12,22 +12,27 @@ import {
 import {
   useAddRepo,
   useExtensionStores,
+  useMoveRepoToHttps,
   useRefreshRepos,
   useRemoveRepo,
   useRepoRefreshState,
   type AddRepoOutcome,
 } from "../composables/useExtensions";
+import { isApiError } from "../api/client";
 import { useEventsStore, type RealtimeEvent } from "../stores/events";
 import { useBackendStore } from "../stores/backend";
 import type { ExtensionStore, MediaKind, RepoIndexFormat } from "../api/types";
 import { mediaKindOf } from "../api/types";
+import { describeError } from "../api/errorText";
 import { formatEpochSeconds, formatTime } from "../utils/format";
 import PageLayout from "../components/PageLayout.vue";
 import ErrorNotice from "../components/ErrorNotice.vue";
+import RiskDialog from "../components/RiskDialog.vue";
 
 /*
  * Repos: where extensions come from. Add one by URL (its kind detected, or chosen), remove one
- * (adding trusts its signing key, removing withdraws that), refresh a kind's repos or all of them, and follow the
+ * (adding trusts its signing key, removing withdraws that; an http address is asked about first, and one that is added
+ * can move to https), refresh a kind's repos or all of them, and follow the
  * live repo and install events.
  */
 const stores = useExtensionStores();
@@ -35,6 +40,7 @@ const refresh = useRefreshRepos();
 const refreshing = useRepoRefreshState();
 const add = useAddRepo();
 const remove = useRemoveRepo();
+const move = useMoveRepoToHttps();
 const events = useEventsStore();
 const backend = useBackendStore();
 
@@ -57,7 +63,12 @@ const kindChoice = ref<MediaKind | "auto">("auto");
 const format = ref<RepoIndexFormat>("AUTO");
 const added = ref<(AddRepoOutcome & { typed: string }) | null>(null);
 
-async function submit() {
+// An http address is added only after the user's yes
+const httpOpen = ref(false);
+const httpUrl = ref("");
+const needsHttpAnswer = (e: unknown) => isApiError(e) && e.code === "HTTP_REPO";
+
+async function submit(allowHttp = false) {
   const typed = url.value.trim();
   if (!typed) return;
   added.value = null;
@@ -66,12 +77,25 @@ async function submit() {
       indexUrl: typed,
       kind: kindChoice.value,
       format: format.value === "AUTO" ? undefined : format.value,
+      allowHttp: allowHttp || undefined,
     });
     added.value = { ...outcome, typed };
     url.value = "";
-  } catch {
-    // shown below, from add.error
+  } catch (e) {
+    // shown below, from add.error, unless it waits for an answer
+    if (!needsHttpAnswer(e)) return;
+    const details = (e as { details?: { indexUrl?: unknown } }).details;
+    httpUrl.value = String(details?.indexUrl ?? typed);
+    httpOpen.value = true;
   }
+}
+
+/** The repo whose move to https was asked for last, for its error. */
+const movingUrl = ref<string | null>(null);
+
+function moveToHttps(repo: ExtensionStore) {
+  movingUrl.value = repo.indexUrl;
+  move.mutate(repo);
 }
 
 // Removing, after a confirmation
@@ -143,8 +167,17 @@ function describe(e: RealtimeEvent): string {
       </button>
     </template>
 
-    <form class="add" data-testid="add-repo" @submit.prevent="submit">
+    <form class="add" data-testid="add-repo" @submit.prevent="submit()">
       <h2>Add a repo</h2>
+      <div class="callout warn" role="note" data-testid="repo-warning">
+        <p class="warning-title">Extensions are programs with full access to this PC.</p>
+        <p>
+          Adding a repo trusts its signing key: all of its extensions, now and later, can be
+          installed and run without another prompt. A harmful one could read, change or delete your
+          files, or install other software. Madoyomi doesn't check repos or their extensions, so
+          only add a repo if you know who runs it and trust them.
+        </p>
+      </div>
       <div class="add-row">
         <input
           v-model="url"
@@ -181,12 +214,12 @@ function describe(e: RealtimeEvent): string {
           </select>
         </label>
       </details>
-      <p class="note">
-        Adding a repo trusts its signing key: its extensions can be installed and run without
-        another prompt.
-      </p>
 
-      <ErrorNotice v-if="add.error.value" title="Couldn't add the repo" :error="add.error.value" />
+      <ErrorNotice
+        v-if="add.error.value && !httpOpen"
+        title="Couldn't add the repo"
+        :error="add.error.value"
+      />
       <p v-else-if="added" class="added" role="status" data-testid="repo-added">
         {{ added.existed ? "Updated" : "Added" }} <strong>{{ added.store.name }}</strong> as
         {{ added.kind === "anime" ? "an anime" : "a manga" }} repo{{
@@ -258,8 +291,24 @@ function describe(e: RealtimeEvent): string {
                 >
                   {{ signingKeyState(repo).label }}
                 </span>
+                <span v-if="repo.isPlainHttp" class="badge warn">Not recommended</span>
               </p>
               <p class="row-sub" :title="repo.indexUrl">{{ repo.indexUrl }}</p>
+              <template v-if="repo.isPlainHttp">
+                <p class="row-warning" data-testid="repo-http">
+                  Its address starts with http, which isn't protected: someone on your network could
+                  change its list on the way and give you a harmful extension.
+                </p>
+                <p
+                  v-if="move.error.value && movingUrl === repo.indexUrl"
+                  class="row-error"
+                  role="alert"
+                  data-testid="repo-move-error"
+                >
+                  It couldn't be moved to https, so it stays as it was:
+                  {{ describeError(move.error.value).message }}
+                </p>
+              </template>
               <p v-if="repo.lastError" class="row-error" data-testid="repo-error">
                 The last refresh failed, so its last good list is kept: {{ repo.lastError }}
               </p>
@@ -268,6 +317,21 @@ function describe(e: RealtimeEvent): string {
               <p>{{ repo.extensions.totalCount }} extensions</p>
               <p class="muted">Refreshed {{ formatEpochSeconds(repo.lastRefreshedAt) }}</p>
             </div>
+            <button
+              v-if="repo.isPlainHttp"
+              type="button"
+              class="btn btn-small btn-tonal"
+              data-action="move-to-https"
+              title="Uses the same address with https, if the repo has one with the same signing key"
+              :disabled="move.isPending.value"
+              @click="moveToHttps(repo)"
+            >
+              {{
+                move.isPending.value && movingUrl === repo.indexUrl
+                  ? "Moving\u2026"
+                  : "Move to https"
+              }}
+            </button>
             <button
               type="button"
               class="btn btn-small"
@@ -293,6 +357,31 @@ function describe(e: RealtimeEvent): string {
         </li>
       </ol>
     </section>
+
+    <RiskDialog
+      v-model:open="httpOpen"
+      title="Add a repo whose address isn't secure?"
+      why-title="Why not add it?"
+      safe-label="Don't add it"
+      risky-label="Add anyway"
+      @safe="add.reset()"
+      @risky="submit(true)"
+    >
+      <p>
+        <code class="dialog-url">{{ httpUrl }}</code>
+        starts with http, not https.
+      </p>
+      <template #why>
+        <p>
+          Nothing protects what is sent over http. Someone on the same network, like a public Wi-Fi,
+          could change the repo's list on its way to you and give you a harmful extension instead of
+          the real one. Extensions are programs with full access to this PC.
+        </p>
+        <p>
+          Many repos also have an https address. Try the same address with https at the start first.
+        </p>
+      </template>
+    </RiskDialog>
 
     <AlertDialogRoot
       :open="removing !== null"
@@ -370,8 +459,14 @@ p {
   margin-top: var(--space-2);
 }
 
-.note {
-  color: var(--color-text-tertiary);
+.warning-title {
+  margin-bottom: var(--space-1);
+  color: var(--color-warning);
+  font-weight: var(--font-weight-semibold);
+}
+
+.row-warning {
+  color: var(--color-warning);
   font-size: var(--font-size-caption);
 }
 

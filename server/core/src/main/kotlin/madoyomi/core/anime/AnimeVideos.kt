@@ -87,12 +87,13 @@ object AnimeVideos {
         val matchesPreference: Boolean = false,
         /**
          * The video and its tracks are files Madoyomi found itself (a download, the user's own videos), so their paths
-         * are played. Never set for an extension's source: its addresses must be web addresses ([isWebUrl]).
+         * are played. An extension's source needs web addresses ([isWebUrl]); it is only set for one when the user agreed to
+         * open exactly these other addresses (`PlaybackSessions.checkAddresses`).
          */
         val ownFiles: Boolean = false,
     )
 
-    /** An `http` or `https` address, the only kind an extension's source may give for a video or a track. */
+    /** An `http` or `https` address, the only kind an extension's source may give for a video or a track without a question. */
     fun isWebUrl(url: String): Boolean = WEB_URL.containsMatchIn(url.trim())
 
     private val WEB_URL = Regex("^https?://[^/]", RegexOption.IGNORE_CASE)

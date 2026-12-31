@@ -196,6 +196,10 @@ class PlaybackMutation {
         val videoIndex: Int,
         @GraphQLDescription("Where to start, in seconds; null or 0 is the beginning")
         val startSeconds: Double? = null,
+        @GraphQLDescription("The addresses that aren't web addresses (NOT_A_WEB_ADDRESS's video and tracks) the user agreed to open")
+        val allowAddresses: List<String>? = null,
+        @GraphQLDescription("Play without the subtitle and audio tracks that aren't at a web address, instead of asking")
+        val skipOtherTracks: Boolean? = null,
     )
 
     data class PlayEpisodePayload(
@@ -207,11 +211,19 @@ class PlaybackMutation {
     @GraphQLDescription(
         "Plays a video of the episode in mpv, in the window the player settings name (the session's window says " +
             "which it got): resolves the video first, then replaces the running session. PLAYER_NOT_FOUND without " +
-            "mpv, PLAYER_FAILED if it can't start",
+            "mpv, PLAYER_FAILED if it can't start, NOT_A_WEB_ADDRESS when the user has to decide about an address",
     )
     fun playEpisode(input: PlayEpisodeInput): CompletableFuture<PlayEpisodePayload?> =
         future {
-            val session = PlaybackSessions.play(input.episodeId, input.hosterIndex, input.videoIndex, input.startSeconds)
+            val session =
+                PlaybackSessions.play(
+                    input.episodeId,
+                    input.hosterIndex,
+                    input.videoIndex,
+                    input.startSeconds,
+                    allowAddresses = input.allowAddresses.orEmpty().toSet(),
+                    skipOtherTracks = input.skipOtherTracks == true,
+                )
             PlayEpisodePayload(input.clientMutationId, PlaybackSessionType(session))
         }
 

@@ -126,8 +126,22 @@ export function usePlayEpisode() {
   const choices = useVideoChoicesStore();
   const playback = usePlaybackStore();
   return useMutation<PlaybackSession, Error, PlayChoice>({
-    mutationFn: ({ episodeId, hosterIndex, videoIndex, startSeconds }) =>
-      playEpisode({ episodeId, hosterIndex, videoIndex, startSeconds }),
+    mutationFn: ({
+      episodeId,
+      hosterIndex,
+      videoIndex,
+      startSeconds,
+      allowAddresses,
+      skipOtherTracks,
+    }) =>
+      playEpisode({
+        episodeId,
+        hosterIndex,
+        videoIndex,
+        startSeconds,
+        allowAddresses,
+        skipOtherTracks,
+      }),
     onSuccess: (session, choice) => {
       playback.started(session);
       choices.remember(choice.sourceId, choice.remember);

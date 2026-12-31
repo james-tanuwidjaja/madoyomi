@@ -27,8 +27,9 @@ enum class ErrorCode(
     SIGNATURE_INVALID(422),
 
     /**
-     * An update is signed by a different, untrusted certificate (the installed version is kept), or a backup's repo
-     * names another signing key than in the backup (it isn't added).
+     * An update is signed by a different certificate than the installed version, which is kept (`details.trusted`: the
+     * new one is trusted, so the user can agree to it), or a backup's repo names another signing key than in the backup
+     * (it isn't added).
      */
     SIGNATURE_CHANGED(409),
 
@@ -37,6 +38,21 @@ enum class ErrorCode(
 
     /** An APK is not what the repo listed: another package, version code or extension kind. */
     PACKAGE_MISMATCH(422),
+
+    /**
+     * The extension's code does something a normal extension has no use for (`details.findings`): the user decides
+     * (`details.fileHash` names the file to accept), unless the settings refuse such extensions (`details.refused`).
+     */
+    RISKY_EXTENSION(409),
+
+    /** A repo to add is at a plain http address: the user decides. */
+    HTTP_REPO(409),
+
+    /**
+     * A source gave addresses for a video (`details.video`) or its tracks (`details.tracks`) that aren't web addresses:
+     * the user decides.
+     */
+    NOT_A_WEB_ADDRESS(409),
 
     /** An install, update or uninstall could not be done (already installed, no update, no APK URL, …). */
     INSTALL_FAILED(409),

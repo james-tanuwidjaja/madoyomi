@@ -95,7 +95,8 @@ class RepoService(
      * is where the index resolved to (e.g. `index.min.json` → `index.pb` with [RepoIndexFormat.AUTO]).
      *
      * [syncPrefs] = false is for upstream's own settings sync, which updates the setting itself. With [expectedKey]
-     * (a backup's repo), a repo that names another signing key is refused before anything is stored or trusted.
+     * (a backup's repo), a repo that names another signing key is refused before anything is stored or trusted. A repo at
+     * a plain http address, or whose index is at one, is [ErrorCode.HTTP_REPO] until the user agrees ([allowHttp]).
      */
     suspend fun add(
         indexUrl: String,
@@ -103,10 +104,15 @@ class RepoService(
         format: RepoIndexFormat = RepoIndexFormat.AUTO,
         syncPrefs: Boolean = true,
         expectedKey: String? = null,
+        allowHttp: Boolean = false,
     ): ResultRow {
+        if (!allowHttp && PlainHttp.isPlain(indexUrl)) throw plainHttp(indexUrl.trim())
         val row =
             mutex.withLock {
                 val fetched = preview(indexUrl, kind, format, expectedKey)
+                if (!allowHttp) {
+                    listOf(fetched.indexUrl, fetched.extensionListUrl).firstOrNull(PlainHttp::isPlain)?.let { throw plainHttp(it) }
+                }
 
                 val storeId =
                     transaction {
@@ -160,6 +166,72 @@ class RepoService(
             ?.let { onTrusted(it) }
         if (kind == ExtensionKind.MANGA && syncPrefs) ExtensionStoreService.syncDbToPrefs()
         return row
+    }
+
+    private fun plainHttp(url: String) =
+        MadoyomiException(
+            ErrorCode.HTTP_REPO,
+            "$url is a plain http address: others on the network can change what it sends",
+            mapOf("indexUrl" to url),
+        )
+
+    /**
+     * Moves the added repo [indexUrl] from its http address to the same one over https, and returns its row. It only moves
+     * when that address answers and names the same signing key; otherwise the repo stays as it is and this says why.
+     */
+    suspend fun moveToHttps(indexUrl: String): ResultRow {
+        val row =
+            mutex.withLock {
+                val store =
+                    transaction { storeByUrl(indexUrl) }
+                        ?: throw MadoyomiException(ErrorCode.NOT_FOUND, "No repo with index URL $indexUrl", mapOf("indexUrl" to indexUrl))
+                val kind = store[ExtensionStoreTable.type]
+                val format = store[ExtensionStoreTable.format]
+                val from = if (PlainHttp.isPlain(indexUrl)) PlainHttp.toHttps(indexUrl) else indexUrl
+                val fetched = fetcher.fetch(from, format, kind)
+                listOf(fetched.indexUrl, fetched.extensionListUrl).firstOrNull(PlainHttp::isPlain)?.let {
+                    throw MadoyomiException(
+                        ErrorCode.REPO_FETCH_FAILED,
+                        "Over https the repo still points to a plain http address ($it), so it wasn't moved",
+                        mapOf("indexUrl" to indexUrl),
+                    )
+                }
+                refreshFailure(store, fetched)?.let { throw it }
+                if (fetched.indexUrl != indexUrl && transaction { storeByUrl(fetched.indexUrl) } != null) {
+                    throw MadoyomiException(
+                        ErrorCode.REPO_FETCH_FAILED,
+                        "You already have this repo at its https address (${fetched.indexUrl}), so you can remove this one",
+                        mapOf("indexUrl" to indexUrl),
+                    )
+                }
+                val id = store[ExtensionStoreTable.id].value
+                transaction {
+                    ExtensionStoreTable.update({ ExtensionStoreTable.id eq id }) {
+                        it[ExtensionStoreTable.indexUrl] = fetched.indexUrl
+                        it.writeFetched(fetched, format)
+                    }
+                    moveExtensions(indexUrl, fetched.indexUrl, kind)
+                }
+                ExtensionsList.updateExtensionDatabase(
+                    fetched.extensions.filter { kind.matchesPackage(it.pkg) }.map { it.toExtensionInfo(fetched.indexUrl) },
+                    kind,
+                    prune = false,
+                )
+                transaction { ExtensionStoreTable.selectAll().where { ExtensionStoreTable.id eq id }.first() }
+            }
+        logger.info { "Moved ${row[ExtensionStoreTable.name]} from $indexUrl to ${row[ExtensionStoreTable.indexUrl]}" }
+        if (row[ExtensionStoreTable.type] == ExtensionKind.MANGA) ExtensionStoreService.syncDbToPrefs()
+        return row
+    }
+
+    /** A repo's address changed: its extensions stay its own. */
+    private fun moveExtensions(
+        from: String,
+        to: String,
+        kind: ExtensionKind,
+    ) {
+        if (from == to) return
+        ExtensionTable.update({ (ExtensionTable.storeIndexUrl eq from) and (ExtensionTable.type eq kind) }) { it[storeIndexUrl] = to }
     }
 
     /**
@@ -278,6 +350,7 @@ class RepoService(
                 }
                 result
             }
+        ExtensionHome.repoRemoved(indexUrl)
         val kind = row[ExtensionStoreTable.type]
         logger.info {
             "Removed ${kind.name.lowercase()} repo ${row[ExtensionStoreTable.name]} ($indexUrl); unloaded ${unloaded.size} extension(s)"
@@ -352,6 +425,7 @@ class RepoService(
                                 it[indexUrl] = fetched.indexUrl
                                 it.writeFetched(fetched, store[ExtensionStoreTable.format])
                             }
+                            moveExtensions(storedUrl, fetched.indexUrl, kind)
                         }
                         listings += matching
                         repeat(matching.size) { listingUrls += fetched.indexUrl }
@@ -368,7 +442,8 @@ class RepoService(
                     }
                 }
 
-            // last-good cache: a row last listed by a repo that failed now is only replaced by a newer version
+            // last-good cache: a row last listed by a repo that failed now is only replaced by a newer version (an
+            // installed one never is: ExtensionHome keeps it with its repo)
             val failedUrls = results.filterNot { it.ok }.map { it.indexUrl }.toSet()
             val keep =
                 if (failedUrls.isEmpty()) {

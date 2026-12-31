@@ -100,6 +100,7 @@ class RepoServiceTest {
         runMigrations(loadMigrationsFrom("suwayomi.tachidesk.server.database.migration", ServerConfig::class.java), database)
         TransactionManager.defaultDatabase = database
         serverConfig.extensionStores.value = emptyList()
+        ExtensionHome.clear()
     }
 
     @AfterEach
@@ -469,7 +470,7 @@ class RepoServiceTest {
     }
 
     @Test
-    fun `a pkg listed by two repos of the same type keeps upstream's highest-version rule`() {
+    fun `a pkg listed by two repos of the same type that isn't installed comes from the one with the highest version`() {
         http.routes += RepoFixtures.yuzonoRoutes()
         anime2Routes()
         run { add(YUZONO_LIST, ExtensionKind.ANIME) }
@@ -479,6 +480,146 @@ class RepoServiceTest {
         assertEquals(11L, onsen[ExtensionTable.versionCode])
         assertEquals(ANIME2_REPO, onsen[ExtensionTable.storeIndexUrl])
         assertEquals(1, extensions().count { it.key == ONSEN })
+    }
+
+    private fun offer(pkg: String): ExtensionOffer? =
+        extensions().getValue(pkg).let {
+            ExtensionHome.offerFor(pkg, it[ExtensionTable.isInstalled], it[ExtensionTable.hasUpdate], it[ExtensionTable.versionCode])
+        }
+
+    @Test
+    fun `an installed extension stays with its repo, and another repo's newer version is an offer`() {
+        http.routes += RepoFixtures.yuzonoRoutes()
+        anime2Routes()
+        run { add(YUZONO_LIST, ExtensionKind.ANIME) }
+        setExtension(ONSEN, hash = YUZONO_KEY)
+        run { add(ANIME2_LIST, ExtensionKind.ANIME) }
+
+        fun check() {
+            val onsen = extensions().getValue(ONSEN)
+            assertEquals(YUZONO_PB, onsen[ExtensionTable.storeIndexUrl])
+            assertFalse(onsen[ExtensionTable.hasUpdate], "its own repo has no newer version")
+            assertFalse(onsen[ExtensionTable.isObsolete])
+            assertEquals(ExtensionOffer(ANIME2_REPO, "Anime 2", OTHER_KEY, "14.11", 11), offer(ONSEN))
+        }
+        check()
+        run { refreshAll() }
+        check()
+
+        // its own repo's update comes first, although the other one is newer
+        transaction { ExtensionTable.update({ ExtensionTable.pkgName eq ONSEN }) { it[versionCode] = 1 } }
+        run { refreshAll() }
+        assertTrue(extensions().getValue(ONSEN)[ExtensionTable.hasUpdate])
+        assertNull(offer(ONSEN))
+
+        // the offer goes with the repo that made it
+        setExtension(ONSEN, hash = YUZONO_KEY)
+        transaction { ExtensionTable.update({ ExtensionTable.pkgName eq ONSEN }) { it[versionCode] = 10 } }
+        run { refreshAll() }
+        assertNotNull(offer(ONSEN))
+        run { remove(ANIME2_REPO) }
+        assertNull(offer(ONSEN))
+    }
+
+    @Test
+    fun `an installed extension recorded with another repo goes back to the one with its certificate`() {
+        http.routes += RepoFixtures.yuzonoRoutes()
+        anime2Routes()
+        run { add(YUZONO_LIST, ExtensionKind.ANIME) }
+        run { add(ANIME2_LIST, ExtensionKind.ANIME) }
+        assertEquals(ANIME2_REPO, extensions().getValue(ONSEN)[ExtensionTable.storeIndexUrl])
+        setExtension(ONSEN, hash = YUZONO_KEY)
+        transaction { ExtensionTable.update({ ExtensionTable.pkgName eq ONSEN }) { it[versionCode] = 10 } }
+
+        run { refreshAll() }
+
+        assertEquals(YUZONO_PB, extensions().getValue(ONSEN)[ExtensionTable.storeIndexUrl])
+        assertEquals(ANIME2_REPO, offer(ONSEN)?.indexUrl)
+    }
+
+    @Test
+    fun `an installed extension whose repo no longer lists it is obsolete, although another repo does`() {
+        http.routes += RepoFixtures.yuzonoRoutes()
+        anime2Routes()
+        run { add(YUZONO_LIST, ExtensionKind.ANIME) }
+        setExtension(ONSEN, hash = YUZONO_KEY)
+        run { add(ANIME2_LIST, ExtensionKind.ANIME) }
+        http.routes[YUZONO_PB] = yuzonoPbWithout(ONSEN)
+
+        run { refreshAll() }
+
+        val onsen = extensions().getValue(ONSEN)
+        assertTrue(onsen[ExtensionTable.isObsolete])
+        assertEquals(YUZONO_PB, onsen[ExtensionTable.storeIndexUrl])
+        assertEquals(ANIME2_REPO, offer(ONSEN)?.indexUrl)
+    }
+
+    // --- http ---
+
+    private val httpList = MANGA_LIST.replace("https:", "http:")
+    private val httpRepo = MANGA_REPO.replace("https:", "http:")
+
+    private fun addHttpRepo() {
+        http.routes[httpList] = RepoFixtures.text("manga-index.min.json").toByteArray()
+        http.routes[httpRepo] = RepoFixtures.mangaRepoJson(KEIYOUSHI_KEY)
+        run { add(httpList, ExtensionKind.MANGA, allowHttp = true) }
+    }
+
+    @Test
+    fun `a repo at a plain http address needs the user's yes, and nothing is asked for before it`() {
+        val e = failure { run { add(httpList, ExtensionKind.MANGA) } }
+        assertEquals(ErrorCode.HTTP_REPO, e.code)
+        assertEquals(emptyList(), http.requested)
+
+        addHttpRepo()
+        assertNotNull(store(httpRepo))
+        run { refreshAll() }
+        assertNull(store(httpRepo)!![ExtensionStoreTable.lastError], "it keeps working")
+
+        // an https address that leads to a plain http index is one too
+        mangaLegacyRoutes()
+        http.routes[MANGA_REPO] = RepoFixtures.mangaRepoJson(indexV2 = "http://example.org/index.pb")
+        http.routes["http://example.org/index.pb"] = RepoFixtures.gzipped("keiyoushi-index.pb.gz.b64")
+        assertEquals(ErrorCode.HTTP_REPO, failure { run { add(MANGA_LIST, ExtensionKind.MANGA) } }.code)
+    }
+
+    @Test
+    fun `an http repo moves to https with its extensions when that has the same key`() {
+        addHttpRepo()
+        setExtension(MANGAPILL, hash = KEIYOUSHI_KEY)
+        val id = store(httpRepo)!![ExtensionStoreTable.id]
+        mangaLegacyRoutes()
+
+        val moved = run { moveToHttps(httpRepo) }
+
+        assertEquals(MANGA_REPO, moved[ExtensionStoreTable.indexUrl])
+        assertEquals(id, moved[ExtensionStoreTable.id])
+        assertNull(store(httpRepo))
+        assertEquals(setOf<String?>(MANGA_REPO), extensions().values.map { it[ExtensionTable.storeIndexUrl] }.toSet())
+        assertEquals(listOf(MANGA_REPO), serverConfig.extensionStores.value)
+        assertEquals(setOf(KEIYOUSHI_KEY), trust().keys)
+    }
+
+    @Test
+    fun `an http repo stays as it is when https has another key or doesn't answer`() {
+        addHttpRepo()
+        assertEquals(ErrorCode.REPO_FETCH_FAILED, failure { run { moveToHttps(httpRepo) } }.code)
+        mangaLegacyRoutes(key = OTHER_KEY)
+        assertEquals(ErrorCode.REPO_FETCH_FAILED, failure { run { moveToHttps(httpRepo) } }.code)
+        assertNotNull(store(httpRepo))
+        assertNull(store(MANGA_REPO))
+        assertEquals(setOf(KEIYOUSHI_KEY), trust().keys)
+    }
+
+    @Test
+    fun `an http repo that is also added over https stays, and the error says so`() {
+        addHttpRepo()
+        mangaLegacyRoutes()
+        run { add(MANGA_REPO, ExtensionKind.MANGA) }
+        val e = failure { run { moveToHttps(httpRepo) } }
+        assertEquals(ErrorCode.REPO_FETCH_FAILED, e.code)
+        assertTrue("already" in e.message.orEmpty())
+        assertNotNull(store(httpRepo))
     }
 
     @Test

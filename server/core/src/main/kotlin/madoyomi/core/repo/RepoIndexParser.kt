@@ -5,8 +5,6 @@ package madoyomi.core.repo
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import madoyomi.core.error.ErrorCode
-import madoyomi.core.error.MadoyomiException
 import madoyomi.exthost.ExtensionKind
 import java.util.zip.GZIPInputStream
 
@@ -56,17 +54,10 @@ sealed interface ParsedIndex {
     ) : ParsedIndex
 }
 
-/** Upper bound for a decompressed index document (Keiyoushi's index.pb is ~0.7 MB raw). */
-private const val MAX_INDEX_BYTES = 64 * 1024 * 1024
-
 /** Undoes gzip when the body starts with the gzip magic `1f 8b` (repos serve it without `Content-Encoding`). */
 fun decompressIfGzipped(body: ByteArray): ByteArray {
     if (body.size < 2 || body[0] != 0x1f.toByte() || body[1] != 0x8b.toByte()) return body
-    val inflated = GZIPInputStream(body.inputStream()).use { it.readNBytes(MAX_INDEX_BYTES + 1) }
-    if (inflated.size > MAX_INDEX_BYTES) {
-        throw MadoyomiException(ErrorCode.REPO_FORMAT_MISMATCH, "Repo index is larger than $MAX_INDEX_BYTES bytes")
-    }
-    return inflated
+    return GZIPInputStream(body.inputStream()).use { it.readAtMost(MAX_INDEX_BYTES) }
 }
 
 /** The first byte that is not whitespace or a UTF-8 byte-order mark, or null for an empty body. */

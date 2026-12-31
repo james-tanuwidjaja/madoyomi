@@ -158,9 +158,11 @@ object ExtensionStoreService {
 
         toAdd.forEach { url ->
             try {
-                // Madoyomi: added through RepoService (trusts the repo's signing key, lists its extensions);
+                // Madoyomi: added through RepoService (trusts the repo's signing key, lists its extensions; an http
+                // address in the user's own settings is their choice);
                 // upstream: val store = fetch(url) ... upsert(store)
-                val store = RepoService.default.add(url, ExtensionKind.MANGA, RepoIndexFormat.AUTO, syncPrefs = false)
+                val store =
+                    RepoService.default.add(url, ExtensionKind.MANGA, RepoIndexFormat.AUTO, syncPrefs = false, allowHttp = true)
                 if (store[ExtensionStoreTable.indexUrl] != url) {
                     transaction {
                         ExtensionStoreTable.deleteWhere { ExtensionStoreTable.indexUrl eq url }

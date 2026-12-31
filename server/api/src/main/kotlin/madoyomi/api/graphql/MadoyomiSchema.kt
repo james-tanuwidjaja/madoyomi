@@ -30,6 +30,7 @@ class MadoyomiSchema : GraphQLSchemaContribution {
             MadoyomiBackupQuery(),
             DiagnosticsQuery(),
             SourceBrowserQuery(),
+            ExtensionSafetyQuery(),
         )
     override val mutations: List<Any> =
         listOf(
@@ -47,6 +48,7 @@ class MadoyomiSchema : GraphQLSchemaContribution {
             MadoyomiBackupMutation(),
             SiteCheckMutation(),
             SourceBrowserMutation(),
+            ExtensionSafetyMutation(),
         )
     override val subscriptions: List<Any> =
         listOf(

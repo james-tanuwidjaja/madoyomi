@@ -61,11 +61,11 @@ class RepoServiceLiveTest {
     private val client = OkHttpClient.Builder().followRedirects(true).build()
 
     private val http =
-        RepoHttp { url ->
+        RepoHttp { url, maxBytes ->
             withContext(Dispatchers.IO) {
                 client.newCall(Request.Builder().url(url).build()).execute().use {
                     if (!it.isSuccessful) throw IOException("HTTP ${it.code} ($url)")
-                    it.body.bytes()
+                    it.body.byteStream().readAtMost(maxBytes)
                 }
             }
         }

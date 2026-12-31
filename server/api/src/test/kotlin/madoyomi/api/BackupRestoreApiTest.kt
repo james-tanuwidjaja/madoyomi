@@ -607,11 +607,12 @@ class BackupRestoreApiTest : AnimeApiTest() {
         certificates: List<String> = emptyList(),
         extensions: List<String> = emptyList(),
         matches: List<Map<String, String>> = emptyList(),
+        pcSettings: Boolean = false,
     ): madoyomi.core.backup.RestoreStatus {
         graphql(
             """mutation(${'$'}n: String!, ${'$'}r: [String!], ${'$'}c: [String!], ${'$'}e: [String!], ${'$'}m: [MadoyomiBackupMatchInput!]) {
                 restoreMadoyomiBackup(
-                    input: {name: ${'$'}n, mode: $mode, repos: ${'$'}r, certificates: ${'$'}c, extensions: ${'$'}e, matches: ${'$'}m}
+                    input: {name: ${'$'}n, mode: $mode, pcSettings: $pcSettings, repos: ${'$'}r, certificates: ${'$'}c, extensions: ${'$'}e, matches: ${'$'}m}
                 ) {
                     status { state }
                 }
@@ -797,6 +798,8 @@ class BackupRestoreApiTest : AnimeApiTest() {
         )
         assertEquals(listOf("C:/mine/videos"), LocalVideoFolders.list().map { it.path })
         assertEquals(listOf("Videos/2"), LocalVideoFolders.settings().removed, "the rest is the backup's")
+        val listed = graphql("query { validateMadoyomiBackup(name: \"$name\") { pcSettings } }").assertNoErrors()
+        assertEquals(5, listed.dataPath("validateMadoyomiBackup", "pcSettings").asList.size)
         assertEquals(5, status.problems.size, "${status.problems}")
         assertTrue(status.problems.all { "C:/theirs" in it }, "${status.problems}")
 
@@ -812,6 +815,13 @@ class BackupRestoreApiTest : AnimeApiTest() {
         // the same ones here as in the backup: nothing to list
         set("C:/theirs/mpv.exe", "C:/theirs", "C:/theirs/videos", 5)
         assertEquals(emptyList(), restore(name).problems)
+
+        // asked for: the backup's are used
+        set("C:/mine/mpv.exe", "C:/mine", "C:/mine/videos", 5)
+        assertEquals(emptyList(), restore(name, pcSettings = true).problems)
+        assertEquals("C:/theirs/mpv.exe", PlayerSettingsStore.current().mpvPath)
+        assertEquals("C:/theirs", DownloadSettingsStore.current().folder)
+        assertEquals(listOf("C:/theirs/videos"), LocalVideoFolders.list().map { it.path })
     }
 
     @Test

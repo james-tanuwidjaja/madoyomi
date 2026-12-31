@@ -131,6 +131,7 @@ export const VALIDATE_MADOYOMI_BACKUP_QUERY = /* GraphQL */ `
         name
         signingKey
         added
+        isPlainHttp
       }
       certificates {
         hash
@@ -157,6 +158,7 @@ export const VALIDATE_MADOYOMI_BACKUP_QUERY = /* GraphQL */ `
       }
       settingsFiles
       sourcePreferences
+      pcSettings
     }
   }
 `;
@@ -205,6 +207,7 @@ export const RESTORE_MADOYOMI_BACKUP_MUTATION = /* GraphQL */ `
     $mode: RestoreMode
     $library: Boolean
     $settings: Boolean
+    $pcSettings: Boolean
     $repos: [String!]
     $certificates: [String!]
     $extensions: [String!]
@@ -216,6 +219,7 @@ export const RESTORE_MADOYOMI_BACKUP_MUTATION = /* GraphQL */ `
         mode: $mode
         library: $library
         settings: $settings
+        pcSettings: $pcSettings
         repos: $repos
         certificates: $certificates
         extensions: $extensions

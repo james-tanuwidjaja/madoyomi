@@ -2,6 +2,7 @@ import { api } from "../client";
 import type {
   Extension,
   ExtensionAction,
+  ExtensionConsent,
   ExtensionKind,
   ExtensionStore,
   MediaKind,
@@ -19,6 +20,7 @@ export const EXTENSION_STORE_FIELDS = /* GraphQL */ `
     format
     signingKey
     signingKeyTrusted
+    isPlainHttp
     lastRefreshedAt
     lastError
     contactWebsite
@@ -41,6 +43,12 @@ export const EXTENSION_FIELDS = /* GraphQL */ `
     storeIndexUrl
     isInstalled
     hasUpdate
+    updateOffer {
+      indexUrl
+      repoName
+      signatureHash
+      versionName
+    }
     isObsolete
     isLoaded
     isTorrent
@@ -124,11 +132,31 @@ export async function refreshRepos(kind?: MediaKind): Promise<ExtensionStore[]> 
 /**
  * Adds (or re-adds) a repo of one kind. The server fetches it, checks that every package is of that kind
  * (`REPO_TYPE_MISMATCH` otherwise, with `details.packages`), trusts its signing key and lists its extensions. The
- * stored URL is where the index resolved to, which can differ from `indexUrl`.
+ * stored URL is where the index resolved to, which can differ from `indexUrl`. An http address is `HTTP_REPO` until the
+ * user agrees to it (`allowHttp`).
  */
 export const ADD_REPO_MUTATION = /* GraphQL */ `
-  mutation AddRepo($indexUrl: String!, $type: ExtensionKind, $format: RepoIndexFormat) {
-    addExtensionStore(input: { indexUrl: $indexUrl, type: $type, format: $format }) {
+  mutation AddRepo(
+    $indexUrl: String!
+    $type: ExtensionKind
+    $format: RepoIndexFormat
+    $allowHttp: Boolean
+  ) {
+    addExtensionStore(
+      input: { indexUrl: $indexUrl, type: $type, format: $format, allowHttp: $allowHttp }
+    ) {
+      extensionStore {
+        ...ExtensionStoreFields
+      }
+    }
+  }
+  ${EXTENSION_STORE_FIELDS}
+`;
+
+/** Moves a repo from its http address to https, if that answers with the same signing key; else it stays as it is. */
+export const MOVE_REPO_TO_HTTPS_MUTATION = /* GraphQL */ `
+  mutation MoveRepoToHttps($indexUrl: String!) {
+    moveExtensionStoreToHttps(input: { indexUrl: $indexUrl }) {
       extensionStore {
         ...ExtensionStoreFields
       }
@@ -152,6 +180,7 @@ export const REMOVE_REPO_MUTATION = /* GraphQL */ `
 /**
  * Installs, updates or uninstalls one extension. It resolves when the work is done (the steps arrive meanwhile as
  * `extensionInstallProgress`), and fails with what it couldn't do (`NOT_FOUND`, `INSTALL_FAILED`, `SIGNATURE_*`, …).
+ * `RISKY_EXTENSION` and a `SIGNATURE_CHANGED` to a trusted certificate wait for the user's answer (`riskyFile`, `moveTo`).
  */
 export const UPDATE_EXTENSION_MUTATION = /* GraphQL */ `
   mutation UpdateExtension(
@@ -159,9 +188,20 @@ export const UPDATE_EXTENSION_MUTATION = /* GraphQL */ `
     $install: Boolean
     $update: Boolean
     $uninstall: Boolean
+    $riskyFile: String
+    $moveTo: ExtensionMoveInput
   ) {
     updateExtension(
-      input: { id: $pkgName, patch: { install: $install, update: $update, uninstall: $uninstall } }
+      input: {
+        id: $pkgName
+        patch: {
+          install: $install
+          update: $update
+          uninstall: $uninstall
+          riskyFile: $riskyFile
+          moveTo: $moveTo
+        }
+      }
     ) {
       extension {
         ...ExtensionFields
@@ -191,6 +231,8 @@ export interface AddRepoInput {
   indexUrl: string;
   kind: MediaKind;
   format?: RepoIndexFormat;
+  /** The user agreed to a plain http address. */
+  allowHttp?: boolean;
 }
 
 export async function addRepo(input: AddRepoInput): Promise<ExtensionStore> {
@@ -200,9 +242,18 @@ export async function addRepo(input: AddRepoInput): Promise<ExtensionStore> {
       indexUrl: input.indexUrl,
       type: extensionKindOf(input.kind),
       format: input.format ?? null,
+      allowHttp: input.allowHttp ?? false,
     },
   );
   return data.addExtensionStore.extensionStore;
+}
+
+export async function moveRepoToHttps(indexUrl: string): Promise<ExtensionStore> {
+  const data = await api.gql<{ moveExtensionStoreToHttps: { extensionStore: ExtensionStore } }>(
+    MOVE_REPO_TO_HTTPS_MUTATION,
+    { indexUrl },
+  );
+  return data.moveExtensionStoreToHttps.extensionStore;
 }
 
 export async function removeRepo(indexUrl: string): Promise<void> {
@@ -213,10 +264,11 @@ export async function removeRepo(indexUrl: string): Promise<void> {
 export async function updateExtension(
   pkgName: string,
   action: ExtensionAction,
+  consent?: ExtensionConsent,
 ): Promise<Extension | null> {
   const data = await api.gql<{ updateExtension: { extension: Extension | null } }>(
     UPDATE_EXTENSION_MUTATION,
-    { pkgName, [action]: true },
+    { pkgName, [action]: true, ...consent },
   );
   return data.updateExtension.extension;
 }
@@ -228,4 +280,40 @@ export async function trustExtension(
     trustExtension: { extension: Extension; trustedSignature: TrustedSignature | null };
   }>(TRUST_EXTENSION_MUTATION, { pkgName });
   return data.trustExtension;
+}
+
+export const EXTENSION_SAFETY_QUERY = /* GraphQL */ `
+  query ExtensionSafety {
+    extensionSafety {
+      refuseRisky
+    }
+  }
+`;
+
+export const SET_EXTENSION_SAFETY_MUTATION = /* GraphQL */ `
+  mutation SetExtensionSafety($refuseRisky: Boolean!) {
+    setExtensionSafety(input: { refuseRisky: $refuseRisky }) {
+      settings {
+        refuseRisky
+      }
+    }
+  }
+`;
+
+/** Whether an extension the install scan flags is refused without asking. */
+export async function fetchRefuseRisky(signal?: AbortSignal): Promise<boolean> {
+  const data = await api.gql<{ extensionSafety: { refuseRisky: boolean } }>(
+    EXTENSION_SAFETY_QUERY,
+    undefined,
+    { signal },
+  );
+  return data.extensionSafety.refuseRisky;
+}
+
+export async function setRefuseRisky(refuseRisky: boolean): Promise<boolean> {
+  const data = await api.gql<{ setExtensionSafety: { settings: { refuseRisky: boolean } } }>(
+    SET_EXTENSION_SAFETY_MUTATION,
+    { refuseRisky },
+  );
+  return data.setExtensionSafety.settings.refuseRisky;
 }

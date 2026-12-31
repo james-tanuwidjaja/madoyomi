@@ -18,14 +18,18 @@ import madoyomi.core.anime.model.table.AnimeSourceTable
 import madoyomi.core.error.ErrorCode
 import madoyomi.core.error.MadoyomiException
 import madoyomi.core.repo.ExtensionListing
+import madoyomi.core.repo.MAX_APK_BYTES
 import madoyomi.core.repo.NetworkRepoHttp
 import madoyomi.core.repo.RepoHttp
 import madoyomi.core.repo.RepoIndexFetcher
+import madoyomi.core.repo.TooLargeException
 import madoyomi.core.repo.matchesPackage
+import madoyomi.core.repo.readAtMost
 import madoyomi.exthost.ApkInspection
 import madoyomi.exthost.ApkInspector
 import madoyomi.exthost.Dex2jarRepair
 import madoyomi.exthost.ExtensionKind
+import madoyomi.exthost.ExtensionScan
 import madoyomi.exthost.JarFileCache
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.and
@@ -47,6 +51,7 @@ import suwayomi.tachidesk.server.database.dbTransaction
 import uy.kohesive.injekt.injectLazy
 import java.io.InputStream
 import java.nio.file.Path
+import java.security.MessageDigest
 import java.time.Instant
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
@@ -60,7 +65,7 @@ import kotlin.io.path.div
 import kotlin.io.path.exists
 import kotlin.io.path.isDirectory
 import kotlin.io.path.listDirectoryEntries
-import kotlin.io.path.outputStream
+import kotlin.io.path.readBytes
 import kotlin.io.path.writeBytes
 
 /**
@@ -74,8 +79,11 @@ import kotlin.io.path.writeBytes
  *   live code (manga: upstream's `setupJar`; anime: [AnimeExtensionLoader], which fails the install with
  *   [ErrorCode.LOAD_FAILED] if the code can't be instantiated). An untrusted one is never instantiated: its source
  *   rows come from the repo listing.
- * - **Update** re-runs install. A new certificate that isn't trusted is refused with [ErrorCode.SIGNATURE_CHANGED]
- *   and the installed version is kept.
+ * - **Update** re-runs install from the extension's own repo ([madoyomi.core.repo.ExtensionHome]), or from another one
+ *   the user agreed to ([ExtensionConsent.moveTo]). A new certificate is refused with [ErrorCode.SIGNATURE_CHANGED] and
+ *   the installed version is kept, unless it is trusted and the user agreed to it.
+ * - The converted code is scanned ([ExtensionScan]) before it is recorded or loaded. With findings, the install stops
+ *   with [ErrorCode.RISKY_EXTENSION] until the user accepts them ([ExtensionConsent.riskyFile]).
  * - Every install/update reports its steps on [progress].
  *
  * One [Mutex] serialises all of it.
@@ -90,6 +98,9 @@ class ExtensionLifecycle(
     private val applicationDirs: ApplicationDirs by injectLazy()
     private val mutex = Mutex()
 
+    /** Tests: another scan than [ExtensionScan]. */
+    internal var scan: (Path) -> Set<ExtensionScan.Finding> = ExtensionScan::scan
+
     private val progressFlow =
         MutableSharedFlow<ExtensionInstallProgress>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -103,13 +114,18 @@ class ExtensionLifecycle(
     suspend fun install(
         pkg: String,
         kind: ExtensionKind,
-    ): InstallResult = mutex.withLock { tracked(pkg, kind) { report -> installListed(pkg, kind, isUpdate = false, report) } }
+        consent: ExtensionConsent = ExtensionConsent(),
+    ): InstallResult = mutex.withLock { tracked(pkg, kind) { report -> installListed(pkg, kind, isUpdate = false, consent, report) } }
 
-    /** Updates the installed extension [pkg] of [kind] to the version its repo lists now. */
+    /**
+     * Updates the installed extension [pkg] of [kind] to the version its repo lists now, or, when the user agreed to
+     * [ExtensionConsent.moveTo], to the one that repo lists.
+     */
     suspend fun update(
         pkg: String,
         kind: ExtensionKind,
-    ): InstallResult = mutex.withLock { tracked(pkg, kind) { report -> installListed(pkg, kind, isUpdate = true, report) } }
+        consent: ExtensionConsent = ExtensionConsent(),
+    ): InstallResult = mutex.withLock { tracked(pkg, kind) { report -> installListed(pkg, kind, isUpdate = true, consent, report) } }
 
     /**
      * Installs a sideloaded file. Only signed APKs are accepted (a jar has no signature to verify); the kind comes
@@ -118,6 +134,7 @@ class ExtensionLifecycle(
     suspend fun installExternal(
         input: InputStream,
         fileName: String,
+        consent: ExtensionConsent = ExtensionConsent(),
     ): InstallResult =
         mutex.withLock {
             tracked(fileName, null) { report ->
@@ -131,8 +148,17 @@ class ExtensionLifecycle(
                 }
                 report(InstallState.DOWNLOADING, null)
                 val apk = tempApk(fileName)
-                input.use { stream -> apk.outputStream().buffered().use { stream.copyTo(it) } }
                 try {
+                    try {
+                        input.use { apk.writeBytes(it.readAtMost(MAX_APK_BYTES)) }
+                    } catch (e: TooLargeException) {
+                        throw MadoyomiException(
+                            ErrorCode.INSTALL_FAILED,
+                            "$fileName can't be installed: ${e.message}",
+                            mapOf("fileName" to fileName),
+                            e,
+                        )
+                    }
                     report(InstallState.VERIFYING, null)
                     val inspection = inspect(apk)
                     val kind =
@@ -159,7 +185,7 @@ class ExtensionLifecycle(
                             mapOf("pkgName" to pkg),
                         )
                     }
-                    record(apk, inspection, kind, row?.takeIf { installed }, listing = null, warnings, report)
+                    record(apk, inspection, kind, row?.takeIf { installed }, listing = null, warnings, consent, report)
                 } finally {
                     discard(apk)
                 }
@@ -284,6 +310,7 @@ class ExtensionLifecycle(
         pkg: String,
         kind: ExtensionKind,
         isUpdate: Boolean,
+        consent: ExtensionConsent,
         report: (InstallState, ExtensionKind?) -> Unit,
     ): InstallResult {
         val row = extensionRow(pkg, kind) ?: throw notFound(pkg, kind)
@@ -300,7 +327,9 @@ class ExtensionLifecycle(
         }
 
         report(InstallState.DOWNLOADING, kind)
-        val listing = resolveListing(row, kind)
+        // another repo than its own only when the user agreed to it
+        val storeUrl = consent.moveTo?.indexUrl?.takeIf { isUpdate } ?: row[ExtensionTable.storeIndexUrl]
+        val listing = resolveListing(row, kind, storeUrl)
         if (isUpdate && listing.versionCode <= row[ExtensionTable.versionCode]) {
             throw MadoyomiException(
                 ErrorCode.INSTALL_FAILED,
@@ -314,19 +343,38 @@ class ExtensionLifecycle(
             report(InstallState.VERIFYING, kind)
             val inspection = inspect(apk)
             val warnings = check(inspection, kind, listing)
-            return record(apk, inspection, kind, row.takeIf { installed }, listing, warnings, report)
+            val result = record(apk, inspection, kind, row.takeIf { installed }, listing, warnings, consent, report)
+            if (storeUrl != row[ExtensionTable.storeIndexUrl]) movedTo(row, storeUrl, listing)
+            return result
         } finally {
             discard(apk)
         }
     }
 
-    /** The repo's current listing of [row]'s package. The index is re-fetched: it is the authority for the version. */
+    /** The extension belongs to the repo at [storeUrl] from now on. */
+    private fun movedTo(
+        row: ResultRow,
+        storeUrl: String?,
+        listing: ExtensionListing,
+    ) = dbTransaction {
+        ExtensionTable.update({ ExtensionTable.id eq row[ExtensionTable.id].value }) {
+            it[storeIndexUrl] = storeUrl
+            it[apkUrl] = listing.apkUrl
+            it[jarUrl] = listing.jarUrl
+            it[iconUrl] = listing.iconUrl
+            it[isObsolete] = false
+        }
+        logger.info { "${row[ExtensionTable.pkgName]} now belongs to $storeUrl (was ${row[ExtensionTable.storeIndexUrl]})" }
+    }
+
+    /** What the repo at [storeUrl] lists for [row]'s package now. The index is re-fetched: it is the authority for the version. */
     private suspend fun resolveListing(
         row: ResultRow,
         kind: ExtensionKind,
+        storeUrl: String?,
     ): ExtensionListing {
         val pkg = row[ExtensionTable.pkgName]
-        val storeUrl = row[ExtensionTable.storeIndexUrl] ?: throw notFound(pkg, kind, "it is not listed by any repo")
+        if (storeUrl == null) throw notFound(pkg, kind, "it is not listed by any repo")
         val store =
             dbTransaction {
                 ExtensionStoreTable
@@ -347,7 +395,7 @@ class ExtensionLifecycle(
         val apk = tempApk(url.substringBefore('?').substringAfterLast('/'))
         val bytes =
             try {
-                http.get(url)
+                http.get(url, MAX_APK_BYTES)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -460,8 +508,8 @@ class ExtensionLifecycle(
     ): Boolean = kind.torrentKey?.let { inspection.metaData[it] == "1" } ?: false
 
     /**
-     * Applies the SIGNATURE_CHANGED rule, converts the APK and records the install. [installed] is the row of the
-     * version being replaced, if any.
+     * Applies the SIGNATURE_CHANGED rule, converts the APK, scans its code and records the install. [installed] is the
+     * row of the version being replaced, if any.
      */
     private suspend fun record(
         apk: Path,
@@ -470,6 +518,7 @@ class ExtensionLifecycle(
         installed: ResultRow?,
         listing: ExtensionListing?,
         warnings: List<String>,
+        consent: ExtensionConsent,
         report: (InstallState, ExtensionKind?) -> Unit,
     ): InstallResult {
         val pkg = inspection.packageName
@@ -481,7 +530,17 @@ class ExtensionLifecycle(
                 ErrorCode.SIGNATURE_CHANGED,
                 "The new version of $pkg is signed by another certificate ($hash, was $oldHash), which is not trusted; " +
                     "the installed version is kept. Trust the new certificate to update.",
-                mapOf("pkgName" to pkg, "oldHash" to oldHash, "newHash" to hash),
+                mapOf("pkgName" to pkg, "oldHash" to oldHash, "newHash" to hash, "trusted" to false),
+            )
+        }
+        // trusted too, but by someone else: the user agrees to the new certificate first
+        val agreed = consent.moveTo?.signatureHash?.lowercase()
+        val expected = agreed ?: oldHash
+        if (listing != null && installed != null && expected != null && hash != expected && hash != oldHash) {
+            throw MadoyomiException(
+                ErrorCode.SIGNATURE_CHANGED,
+                "The new version of $pkg is signed by another certificate ($hash, expected $expected); the installed version is kept.",
+                mapOf("pkgName" to pkg, "oldHash" to oldHash, "newHash" to hash, "trusted" to true),
             )
         }
         if (inspection.signature.signerCertSha256.size > 1) {
@@ -521,6 +580,7 @@ class ExtensionLifecycle(
             val linkCheck = ExtensionCompat.linkCheck(pkg, jar)
             val allWarnings = warnings + repair.skipped.map { "not repaired: $it" } + linkCheck.warnings
             linkCheck.warnings.forEach { logger.warn { "$pkg: $it" } }
+            askAboutFindings(pkg, inspection, apk, jar, consent)
             Extension.extractAssetsFromApk(apk, jar)
             Extension.extractAndCacheApkIcon(apk, pkg)
             ExtensionLoadGate.permit(jar, hash)
@@ -582,6 +642,41 @@ class ExtensionLifecycle(
             runCatching { jar.deleteIfExists() }
             throw e
         }
+    }
+
+    /** Stops the install when the code does something unusual, unless the user accepted it for exactly this APK. */
+    private fun askAboutFindings(
+        pkg: String,
+        inspection: ApkInspection,
+        apk: Path,
+        jar: Path,
+        consent: ExtensionConsent,
+    ) {
+        val findings = scan(jar)
+        if (findings.isEmpty()) return
+        val refused = ExtensionSafetyStore.current().refuseRisky
+        val fileHash =
+            MessageDigest
+                .getInstance("SHA-256")
+                .digest(apk.readBytes())
+                .joinToString("") { "%02x".format(it) }
+        logger.warn { "$pkg: its code has $findings" }
+        if (!refused && consent.riskyFile.equals(fileHash, ignoreCase = true)) return
+        throw MadoyomiException(
+            ErrorCode.RISKY_EXTENSION,
+            if (refused) {
+                "$pkg wasn't installed: its code does things a normal extension doesn't need, and your settings refuse those (Settings, Sources)"
+            } else {
+                "$pkg wasn't installed: its code does things a normal extension doesn't need. Install it from the Extensions page to decide"
+            },
+            mapOf(
+                "pkgName" to pkg,
+                "versionName" to inspection.versionName,
+                "findings" to findings.map { it.name },
+                "fileHash" to fileHash,
+                "refused" to refused,
+            ),
+        )
     }
 
     private class InstallMetadata(

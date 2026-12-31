@@ -88,13 +88,11 @@ import java.awt.Rectangle
 import java.io.BufferedWriter
 import java.io.File
 import java.io.IOException
+import java.lang.reflect.Method
 import java.nio.ByteBuffer
 import java.util.concurrent.Executor
 import javax.swing.JPanel
 import kotlin.math.min
-import kotlin.reflect.KFunction
-import kotlin.reflect.full.declaredMemberFunctions
-import kotlin.reflect.jvm.javaMethod
 
 class KcefWebViewProvider(
     private val view: WebView,
@@ -365,9 +363,7 @@ class KcefWebViewProvider(
                                 TAG,
                                 "Received request to invoke ${it.toNice()} with ${invoke.args.size} args",
                             )
-                            // NOTE: first argument is
-                            // implicitly this
-                            val retval = it.fn.call(it.obj, *invoke.args)
+                            val retval = it.fn.invoke(it.obj, *invoke.args) // Madoyomi (upstream: KFunction.call)
                             callback.success(retval.toString())
                         } catch (e: Exception) {
                             Log.w(TAG, "JS-invoke on ${it.toNice()} failed:", e)
@@ -910,7 +906,7 @@ class KcefWebViewProvider(
         val interfaceName: String,
         val functionName: String,
         val obj: Any,
-        val fn: KFunction<*>,
+        val fn: Method, // Madoyomi (upstream: KFunction<*>)
     ) {
         fun toNice(): String = "$interfaceName.$functionName"
     }
@@ -919,11 +915,9 @@ class KcefWebViewProvider(
         obj: Any,
         interfaceName: String,
     ) {
-        val cls = obj::class
+        // Madoyomi: only the methods marked @JavascriptInterface, as on Android (upstream: every declared method)
         mappings.addAll(
-            cls.declaredMemberFunctions.map {
-                // This is ridiculous, but necessary, otherwise "public final" throws
-                it.javaMethod?.isAccessible = true
+            JavascriptInterfaces.methodsOf(obj).map {
                 val map = FunctionMapping(interfaceName, it.name, obj, it)
                 Log.v(TAG, "Exposing: ${map.toNice()}")
                 map

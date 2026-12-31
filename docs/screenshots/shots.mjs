@@ -135,6 +135,18 @@ export const shots = [
     ready: "[data-testid=extension-list]",
   },
   {
+    name: "extension-question",
+    path: "/extensions",
+    storage: anime,
+    state: { unusual: true },
+    ready: "[data-testid=extension-list]",
+    element: "[data-testid=risk-dialog]",
+    setup: async (page) => {
+      await clickText(page, "Install");
+      await page.waitForSelector("[data-testid=risk-dialog]");
+    },
+  },
+  {
     name: "extensions-installed",
     path: "/extensions",
     storage: anime,

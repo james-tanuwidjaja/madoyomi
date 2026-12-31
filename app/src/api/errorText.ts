@@ -19,7 +19,12 @@ const HINTS: Record<string, string> = {
   REPO_TYPE_MISMATCH: "The repo's extensions aren't of the kind it was added as.",
   SIGNATURE_INVALID: "The extension's APK isn't properly signed, so it wasn't installed.",
   SIGNATURE_CHANGED:
-    "The update is signed with a different certificate than the installed version. Trust the new certificate first, or keep the installed version.",
+    "The update is signed by someone else than the version you have, so yours was kept. If you know why, you can uninstall the extension and install it again.",
+  RISKY_EXTENSION:
+    "Madoyomi found something in this extension's code that a normal one doesn't need, so it wasn't installed.",
+  HTTP_REPO: "The repo's address isn't secure (http, not https), so it wasn't added.",
+  NOT_A_WEB_ADDRESS:
+    "The source gave an address that isn't on the web, so nothing was opened. Play the episode again to decide.",
   UNTRUSTED: "The extension's signing certificate isn't trusted, so it isn't loaded.",
   PACKAGE_MISMATCH: "The downloaded APK doesn't match what the repo lists for it.",
   INSTALL_FAILED: "The extension couldn't be installed, updated or removed.",

@@ -446,6 +446,53 @@ describe("VideoPicker", () => {
     expect(w.emitted("update:open")).toBeUndefined();
     expect(useVideoChoicesStore().choiceOf(SOURCE)).toBeNull();
   });
+
+  describe("addresses that aren't on the web", () => {
+    const refuse = (details: { video: string | null; tracks: string[] }) =>
+      ops.playEpisode.mockRejectedValueOnce(
+        new ApiError({ kind: "graphql", code: "NOT_A_WEB_ADDRESS", message: "not web", details }),
+      );
+    const play = async () => {
+      ops.fetchEpisodeVideos.mockResolvedValue([hoster(0)]);
+      await open();
+      action("confirm-play")!.click();
+      await flushPromises();
+    };
+
+    it("opens the video only after a yes to the address it shows", async () => {
+      refuse({ video: "file:///C:/a.mkv", tracks: ["C:/a.ass"] });
+      await play();
+      expect(q('[data-testid="addresses"]')!.textContent).toContain("file:///C:/a.mkv");
+      expect(action("safe")!.textContent).toContain("Don't open it");
+      expect(document.activeElement).toBe(action("safe"));
+      expect(action("risky")!.textContent).toContain("Not recommended");
+      action("risky")!.click();
+      await flushPromises();
+      expect(ops.playEpisode).toHaveBeenLastCalledWith(
+        expect.objectContaining({ allowAddresses: ["file:///C:/a.mkv", "C:/a.ass"] }),
+      );
+    });
+
+    it("plays nothing when the user leaves it", async () => {
+      refuse({ video: "file:///C:/a.mkv", tracks: [] });
+      await play();
+      action("safe")!.click();
+      await flushPromises();
+      expect(ops.playEpisode).toHaveBeenCalledOnce();
+      expect(q('[data-testid="risk-dialog"]')).toBeNull();
+    });
+
+    it("plays the video without such subtitles, unless the user wants them", async () => {
+      refuse({ video: null, tracks: ["C:/a.ass"] });
+      await play();
+      expect(action("safe")!.textContent).toContain("Play without them");
+      action("safe")!.click();
+      await flushPromises();
+      expect(ops.playEpisode).toHaveBeenLastCalledWith(
+        expect.objectContaining({ skipOtherTracks: true, allowAddresses: undefined }),
+      );
+    });
+  });
 });
 
 describe("VideoPicker: the player settings", () => {

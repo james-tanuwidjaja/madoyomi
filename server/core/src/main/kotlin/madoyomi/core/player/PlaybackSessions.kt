@@ -282,19 +282,52 @@ object PlaybackSessions {
     /**
      * Plays video [videoIndex] of hoster [hosterIndex] of the episode (indexes of its last `fetchEpisodeVideos`; the
      * video is resolved first), from [startSeconds]. Replaces the current session.
+     *
+     * An address of the source that isn't a web address (it could open a file on this PC, or connect to another computer)
+     * needs the user's yes: `NOT_A_WEB_ADDRESS`, unless it is one of [allowAddresses]. With [skipOtherTracks], the video
+     * plays without such tracks.
      */
     suspend fun play(
         episodeId: Int,
         hosterIndex: Int,
         videoIndex: Int,
         startSeconds: Double? = null,
+        allowAddresses: Set<String> = emptySet(),
+        skipOtherTracks: Boolean = false,
     ): Session {
-        val video = AnimeVideos.resolveVideo(episodeId, hosterIndex, videoIndex)
+        val video = checkAddresses(AnimeVideos.resolveVideo(episodeId, hosterIndex, videoIndex), allowAddresses, skipOtherTracks)
         val ref = VideoRef(AnimeVideos.hosterName(episodeId, hosterIndex).orEmpty(), video.videoTitle, video.resolution)
         val episode = AnimeEntries.episodeRow(episodeId)
         val anime = AnimeEntries.animeRow(episode[EpisodeTable.anime].value)
         val title = "${anime[AnimeTable.title]} - ${episode[EpisodeTable.name]}"
         return launch(episodeId, anime[AnimeTable.id].value, title, video, startSeconds, ref)
+    }
+
+    /** [video] as it may be opened, or `NOT_A_WEB_ADDRESS` with the addresses the user has to decide about. */
+    fun checkAddresses(
+        video: EpisodeVideo,
+        allowed: Set<String>,
+        skipTracks: Boolean,
+    ): EpisodeVideo {
+        if (video.ownFiles || video.videoUrl.isBlank()) return video
+        val videoUrl = video.videoUrl.takeUnless(AnimeVideos::isWebUrl)
+        val tracks =
+            (video.subtitleTracks + video.audioTracks).map { it.url }.filter { it.isNotBlank() && !AnimeVideos.isWebUrl(it) }
+        val asked = listOfNotNull(videoUrl) + if (skipTracks) emptyList() else tracks
+        if (asked.isEmpty()) return video // launch leaves out the skipped tracks
+        if (!allowed.containsAll(asked)) {
+            throw MadoyomiException(
+                ErrorCode.NOT_A_WEB_ADDRESS,
+                "The source gave an address that isn't a web address (http or https)",
+                mapOf("video" to videoUrl, "tracks" to tracks),
+            )
+        }
+        val web = { t: AnimeVideos.VideoTrack -> !skipTracks || AnimeVideos.isWebUrl(t.url) }
+        return video.copy(
+            ownFiles = true,
+            subtitleTracks = video.subtitleTracks.filter(web),
+            audioTracks = video.audioTracks.filter(web),
+        )
     }
 
     /** [play] after the video is known. */

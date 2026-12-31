@@ -2,7 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import { SwitchRoot, SwitchThumb, TabsList, TabsRoot, TabsTrigger } from "reka-ui";
-import type { Extension, ExtensionAction } from "../api/types";
+import type { Extension, ExtensionAction, ExtensionConsent } from "../api/types";
 import { LOCAL_SOURCE_PKG } from "../api/types";
 import {
   useExtensionAction,
@@ -14,9 +14,15 @@ import { useBackendStore } from "../stores/backend";
 import { useEventsStore } from "../stores/events";
 import { useExtensionFiltersStore, type ExtensionTab } from "../stores/extensionFilters";
 import { useMediaKindStore } from "../stores/mediaKind";
+import {
+  questionOf,
+  repoQuestion,
+  type ExtensionQuestion as Question,
+} from "../utils/extensionQuestions";
 import { formatExtensionLang } from "../utils/format";
 import PageLayout from "../components/PageLayout.vue";
 import ErrorNotice from "../components/ErrorNotice.vue";
+import ExtensionQuestion from "../components/ExtensionQuestion.vue";
 import ExtensionRow from "../components/ExtensionRow.vue";
 import TrustDialog from "../components/TrustDialog.vue";
 import VirtualList from "../components/VirtualList.vue";
@@ -25,7 +31,8 @@ import VirtualList from "../components/VirtualList.vue";
  * Extensions: the current kind's extensions in three tabs (Available, Installed, Updates), with a
  * search, a language filter and "Show 18+". Install, update and uninstall show their live steps from the events
  * store (src/api/realtime.ts follows every install), and an installed extension whose certificate isn't trusted
- * offers the trust prompt (TrustDialog), which also opens by itself after such an install.
+ * offers the trust prompt (TrustDialog), which also opens by itself after such an install. What needs the user's yes
+ * (ExtensionQuestion: risky code, an update from another repo or signed by someone else) is asked first.
  */
 const backend = useBackendStore();
 const mediaKind = useMediaKindStore();
@@ -135,17 +142,37 @@ function askTrust(ext: Extension) {
   trustOpen.value = true;
 }
 
-async function run(ext: Extension, what: ExtensionAction) {
+// What an install or update asks before it goes on
+const questionOpen = ref(false);
+const question = ref<{ about: Question; action: ExtensionAction } | null>(null);
+
+function ask(about: Question | null, what: ExtensionAction): boolean {
+  if (!about) return false;
+  question.value = { about, action: what };
+  questionOpen.value = true;
+  return true;
+}
+
+function agreed(consent: ExtensionConsent) {
+  const q = question.value;
+  if (q) void run(q.about.extension, q.action, consent);
+}
+
+async function run(ext: Extension, what: ExtensionAction, consent?: ExtensionConsent) {
+  const repos = stores.data.value ?? [];
+  if (what === "update" && !consent && ask(repoQuestion(ext, repos), what)) return;
   try {
     const after = await action.mutateAsync({
       pkgName: ext.pkgName,
       kind: mediaKind.kind,
       action: what,
+      consent,
     });
     // An install whose certificate isn't trusted is installed but not loaded: ask now, as Mihon does.
     if (what !== "uninstall" && after?.isInstalled && !after.isTrusted) askTrust(after);
-  } catch {
-    // shown on the row, from the mutation's state
+  } catch (e) {
+    // shown on the row, from the mutation's state; some wait for an answer
+    ask(questionOf(e, ext, consent, repos), what);
   }
 }
 </script>
@@ -173,6 +200,11 @@ async function run(ext: Extension, what: ExtensionAction) {
     </template>
 
     <TrustDialog v-model:open="trustOpen" :extension="trustTarget" />
+    <ExtensionQuestion
+      v-model:open="questionOpen"
+      :question="question?.about ?? null"
+      @agree="agreed"
+    />
 
     <ErrorNotice
       v-if="extensions.isError.value"

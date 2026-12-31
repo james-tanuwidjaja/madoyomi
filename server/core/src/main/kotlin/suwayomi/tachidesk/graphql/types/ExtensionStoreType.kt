@@ -7,7 +7,9 @@ package suwayomi.tachidesk.graphql.types
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import com.expediagroup.graphql.generator.annotations.GraphQLDescription
 import graphql.schema.DataFetchingEnvironment
+import madoyomi.core.repo.PlainHttp
 import madoyomi.core.repo.RepoIndexFormat
 import madoyomi.exthost.ExtensionKind
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -37,6 +39,8 @@ class ExtensionStoreType(
     val signingKeyTrusted: Boolean,
     val lastRefreshedAt: Long,
     val lastError: String?,
+    @GraphQLDescription("At a plain http address (not on this PC), or its extension list is: others on the way can change what it sends")
+    val isPlainHttp: Boolean,
 ) : Node {
     constructor(row: ResultRow) : this(
         name = row[ExtensionStoreTable.name],
@@ -47,11 +51,13 @@ class ExtensionStoreType(
         indexUrl = row[ExtensionStoreTable.indexUrl],
         isLegacy = row[ExtensionStoreTable.isLegacy],
         extensionListUrl = row[ExtensionStoreTable.extensionListUrl],
-        type = row[ExtensionStoreTable.type], // Madoyomi: the five fields above
+        type = row[ExtensionStoreTable.type], // Madoyomi: the six fields above
         format = row[ExtensionStoreTable.format],
         signingKeyTrusted = row[ExtensionStoreTable.signingKeyTrusted],
         lastRefreshedAt = row[ExtensionStoreTable.lastRefreshedAt],
         lastError = row[ExtensionStoreTable.lastError],
+        isPlainHttp =
+            PlainHttp.isPlain(row[ExtensionStoreTable.indexUrl]) || PlainHttp.isPlain(row[ExtensionStoreTable.extensionListUrl]),
     )
 
     fun extensions(dataFetchingEnvironment: DataFetchingEnvironment): CompletableFuture<ExtensionNodeList> =

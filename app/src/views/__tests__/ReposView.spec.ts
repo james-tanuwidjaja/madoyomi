@@ -13,6 +13,7 @@ const ops = vi.hoisted(() => ({
   addRepo: vi.fn(),
   removeRepo: vi.fn(),
   refreshRepos: vi.fn(),
+  moveRepoToHttps: vi.fn(),
 }));
 
 vi.mock("../../api/operations", async (importOriginal) => ({
@@ -205,5 +206,93 @@ describe("ReposView", () => {
     await flushPromises();
 
     expect(ops.refreshRepos.mock.calls).toEqual([["anime"], [undefined]]);
+  });
+
+  it("says what adding a repo means before the Add button", async () => {
+    await mountRepos();
+    const form = wrapper.find('[data-testid="add-repo"]');
+    const warning = form.find('[data-testid="repo-warning"]');
+    expect(warning.text()).toContain("full access to this PC");
+    expect(warning.text()).toContain("only add a repo if you know who runs it");
+    const add = form.find('[data-action="add-repo"]').element;
+    expect(
+      warning.element.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  describe("an http address", () => {
+    const HTTP_URL = "http://example.com/manga-repo/index.pb";
+    const dialog = () => document.body.querySelector<HTMLElement>('[data-testid="risk-dialog"]');
+    const press = async (action: string) => {
+      dialog()!.querySelector<HTMLButtonElement>(`[data-action="${action}"]`)!.click();
+      await flushPromises();
+    };
+
+    beforeEach(() => {
+      ops.addRepo.mockImplementation(async (r: { allowHttp?: boolean }) => {
+        if (r.allowHttp) return makeStore({ indexUrl: HTTP_URL, isPlainHttp: true });
+        throw new ApiError({
+          kind: "graphql",
+          code: "HTTP_REPO",
+          message: "plain http",
+          details: { indexUrl: HTTP_URL },
+        });
+      });
+    });
+
+    it("is asked about, with the button to leave it highlighted", async () => {
+      await mountRepos();
+      await addRepo(HTTP_URL);
+
+      expect(dialog()!.textContent).toContain(HTTP_URL);
+      expect(dialog()!.textContent).toContain("could change the repo's list");
+      const safe = dialog()!.querySelector<HTMLElement>('[data-action="safe"]')!;
+      expect(safe.classList).toContain("btn-accent");
+      expect(document.activeElement).toBe(safe);
+      expect(dialog()!.querySelector('[data-action="risky"]')!.textContent).toContain(
+        "Not recommended",
+      );
+
+      await press("safe");
+      expect(dialog()).toBeNull();
+      expect(ops.addRepo).toHaveBeenCalledOnce();
+      expect(wrapper.find('[data-testid="add-repo"] [role="alert"]').exists()).toBe(false);
+    });
+
+    it("is added when the user still wants it", async () => {
+      await mountRepos();
+      await addRepo(HTTP_URL);
+      await press("risky");
+
+      expect(ops.addRepo).toHaveBeenLastCalledWith(
+        expect.objectContaining({ indexUrl: HTTP_URL, allowHttp: true }),
+      );
+      expect(wrapper.find('[data-testid="repo-added"]').exists()).toBe(true);
+    });
+
+    it("of an added repo has a warning and a move to https, which says when it can't", async () => {
+      ops.fetchExtensionStores.mockResolvedValue([
+        makeStore({ indexUrl: HTTP_URL, isPlainHttp: true }),
+        yarrow,
+      ]);
+      ops.moveRepoToHttps.mockRejectedValueOnce(
+        new ApiError({ kind: "graphql", code: "REPO_FETCH_FAILED", message: "HTTP 404" }),
+      );
+      await mountRepos();
+      const row = () => rows().find((r) => r.attributes("data-url") === HTTP_URL)!;
+      expect(wrapper.findAll('[data-testid="repo-http"]')).toHaveLength(1);
+      expect(row().text()).toContain("Not recommended");
+
+      await row().find('[data-action="move-to-https"]').trigger("click");
+      await flushPromises();
+      expect(ops.moveRepoToHttps).toHaveBeenCalledWith(HTTP_URL);
+      expect(row().find('[data-testid="repo-move-error"]').text()).toContain("HTTP 404");
+
+      ops.moveRepoToHttps.mockResolvedValue(keystone);
+      ops.fetchExtensionStores.mockResolvedValue([keystone, yarrow]);
+      await row().find('[data-action="move-to-https"]').trigger("click");
+      await flushPromises();
+      expect(wrapper.find('[data-testid="repo-http"]').exists()).toBe(false);
+    });
   });
 });

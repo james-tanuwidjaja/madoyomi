@@ -6,9 +6,19 @@ While pull requests come in, each change a user would notice gets a line under *
 
 ## Unreleased
 
-- Installing extensions, playing videos and restoring backups have stricter safety checks. Updating is recommended.
-- Restoring a backup no longer changes which mpv, ffmpeg and yt-dlp Madoyomi uses, your downloads folder or the folders of your own videos. The ones on this PC stay, and the restore lists what it left out so you can choose it again.
-- Madoyomi only plays videos, subtitles and audio tracks from a source when they are at a web address (http or https). Your downloads and your own videos play as before.
+This update is about safety. Updating is recommended for everyone. You still decide what to install, but Madoyomi now tells you more clearly what could happen, highlights the safe choice and marks the other one as not recommended.
+
+- Before you add a repo, the page says what it means: all of its extensions can run on your PC with full access to it.
+- Before an extension is installed, Madoyomi looks through its code for things a normal extension doesn't need, like starting other programs. If it finds some, it explains why that can be a risk and asks you. You can also have it always refuse them: Settings → Sources → Refuse extensions with unusual code. The check is only a help and can miss things.
+- An installed extension stays with the repo it came from. When another of your repos has a newer version, it shows as an update, and Madoyomi shows you both repos and asks before it switches.
+- Repos with an http address get a warning, because the connection isn't protected. The ones you have keep working, and a new button moves them to https if the repo has it.
+- When a source gives a video, subtitles or audio that isn't on the web, Madoyomi asks before it opens it. Your downloads and your own videos play as before.
+- Restoring a backup keeps the mpv, ffmpeg and yt-dlp, the downloads folder and the video folders you chose on this PC. If the backup has other ones, it shows them, and you can tick to use them.
+- Before you go back to 0.6.0, Madoyomi says that it gets no security fixes.
+- The hidden browser some sources need is checked after its download, before it is used.
+- Repos, extensions and backups that are far larger than normal are refused with a clear message.
+- Extensions, the scripts they run and the options they give the player have stricter limits.
+- The player is now mpv 0.42.0, which includes security fixes.
 
 ## 1.1.0
 

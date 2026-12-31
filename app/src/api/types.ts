@@ -35,6 +35,8 @@ export const SERVER_ERROR_CODES = [
   "NOT_FOUND",
   "SIGNATURE_INVALID",
   "SIGNATURE_CHANGED",
+  "RISKY_EXTENSION",
+  "HTTP_REPO",
   "UNTRUSTED",
   "PACKAGE_MISMATCH",
   "INSTALL_FAILED",
@@ -43,6 +45,7 @@ export const SERVER_ERROR_CODES = [
   "EXTENSION_INCOMPATIBLE",
   "BROWSER_NEEDED",
   "PLAYER_NOT_FOUND",
+  "NOT_A_WEB_ADDRESS",
   "PLAYER_FAILED",
   "DOWNLOADS_UNREACHABLE",
   "LOCAL_VIDEOS_UNREACHABLE",
@@ -92,6 +95,8 @@ export interface ExtensionStore {
   format: RepoIndexFormat;
   signingKey: string;
   signingKeyTrusted: boolean;
+  /** At an http address (not one on this PC): anyone on the way can change what it sends. */
+  isPlainHttp: boolean;
   /** Epoch seconds, `"0"` if never refreshed. */
   lastRefreshedAt: LongString;
   lastError: string | null;
@@ -133,7 +138,10 @@ export interface Extension {
   iconUrl: string;
   storeIndexUrl: string | null;
   isInstalled: boolean;
+  /** A newer version is listed: by its own repo, or by another one (`updateOffer`). */
   hasUpdate: boolean;
+  /** The newer version when only another repo has it: updating to it needs the user's yes (`ExtensionConsent`). */
+  updateOffer: ExtensionOffer | null;
   isObsolete: boolean;
   isLoaded: boolean;
   isTorrent: boolean;
@@ -142,6 +150,22 @@ export interface Extension {
   isTrusted: boolean;
   /** Empty for an extension that hasn't run (and after a backend restart, for runtime issues). */
   compatIssues: ExtensionCompatIssue[];
+}
+
+/** `ExtensionOffer`: a newer version that another repo than the extension's own lists. */
+export interface ExtensionOffer {
+  indexUrl: string;
+  repoName: string;
+  signatureHash: string;
+  versionName: string;
+}
+
+/** What the user agreed to for one install or update: exactly what the app showed them, nothing else. */
+export interface ExtensionConsent {
+  /** The APK whose scan findings they accepted (`RISKY_EXTENSION`'s `fileHash`). */
+  riskyFile?: string;
+  /** The repo and certificate the update may come from. */
+  moveTo?: { indexUrl: string; signatureHash: string };
 }
 
 /** `TrustedSignatureType`, as `trustExtension` returns it. */
@@ -1149,6 +1173,7 @@ export interface BackupRepoReport {
   signingKey: string;
   /** Already added here. */
   added: boolean;
+  isPlainHttp: boolean;
 }
 
 export interface BackupCertificateReport {
@@ -1249,6 +1274,8 @@ export interface BackupReport {
   missingSources: BackupSourceReport[];
   settingsFiles: string[];
   sourcePreferences: number;
+  /** The programs and folders its settings name and this PC has otherwise, one line each. */
+  pcSettings: string[];
 }
 
 export type RestoreMode = "MERGE" | "REPLACE";
@@ -1283,6 +1310,8 @@ export interface RestoreRequest {
   mode: RestoreMode;
   library: boolean;
   settings: boolean;
+  /** Also the programs and folders the backup names (`pcSettings` of the report). */
+  pcSettings: boolean;
   repos: string[];
   certificates: string[];
   extensions: string[];

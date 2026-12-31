@@ -31,7 +31,7 @@ function setOpen(value: boolean) {
       <span>New design<NewBadge feature="old-design" /></span>
       <span class="summary">
         Don't like it? Tell us why on GitHub, or go back to {{ OLD_VERSION }}, the last version with
-        the old design. It won't get new features or fixes.
+        the old design. It won't get new features or fixes, not even security fixes.
       </span>
     </div>
     <div class="buttons">

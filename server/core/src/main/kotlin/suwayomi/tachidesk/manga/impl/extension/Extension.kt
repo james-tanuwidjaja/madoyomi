@@ -19,6 +19,7 @@ import eu.kanade.tachiyomi.source.local.LocalSource
 import io.github.oshai.kotlinlogging.KotlinLogging
 import madoyomi.core.error.ErrorCode
 import madoyomi.core.error.MadoyomiException
+import madoyomi.core.extension.ExtensionConsent
 import madoyomi.core.extension.ExtensionLifecycle
 import madoyomi.exthost.ExtensionKind
 import net.dongliu.apk.parser.ApkFile
@@ -100,13 +101,19 @@ object Extension {
     suspend fun installExtension(
         pkgName: String,
         isUpdate: Boolean = false,
+        consent: ExtensionConsent = ExtensionConsent(), // Madoyomi: what the user agreed to
     ): String {
         logger.debug { "Installing $pkgName" }
         // Madoyomi: a verified, APK-only install behind the trust gate (madoyomi.core.extension.ExtensionLifecycle;
         // Keiyoushi's jarUrl is ignored, an untrusted extension is never instantiated). Upstream: download jarUrl or
         // apkUrl, then installExtension(isUpdate = isUpdate) { ExtensionPackage.Jar/Apk(...) }
         val lifecycle = ExtensionLifecycle.default
-        val result = if (isUpdate) lifecycle.update(pkgName, ExtensionKind.MANGA) else lifecycle.install(pkgName, ExtensionKind.MANGA)
+        val result =
+            if (isUpdate) {
+                lifecycle.update(pkgName, ExtensionKind.MANGA, consent)
+            } else {
+                lifecycle.install(pkgName, ExtensionKind.MANGA, consent)
+            }
         return result.pkgName
     }
 
@@ -133,10 +140,11 @@ object Extension {
     suspend fun installExternalExtension(
         inputStream: InputStream,
         extensionName: String,
+        consent: ExtensionConsent = ExtensionConsent(), // Madoyomi: what the user agreed to
     ): String =
         // Madoyomi: signed APKs only, verified and behind the trust gate (a jar has no signature to check). Upstream:
         // .jar -> installExtension(isExternal = true) { ExtensionPackage.Jar(...) }, .apk -> ExtensionPackage.Apk(...)
-        ExtensionLifecycle.default.installExternal(inputStream, extensionName).pkgName
+        ExtensionLifecycle.default.installExternal(inputStream, extensionName, consent).pkgName
 
     sealed class ExtensionPackage {
         abstract val file: Path
@@ -705,12 +713,15 @@ object Extension {
         ExtensionLifecycle.default.uninstall(pkgName, ExtensionKind.MANGA)
     }
 
-    suspend fun updateExtension(pkgName: String): String {
+    suspend fun updateExtension(
+        pkgName: String,
+        consent: ExtensionConsent = ExtensionConsent(), // Madoyomi: what the user agreed to
+    ): String {
         // Madoyomi: the version comes from the repo index, re-fetched by the update (upstream: checkNotNull of the
         // in-memory ExtensionsList.updateMap entry, which a restart loses)
         logger.debug { "Updating $pkgName to ${ExtensionsList.updateMap[pkgName]?.versionName ?: "the listed version"}" }
 
-        val result = installExtension(pkgName, true)
+        val result = installExtension(pkgName, true, consent)
 
         ExtensionsList.updateMap.remove(pkgName)
 

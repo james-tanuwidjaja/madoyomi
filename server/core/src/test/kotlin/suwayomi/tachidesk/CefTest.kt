@@ -2,10 +2,13 @@ package suwayomi.tachidesk
 
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import madoyomi.core.webview.BrowserDownload
+import org.junit.jupiter.api.Assumptions
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.core.error.KoinApplicationAlreadyStartedException
 import org.koin.dsl.module
+import suwayomi.tachidesk.server.generated.BuildConfig
 import suwayomi.tachidesk.server.util.CEFManager
 import java.nio.file.Files
 import kotlin.io.path.ExperimentalPathApi
@@ -19,6 +22,8 @@ class CefTest {
     @Test
     fun downloadedJbrIsValidForJcef() =
         runTest {
+            // Madoyomi: only the platform with a known file (BrowserDownload)
+            Assumptions.assumeTrue(BrowserDownload.of(BuildConfig.JCEF_JBR_RELEASE) != null)
             val tempDownload = Files.createTempDirectory("kcef")
             val module =
                 module {

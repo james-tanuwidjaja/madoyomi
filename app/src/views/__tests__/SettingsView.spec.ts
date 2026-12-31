@@ -66,6 +66,8 @@ const ops = vi.hoisted(() => ({
   changeLocalVideoFolders: vi.fn(),
   fetchSourceBrowser: vi.fn(),
   setSourceBrowser: vi.fn(),
+  fetchRefuseRisky: vi.fn(),
+  setRefuseRisky: vi.fn(),
 }));
 vi.mock("../../api/operations", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -183,6 +185,7 @@ beforeEach(() => {
   );
   ops.fetchLibraryCheck.mockResolvedValue(makeLibraryCheck());
   ops.fetchSourceBrowser.mockResolvedValue({ state: "OFF", percent: null, error: null });
+  ops.fetchRefuseRisky.mockResolvedValue(false);
   downloadSettings = {
     maxParallel: 3,
     perSource: 1,
@@ -1083,6 +1086,22 @@ describe("SettingsView: app updates", () => {
     await flushPromises();
     expect(keep().attributes("data-state")).toBe("checked");
     expect(wrapper.find("#settings-general ~ .card [role='alert']").text()).toBe(trayError);
+  });
+
+  it("asks about extensions with unusual code by default, and can refuse them all", async () => {
+    let refuse = false;
+    ops.fetchRefuseRisky.mockImplementation(async () => refuse);
+    ops.setRefuseRisky.mockImplementation(async (v: boolean) => (refuse = v));
+    await mountSettings();
+    const toggle = () => wrapper.find("[data-testid='refuse-risky-switch']");
+    expect(toggle().attributes("data-state")).toBe("unchecked");
+    await toggle().trigger("click");
+    await flushPromises();
+    expect(ops.setRefuseRisky).toHaveBeenCalledExactlyOnceWith(true);
+    expect(toggle().attributes("data-state")).toBe("checked");
+    await toggle().trigger("click");
+    await flushPromises();
+    expect(toggle().attributes("data-state")).toBe("unchecked");
   });
 
   it("always has the way back to 0.6.0, which asks first and stays open while it goes", async () => {

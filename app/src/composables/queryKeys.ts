@@ -63,6 +63,7 @@ export const queryKeys = {
   downloadsFolder: () => ["api", "downloads", "folder"] as const,
   localVideoFolders: () => ["api", "localVideoFolders"] as const,
   localVideosSync: () => ["api", "localVideosSync"] as const,
+  extensionSafety: () => ["api", "extensionSafety"] as const,
   sourceBrowser: () => ["api", "sourceBrowser"] as const,
   backups: () => ["api", "backups"] as const,
   backupFiles: () => ["api", "backups", "files"] as const,

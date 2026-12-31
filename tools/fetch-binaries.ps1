@@ -13,7 +13,7 @@
        old contents of that folder are removed;
     4. each entry of "licenses" (license texts at the upstream tags) is downloaded into
        tools\bin\downloads\licenses\<name>, checked against its pinned SHA-256 like the download, and copied to
-       <Out>\<dest>\<as> (mpv's own at the top, the texts of the libraries in its DLLs under licenses\);
+       <Out>\<dest>\<as> (mpv's own at the top, the texts of the libraries in it under licenses\);
     5. `<dest>.exe <versionArgs>` must run; its first line is printed.
   A stamp (<Out>\.stamps\<dest>.json, outside the bundled folders) skips steps 2-5 when the folder already holds
   the pinned build with the same files and license texts (-Force redoes them).

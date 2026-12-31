@@ -70,7 +70,8 @@
   <Heading id="go-back">Go back to 0.6.0</Heading>
   <p>
     If you prefer the old design, you can go back to 0.6.0 at any time, also when you never had it.
-    0.6.0 won't get new features or fixes.
+    0.6.0 won't get new features or fixes, and no security fixes either, so Madoyomi doesn't
+    recommend it: a harmful extension, repo or backup can do more damage there.
   </p>
   <Steps>
     <Step>Open <Ui>Settings &rarr; General</Ui>. <Ui>New design</Ui> is at the bottom.</Step>

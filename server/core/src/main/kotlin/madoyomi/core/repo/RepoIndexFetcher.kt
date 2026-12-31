@@ -11,23 +11,48 @@ import eu.kanade.tachiyomi.network.awaitSuccess
 import madoyomi.core.error.ErrorCode
 import madoyomi.core.error.MadoyomiException
 import madoyomi.exthost.ExtensionKind
+import okhttp3.Interceptor
+import okhttp3.Response
 import uy.kohesive.injekt.injectLazy
+import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
-/** Downloads one URL and returns the raw body. Tests replace it with a stub. */
+/** Downloads one URL and returns the raw body, up to a size ([TooLargeException] above it). Tests replace it with a stub. */
 fun interface RepoHttp {
-    suspend fun get(url: String): ByteArray
+    suspend fun get(
+        url: String,
+        maxBytes: Int,
+    ): ByteArray
 }
 
 /** [RepoHttp] on the app's shared OkHttp client (upstream's `NetworkHelper`). */
 object NetworkRepoHttp : RepoHttp {
     private val network: NetworkHelper by injectLazy()
 
-    override suspend fun get(url: String): ByteArray =
+    override suspend fun get(
+        url: String,
+        maxBytes: Int,
+    ): ByteArray =
         network.client
+            .newBuilder()
+            .addNetworkInterceptor(::noDowngrade)
+            .build()
             .newCall(GET(url))
             .awaitSuccess()
-            .use { it.body.bytes() }
+            .use { response ->
+                if (response.body.contentLength() > maxBytes) throw TooLargeException(maxBytes)
+                response.body.byteStream().use { it.readAtMost(maxBytes) }
+            }
+
+    /** An https address may redirect to another one, but not to plain http (OkHttp's own switch also stops http to https). */
+    private fun noDowngrade(chain: Interceptor.Chain): Response {
+        val asked = chain.call().request().url
+        val now = chain.request().url
+        if (asked.isHttps && PlainHttp.isPlain(now.toString())) {
+            throw IOException("it redirects from https to a plain http address ($now)")
+        }
+        return chain.proceed(chain.request())
+    }
 }
 
 /**
@@ -150,7 +175,7 @@ class RepoIndexFetcher(
 
     private suspend fun download(url: String): ByteArray =
         try {
-            decompressIfGzipped(http.get(url))
+            decompressIfGzipped(http.get(url, MAX_INDEX_BYTES))
         } catch (e: CancellationException) {
             throw e
         } catch (e: MadoyomiException) {
