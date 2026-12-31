@@ -19,6 +19,7 @@ import io.github.reactivecircus.cache4k.Cache
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import madoyomi.core.extension.ExtensionLoadGate
+import madoyomi.exthost.ApkInspector
 import madoyomi.exthost.InterfaceCallRepair
 import net.dongliu.apk.parser.ApkFile
 import net.dongliu.apk.parser.ApkParsers
@@ -32,7 +33,6 @@ import java.net.URL
 import java.net.URLClassLoader
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
-import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.io.path.Path
 import kotlin.io.path.absolutePathString
 import kotlin.io.path.nameWithoutExtension
@@ -104,12 +104,8 @@ object PackageTools {
     fun getPackageInfo(apkFile: Path): PackageInfo =
         ApkParsers.getMetaInfo(apkFile.toFile()).toPackageInfo(apkFile.toFile()).apply {
             ApkFile(apkFile.toFile()).use { parsed ->
-                val dbFactory = DocumentBuilderFactory.newInstance()
-                val dBuilder = dbFactory.newDocumentBuilder()
-                val doc =
-                    parsed.manifestXml.byteInputStream().use {
-                        dBuilder.parse(it)
-                    }
+                // Madoyomi: a document type in the manifest is refused (upstream: the parser's defaults)
+                val doc = ApkInspector.parseManifest(parsed.manifestXml)
 
                 logger.trace { parsed.manifestXml }
 

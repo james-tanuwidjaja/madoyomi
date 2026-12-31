@@ -313,6 +313,13 @@ object PlaybackSessions {
         if (video.videoUrl.isBlank()) {
             throw MadoyomiException(ErrorCode.SOURCE_FAILED, "The video has no URL", mapOf("episodeId" to episodeId))
         }
+        if (!video.ownFiles && !AnimeVideos.isWebUrl(video.videoUrl)) {
+            throw MadoyomiException(
+                ErrorCode.SOURCE_FAILED,
+                "The source gave an address that isn't a web address (http or https), so it isn't played",
+                mapOf("episodeId" to episodeId),
+            )
+        }
         // before anything is stopped: a missing mpv leaves the current session playing
         val command = executable()
         val id = UUID.randomUUID().toString()

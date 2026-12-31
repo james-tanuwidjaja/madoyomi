@@ -20,8 +20,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import madoyomi.core.anime.AnimeCategories
 import madoyomi.core.anime.model.table.AnimeCategoryAnimeTable
 import madoyomi.core.anime.model.table.AnimeCategoryTable
@@ -233,6 +236,56 @@ object MadoyomiBackupRestore {
 
     // --- settings ---
 
+    /**
+     * The settings that name a program or a folder on this PC. A backup's are never taken over (a backup can come from
+     * another PC, or from someone else): this PC's stay, and the restore lists the ones it left out.
+     */
+    private val pcSettings =
+        mapOf(
+            PlayerSettingsStore.FILE_NAME to mapOf("mpvPath" to "mpv (Settings, Player)"),
+            DownloadSettingsStore.FILE_NAME to
+                mapOf(
+                    "ffmpegPath" to "ffmpeg (Settings, Downloads)",
+                    "ytDlpPath" to "yt-dlp (Settings, Downloads)",
+                    "folder" to "Downloads folder (Settings, Downloads)",
+                ),
+            LocalVideoFolders.FILE_NAME to mapOf("folders" to "Folders of your own videos (Settings, Local videos)"),
+        )
+
+    /** The backup's settings [file] with this PC's values, from [target], for the [pcSettings]. */
+    private fun withPcSettings(
+        name: String,
+        file: JsonObject,
+        target: File,
+        problems: MutableList<String>,
+    ): JsonObject {
+        val keys = pcSettings[name] ?: return file
+        val here =
+            target
+                .takeIf { it.isFile }
+                ?.let { runCatching { json.parseToJsonElement(it.readText()) as? JsonObject }.getOrNull() }
+                .orEmpty()
+        for ((key, label) in keys) {
+            val theirs = pathsOf(file[key])
+            if (theirs.isNotEmpty() && theirs != pathsOf(here[key])) {
+                problems += "$label: this PC's was kept, the backup's isn't used (${theirs.joinToString().take(MAX_SHOWN)})"
+            }
+        }
+        val empty = file.filterKeys { it in keys }.mapValues { (_, v) -> if (v is JsonArray) JsonArray(emptyList()) else JsonPrimitive("") }
+        return JsonObject(file + empty + here.filterKeys { it in keys })
+    }
+
+    /** The paths in a [pcSettings] value: a string, or the `path` of each folder in a list. */
+    private fun pathsOf(value: JsonElement?): List<String> =
+        when (value) {
+            is JsonPrimitive -> listOfNotNull(value.contentOrNull?.takeIf { it.isNotBlank() })
+            is JsonArray -> value.flatMap(::pathsOf)
+            is JsonObject -> pathsOf(value["path"])
+            null -> emptyList()
+        }
+
+    private const val MAX_SHOWN = 300
+
     private fun restoreSettingsFiles(
         files: List<SettingsFileBackup>,
         problems: MutableList<String>,
@@ -246,7 +299,7 @@ object MadoyomiBackupRestore {
                 problems += "Settings ${file.name}: not readable"
                 return@forEachIndexed
             }
-            write(target, prettyJson.encodeToString(JsonObject.serializer(), parsed))
+            write(target, prettyJson.encodeToString(JsonObject.serializer(), withPcSettings(file.name, parsed, target, problems)))
         }
         PlayerSettingsStore.reload()
         ReaderSettingsStore.reload()

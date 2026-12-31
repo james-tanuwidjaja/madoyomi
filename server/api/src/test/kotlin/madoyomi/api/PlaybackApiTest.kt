@@ -273,6 +273,18 @@ class PlaybackApiTest : AnimeApiTest() {
     }
 
     @Test
+    fun `a video that isn't at a web address is SOURCE_FAILED, and what plays goes on`() {
+        val playing = play(episode(PlaySource())).assertNoErrors().dataPath("playEpisode", "session", "id") as String
+        recordOf(playing)
+
+        val response = play(episode(UrlSource("file:///C:/Videos/a.mkv")))
+
+        assertEquals("SOURCE_FAILED", response.errorCode)
+        assertEquals(playing, currentSession().path("id"))
+        assertEquals("RUNNING", currentSession().path("state"))
+    }
+
+    @Test
     fun `one session at a time - a new one stops the old, and stopPlayback closes mpv and its files`() {
         val episodeId = episode(PlaySource())
         val first = play(episodeId).assertNoErrors().dataPath("playEpisode", "session", "id") as String

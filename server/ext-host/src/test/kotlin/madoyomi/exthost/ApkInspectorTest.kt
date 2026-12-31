@@ -8,6 +8,7 @@ package madoyomi.exthost
 import org.apache.commons.compress.archivers.zip.ZipFile
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.io.TempDir
+import org.xml.sax.SAXException
 import java.io.RandomAccessFile
 import java.nio.file.Path
 import java.util.zip.ZipEntry
@@ -21,6 +22,7 @@ import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.outputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -110,6 +112,16 @@ class ApkInspectorTest {
         val junk = tmp.resolve("junk.apk")
         junk.outputStream().use { it.write("not a zip".toByteArray()) }
         assertFalse(ApkInspector.verify(junk).verified)
+    }
+
+    @Test
+    fun `a manifest with a document type is refused`() {
+        val manifest = """<manifest><application><meta-data android:name="a" android:value="b"/></application></manifest>"""
+        assertEquals("manifest", ApkInspector.parseManifest("""<?xml version="1.0" encoding="UTF-8"?>$manifest""").documentElement.tagName)
+        assertFailsWith<SAXException> { ApkInspector.parseManifest("<!DOCTYPE manifest>$manifest") }
+        assertFailsWith<SAXException> {
+            ApkInspector.parseManifest("""<!DOCTYPE manifest SYSTEM "${tmp.resolve("other.dtd").toUri()}">$manifest""")
+        }
     }
 
     @Test

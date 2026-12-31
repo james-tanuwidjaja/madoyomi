@@ -105,6 +105,9 @@ class AnimeDownloadApiTest : AnimeApiTest() {
         @Volatile
         var audioPath = "/audio/ja.m4a"
 
+        @Volatile
+        var subtitles = listOf(Track("$base/subs/en.vtt", "English"))
+
         override suspend fun getHosterList(episode: SEpisode): List<Hoster> = listOf(Hoster(hosterUrl = "$base/h", hosterName = "Main"))
 
         override suspend fun getVideoList(hoster: Hoster): List<Video> =
@@ -114,7 +117,7 @@ class AnimeDownloadApiTest : AnimeApiTest() {
                     videoTitle = "Main 720p",
                     resolution = 720,
                     headers = headersOf("Referer", "$base/", "sec-ch-ua", sec, "User-Agent", "Madoyomi test agent/1.0"),
-                    subtitleTracks = listOf(Track("$base/subs/en.vtt", "English")),
+                    subtitleTracks = subtitles,
                     audioTracks = listOf(Track("$base$audioPath", "Japanese")),
                 ),
             )
@@ -374,6 +377,17 @@ class AnimeDownloadApiTest : AnimeApiTest() {
         assertEquals(1, data["downloadCount"])
         assertEquals(true, (data.path("episodes", "nodes").asList.single() as Map<*, *>)["downloaded"])
         assertEquals(0, download(episodeId), "a downloaded episode isn't queued again")
+    }
+
+    @Test
+    fun `a subtitle that isn't at a web address is left out, and the episode still downloads`() {
+        val here = File(root, "here.vtt").apply { writeBytes(subtitle) }
+        source.subtitles = listOf(Track(here.absolutePath, "Here"), Track("$base/subs/en.vtt", "English"))
+        val (_, episodeId) = episode()
+        download(episodeId)
+
+        val local = assertNotNull(AnimeDownloads.local(episodeId))
+        assertEquals(listOf("English"), local.subtitles.map { it.second })
     }
 
     @Test

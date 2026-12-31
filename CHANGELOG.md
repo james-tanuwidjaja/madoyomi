@@ -6,6 +6,10 @@ While pull requests come in, each change a user would notice gets a line under *
 
 ## Unreleased
 
+- Installing extensions, playing videos and restoring backups have stricter safety checks. Updating is recommended.
+- Restoring a backup no longer changes which mpv, ffmpeg and yt-dlp Madoyomi uses, your downloads folder or the folders of your own videos. The ones on this PC stay, and the restore lists what it left out so you can choose it again.
+- Madoyomi only plays videos, subtitles and audio tracks from a source when they are at a web address (http or https). Your downloads and your own videos play as before.
+
 ## 1.1.0
 
 Updating from 0.6.0 or earlier? The whole app has had a new design since 1.0.0. See how it looks before you update: https://james-tanuwidjaja.github.io/madoyomi/guide/new-design

@@ -470,13 +470,7 @@ object AnimeEpisodeDownloader : ItemDownloader {
         video.subtitleTracks.forEachIndexed { i, track ->
             if (track.url.isBlank()) return@forEachIndexed
             try {
-                val local = File(track.url).takeIf { !track.url.contains("://") && it.isFile }
-                if (local != null) {
-                    val copy = File(staging, "sub-$i.${subtitleExt(track.url, null, local.readBytes().take(64).toByteArray())}")
-                    local.copyTo(copy, overwrite = true)
-                    saved += StagedTrack(copy, track.lang)
-                    return@forEachIndexed
-                }
+                if (!AnimeVideos.isWebUrl(track.url)) throw IOException("it isn't a web address")
                 get(client, track.url, headers, 0).use { r ->
                     if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
                     val bytes = withContext(Dispatchers.IO) { r.body.bytes() }

@@ -79,6 +79,8 @@ can't turn mpv's own controller or keys back on):
 - `--ytdl=no` always: otherwise mpv's ytdl hook retries a failed URL through yt-dlp with a browser User-Agent, which
   hides header bugs and leaks requests (found in the early mpv spike).
 - A `"` in the URL is sent as `%22` (Java doesn't escape it on Windows); a URL with a line break isn't played.
+- A source's video must be at an `http` or `https` address, else `playEpisode` is `SOURCE_FAILED`. Only the files
+  Madoyomi found itself (downloads, the user's own videos) are played by their paths.
 - mpv's output goes to `<data dir>/logs/mpv.log` (the last session's). mpv gets the backend's environment without
   `MADOYOMI_TOKEN`.
 
@@ -100,7 +102,7 @@ The external subtitle and audio tracks are not in this file: they are added over
 get the source's label as their title (see below).
 
 Left out (and logged as a warning): a header with an invalid name or a line break in its value, a track without a
-URL, and an `mpvArgs` option that would take control away from Madoyomi: the IPC options, `config`, `config-dir`,
+URL or (from a source) not at an `http` or `https` address, and an `mpvArgs` option that would take control away from Madoyomi: the IPC options, `config`, `config-dir`,
 `include`, `profile`, `ytdl*`, `script*`, `load-scripts`, `input-conf`/`input-file`/`input-commands`, `log-file`,
 encoding outputs (`o`, `of`, `oac`, `ovc` and their options), `stream-record`, `record-file`, `screenshot-*`,
 `watch-later-*`, `save-position-on-quit`, `idle`, `playlist`, `start`, `force-media-title` and `wid` (the window mpv

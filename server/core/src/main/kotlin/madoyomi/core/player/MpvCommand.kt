@@ -6,6 +6,7 @@ package madoyomi.core.player
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import madoyomi.core.anime.AnimeVideos.EpisodeVideo
+import madoyomi.core.anime.AnimeVideos.isWebUrl
 import java.io.File
 import java.util.Locale
 
@@ -24,6 +25,9 @@ import java.util.Locale
  * `http-header-fields-append=Name: value` (never the comma-joined `http-header-fields`, which splits values on `,`).
  * Subtitles and audio tracks are not in the file: the session adds them over IPC with their labels ([Track]).
  * `--ytdl=no` always: otherwise mpv's ytdl hook retries a failed URL through yt-dlp with a browser User-Agent.
+ *
+ * mpv opens much more than web addresses (files, network shares, devices), so a source's video and
+ * tracks must be `http` or `https`; only the files Madoyomi found itself ([EpisodeVideo.ownFiles]) are played by path.
  *
  * A header with an invalid name or a line break, and an `mpvArgs` option that would take control away from Madoyomi
  * ([DENIED_OPTIONS]: the IPC pipe, config and script loading, files it would write) are left out and listed in
@@ -97,7 +101,7 @@ object MpvCommand {
         video: EpisodeVideo,
         options: Options,
     ): Built {
-        val url = playableUrl(video.videoUrl)
+        val url = playableUrl(video.videoUrl, video.ownFiles)
         val dropped = mutableListOf<String>()
         val include = StringBuilder("# Madoyomi playback session: generated, deleted when mpv exits\n")
 
@@ -130,12 +134,14 @@ object MpvCommand {
         for (track in video.subtitleTracks) {
             when {
                 track.url.isBlank() || hasLineBreak(track.url) -> dropped += "subtitle track ${track.lang}: no usable URL"
+                !video.ownFiles && !isWebUrl(track.url) -> dropped += "subtitle track ${track.lang}: not a web address"
                 else -> tracks += Track(Track.Kind.SUBTITLE, track.url.trim(), track.lang.trim())
             }
         }
         for (track in video.audioTracks) {
             when {
                 track.url.isBlank() || hasLineBreak(track.url) -> dropped += "audio track ${track.lang}: no usable URL"
+                !video.ownFiles && !isWebUrl(track.url) -> dropped += "audio track ${track.lang}: not a web address"
                 else -> tracks += Track(Track.Kind.AUDIO, track.url.trim(), track.lang.trim())
             }
         }
@@ -189,12 +195,16 @@ object MpvCommand {
 
     /**
      * The URL as one safe argument: no line breaks or NUL, and `"` percent-encoded (Java doesn't escape it on Windows;
-     * `%22` is the same URL).
+     * `%22` is the same URL). A web address, unless it is one of Madoyomi's [ownFiles].
      */
-    fun playableUrl(url: String): String {
+    fun playableUrl(
+        url: String,
+        ownFiles: Boolean = false,
+    ): String {
         val trimmed = url.trim()
         require(trimmed.isNotEmpty()) { "The video has no URL" }
         require(!hasLineBreak(trimmed) && '\u0000' !in trimmed) { "The video URL has a line break" }
+        require(ownFiles || isWebUrl(trimmed)) { "The video URL isn't a web address" }
         return trimmed.replace("\"", "%22")
     }
 

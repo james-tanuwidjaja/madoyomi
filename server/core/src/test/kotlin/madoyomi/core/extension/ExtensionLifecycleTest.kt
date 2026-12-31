@@ -48,6 +48,7 @@ import org.objectweb.asm.Opcodes
 import suwayomi.tachidesk.graphql.types.DatabaseType
 import suwayomi.tachidesk.manga.impl.Search
 import suwayomi.tachidesk.manga.impl.Source
+import suwayomi.tachidesk.manga.impl.extension.Extension
 import suwayomi.tachidesk.manga.impl.util.ChildFirstURLClassLoader
 import suwayomi.tachidesk.manga.impl.util.PackageTools
 import suwayomi.tachidesk.manga.impl.util.source.GetSource
@@ -589,6 +590,65 @@ class ExtensionLifecycleTest {
             ErrorCode.NOT_FOUND,
             failure { lifecycle.install("eu.kanade.tachiyomi.animeextension.en.none", ExtensionKind.ANIME) }.code,
         )
+    }
+
+    // --- assets ---
+
+    private fun zip(
+        file: Path,
+        vararg entries: Pair<String, String>,
+    ) = ZipOutputStream(file.outputStream()).use { out ->
+        for ((name, text) in entries) {
+            out.putNextEntry(ZipEntry(name))
+            out.write(text.toByteArray())
+            out.closeEntry()
+        }
+    }
+
+    private fun unzip(file: Path): Map<String, String> =
+        java.util.zip.ZipFile(file.toFile()).use { zip ->
+            zip.entries().toList().associate { it.name to zip.getInputStream(it).readBytes().decodeToString() }
+        }
+
+    @Test
+    fun `an APK's assets go into the jar, and nothing else is written`() {
+        val apk = tmp.resolve("a/ext.apk").also { it.parent.createDirectories() }
+        val jar = tmp.resolve("b/ext.jar").also { it.parent.createDirectories() }
+        zip(apk, "classes.dex" to "dex", "assets/i18n/en.properties" to "a=b", "assets/x..y.txt" to "dots", "A.class" to "apk")
+        zip(jar, "A.class" to "jar", "META-INF/MANIFEST.MF" to "m")
+
+        Extension.extractAssetsFromApk(apk, jar)
+
+        assertEquals(mapOf("A.class" to "jar", "assets/i18n/en.properties" to "a=b", "assets/x..y.txt" to "dots"), unzip(jar))
+        assertEquals(listOf(apk), apk.parent.listDirectoryEntries())
+        assertEquals(listOf(jar), jar.parent.listDirectoryEntries())
+    }
+
+    @Test
+    fun `an APK whose asset names lead out of the assets folder is refused, and nothing is written`() {
+        for (name in listOf("assets/../../out.txt", "assets/a/../../../out.txt", "assets/..\\..\\out.txt")) {
+            val dir = tmp.resolve(UUID.randomUUID().toString())
+            val apk = dir.resolve("a/ext.apk").also { it.parent.createDirectories() }
+            val jar = dir.resolve("b/ext.jar").also { it.parent.createDirectories() }
+            zip(apk, "assets/a.txt" to "a", name to "out")
+            zip(jar, "A.class" to "jar")
+
+            val e = assertFailsWith<MadoyomiException>(name) { Extension.extractAssetsFromApk(apk, jar) }
+
+            assertEquals(ErrorCode.INSTALL_FAILED, e.code, name)
+            assertEquals(mapOf("A.class" to "jar"), unzip(jar), name)
+            assertEquals(
+                setOf(apk, jar),
+                dir
+                    .toFile()
+                    .walk()
+                    .filter { it.isFile }
+                    .map { it.toPath() }
+                    .toSet(),
+                name,
+            )
+        }
+        assertFalse(tmp.resolve("out.txt").exists())
     }
 
     // --- sideloads ---

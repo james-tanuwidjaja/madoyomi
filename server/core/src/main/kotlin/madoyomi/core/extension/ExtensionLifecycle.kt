@@ -375,30 +375,30 @@ class ExtensionLifecycle(
         runCatching { apk.parent.deleteRecursively() }
     }
 
+    /** The signature first: the manifest of an APK without a valid one isn't read. */
     private fun inspect(apk: Path): ApkInspection {
-        val inspection =
-            try {
-                ApkInspector.inspect(apk)
-            } catch (e: Exception) {
-                throw MadoyomiException(
-                    ErrorCode.SIGNATURE_INVALID,
-                    "Not a valid APK: ${e.message ?: e.javaClass.simpleName}",
-                    mapOf("errors" to listOfNotNull(e.message)),
-                    e,
-                )
-            }
-        if (!inspection.signature.verified || inspection.signature.signatureHash == null) {
+        val signature = ApkInspector.verify(apk)
+        if (!signature.verified || signature.signatureHash == null) {
             throw MadoyomiException(
                 ErrorCode.SIGNATURE_INVALID,
-                "The APK of ${inspection.packageName} has no valid signature: " +
-                    inspection.signature.errors
+                "The APK has no valid signature: " +
+                    signature.errors
                         .take(3)
                         .joinToString("; ")
                         .ifEmpty { "not signed" },
-                mapOf("pkgName" to inspection.packageName, "errors" to inspection.signature.errors.take(10)),
+                mapOf("errors" to signature.errors.take(10)),
             )
         }
-        return inspection
+        return try {
+            ApkInspector.inspect(apk, signature)
+        } catch (e: Exception) {
+            throw MadoyomiException(
+                ErrorCode.SIGNATURE_INVALID,
+                "Not a valid APK: ${e.message ?: e.javaClass.simpleName}",
+                mapOf("errors" to listOfNotNull(e.message)),
+                e,
+            )
+        }
     }
 
     /** The checks after the signature: kind, listing, main class; returns the warnings. */

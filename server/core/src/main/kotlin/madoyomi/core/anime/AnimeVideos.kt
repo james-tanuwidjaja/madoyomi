@@ -21,6 +21,7 @@ import madoyomi.core.anime.model.table.EpisodeTable
 import madoyomi.core.error.ErrorClassifier
 import madoyomi.core.error.ErrorCode
 import madoyomi.core.error.MadoyomiException
+import madoyomi.core.local.LocalVideoSource
 import madoyomi.core.player.PlayerSettings
 import madoyomi.core.player.PlayerSettingsStore
 import madoyomi.core.player.VideoPreferences
@@ -84,7 +85,17 @@ object AnimeVideos {
         val sourceIndex: Int = index,
         /** Of the preferred server, or at the hoster's target quality ([VideoPreferences]); false without one. */
         val matchesPreference: Boolean = false,
+        /**
+         * The video and its tracks are files Madoyomi found itself (a download, the user's own videos), so their paths
+         * are played. Never set for an extension's source: its addresses must be web addresses ([isWebUrl]).
+         */
+        val ownFiles: Boolean = false,
     )
+
+    /** An `http` or `https` address, the only kind an extension's source may give for a video or a track. */
+    fun isWebUrl(url: String): Boolean = WEB_URL.containsMatchIn(url.trim())
+
+    private val WEB_URL = Regex("^https?://[^/]", RegexOption.IGNORE_CASE)
 
     data class VideoHeader(
         val name: String,
@@ -396,6 +407,7 @@ object AnimeVideos {
             mpvArgs = video.mpvArgs.map { (name, value) -> VideoHeader(name, value) },
             sourceIndex = ranked.sourceIndex,
             matchesPreference = ranked.matchesPreference,
+            ownFiles = source === LocalVideoSource,
         )
     }
 }

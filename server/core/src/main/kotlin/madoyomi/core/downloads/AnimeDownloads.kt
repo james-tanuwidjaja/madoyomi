@@ -488,6 +488,7 @@ object AnimeDownloads {
         audioTracks = audio,
         timestamps = emptyList(),
         mpvArgs = mpvArgs,
+        ownFiles = true,
     )
 
     /**

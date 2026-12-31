@@ -37,6 +37,7 @@ class MpvCommandTest {
         subtitles: List<String> = emptyList(),
         audio: List<String> = emptyList(),
         mpvArgs: List<Pair<String, String>> = emptyList(),
+        ownFiles: Boolean = false,
     ) = EpisodeVideo(
         index = 0,
         videoTitle = "1080p",
@@ -51,6 +52,7 @@ class MpvCommandTest {
         audioTracks = audio.map { VideoTrack(it, "Japanese") },
         timestamps = emptyList(),
         mpvArgs = mpvArgs.map { VideoHeader(it.first, it.second) },
+        ownFiles = ownFiles,
     )
 
     /** The include file's options, decoded as mpv decodes `%n%` (n = the value's length in UTF-8 bytes). */
@@ -128,7 +130,7 @@ class MpvCommandTest {
         val built =
             MpvCommand.build(
                 video(
-                    subtitles = listOf("https://subs/en,1.vtt", "C:\\Users\\me\\subs\\ep 1.ass", " "),
+                    subtitles = listOf("https://subs/en,1.vtt", "https://subs/ep 1.ass", " "),
                     audio = listOf("https://audio/ja.m4a"),
                 ),
                 options,
@@ -137,7 +139,7 @@ class MpvCommandTest {
         assertEquals(
             listOf(
                 MpvCommand.Track(MpvCommand.Track.Kind.SUBTITLE, "https://subs/en,1.vtt", "English"),
-                MpvCommand.Track(MpvCommand.Track.Kind.SUBTITLE, "C:\\Users\\me\\subs\\ep 1.ass", "English"),
+                MpvCommand.Track(MpvCommand.Track.Kind.SUBTITLE, "https://subs/ep 1.ass", "English"),
                 MpvCommand.Track(MpvCommand.Track.Kind.AUDIO, "https://audio/ja.m4a", "Japanese"),
             ),
             built.tracks,
@@ -149,6 +151,58 @@ class MpvCommandTest {
             MpvCommand.Track(MpvCommand.Track.Kind.SUBTITLE, "u", " ").command(select = false),
         )
         assertEquals(listOf("subtitle track English: no usable URL"), built.dropped)
+    }
+
+    private val notWeb =
+        listOf(
+            "C:\\Videos\\ep 1.mkv",
+            "\\\\server\\share\\ep 1.mkv",
+            "//server/share/ep 1.mkv",
+            "file:///C:/Videos/ep%201.mkv",
+            "av://lavfi:testsrc",
+            "edl://a.mkv",
+            "memory://x",
+            "data:text/vtt,x",
+            "https:/one-slash",
+            "https:///no-host",
+            "xhttps://cdn.example.org/a",
+            "-",
+        )
+
+    @Test
+    fun `a source's video must be a web address`() {
+        for (url in notWeb) {
+            assertFailsWith<IllegalArgumentException>(url) { MpvCommand.build(video(url = url), options) }
+        }
+        for (url in listOf("http://127.0.0.1:8080/a.m3u8", "HTTPS://cdn.example.org/a.mp4", " https://cdn.example.org/a ")) {
+            assertEquals(url.trim(), MpvCommand.build(video(url = url), options).args.last())
+        }
+    }
+
+    @Test
+    fun `a source's track that isn't a web address is left out, and the video still plays`() {
+        for (url in notWeb) {
+            val built = MpvCommand.build(video(subtitles = listOf(url, "https://subs/en.vtt"), audio = listOf(url)), options)
+            assertEquals(listOf("https://subs/en.vtt"), built.tracks.map { it.url }, url)
+            assertEquals(
+                listOf("subtitle track English: not a web address", "audio track Japanese: not a web address"),
+                built.dropped,
+                url,
+            )
+        }
+    }
+
+    @Test
+    fun `the files Madoyomi found itself play by their paths, tracks included`() {
+        val path = "C:\\Videos\\ep 1.mkv"
+        val built =
+            MpvCommand.build(
+                video(url = path, subtitles = listOf("C:\\Videos\\ep 1.ass"), audio = listOf("C:\\Videos\\ep 1.m4a"), ownFiles = true),
+                options,
+            )
+        assertEquals(path, built.args.last())
+        assertEquals(listOf("C:\\Videos\\ep 1.ass", "C:\\Videos\\ep 1.m4a"), built.tracks.map { it.url })
+        assertEquals(emptyList(), built.dropped)
     }
 
     @Test

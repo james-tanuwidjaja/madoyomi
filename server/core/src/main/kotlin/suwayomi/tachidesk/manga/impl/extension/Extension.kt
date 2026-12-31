@@ -17,6 +17,8 @@ import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.SourceFactory
 import eu.kanade.tachiyomi.source.local.LocalSource
 import io.github.oshai.kotlinlogging.KotlinLogging
+import madoyomi.core.error.ErrorCode
+import madoyomi.core.error.MadoyomiException
 import madoyomi.core.extension.ExtensionLifecycle
 import madoyomi.exthost.ExtensionKind
 import net.dongliu.apk.parser.ApkFile
@@ -67,7 +69,6 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
-import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.Path
 import kotlin.io.path.absolutePathString
 import kotlin.io.path.copyTo
@@ -75,17 +76,13 @@ import kotlin.io.path.createDirectories
 import kotlin.io.path.createParentDirectories
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.deleteIfExists
-import kotlin.io.path.deleteRecursively
 import kotlin.io.path.div
 import kotlin.io.path.exists
 import kotlin.io.path.inputStream
-import kotlin.io.path.isRegularFile
 import kotlin.io.path.isSameFileAs
 import kotlin.io.path.name
 import kotlin.io.path.nameWithoutExtension
 import kotlin.io.path.outputStream
-import kotlin.io.path.relativeTo
-import kotlin.io.path.walk
 
 object Extension {
     private val logger = KotlinLogging.logger {}
@@ -586,56 +583,58 @@ object Extension {
         saveImage("$iconCacheDir/$pkgName", inputStream, null)
     }
 
-    // Madoyomi: internal (upstream: private), also used by madoyomi.core.extension.ExtensionLifecycle
-    @OptIn(ExperimentalPathApi::class)
+    // Madoyomi: internal (upstream: private), also used by madoyomi.core.extension.ExtensionLifecycle.
+    // The assets are copied from the APK straight into the jar (upstream: unpacked into a folder under their names from
+    // the APK, then packed), and an APK with an asset name that has a ".." part is refused.
     internal fun extractAssetsFromApk(
         apkFile: Path,
         jarFile: Path,
     ) {
-        val assetsFolder = apkFile.parent / "${apkFile.nameWithoutExtension}_assets"
-        assetsFolder.createDirectories()
-        ZipInputStream(apkFile.inputStream()).use { zipInputStream ->
-            var zipEntry = zipInputStream.nextEntry
-            while (zipEntry != null) {
-                if (zipEntry.name.startsWith("assets/") && !zipEntry.isDirectory) {
-                    val assetFile = assetsFolder / zipEntry.name
-                    assetFile.createParentDirectories()
-                    assetFile.outputStream().use { outputStream ->
-                        zipInputStream.copyTo(outputStream)
-                    }
-                }
-                zipEntry = zipInputStream.nextEntry
-            }
-        }
-
         val tempJarFile = jarFile.parent / "${jarFile.nameWithoutExtension}_temp.jar"
-        ZipInputStream(jarFile.inputStream()).use { jarZipInputStream ->
+        try {
             ZipOutputStream(tempJarFile.outputStream()).use { jarZipOutputStream ->
-                var zipEntry = jarZipInputStream.nextEntry
-                while (zipEntry != null) {
-                    if (!zipEntry.name.startsWith("META-INF/")) {
-                        jarZipOutputStream.putNextEntry(ZipEntry(zipEntry.name))
-                        jarZipInputStream.copyTo(jarZipOutputStream)
-                    }
-                    zipEntry = jarZipInputStream.nextEntry
-                }
-                assetsFolder.walk().forEach { file ->
-                    if (file.isRegularFile()) {
-                        jarZipOutputStream.putNextEntry(ZipEntry(file.relativeTo(assetsFolder).toString().replace("\\", "/")))
-                        file.inputStream().use { inputStream ->
-                            inputStream.copyTo(jarZipOutputStream)
+                val written = mutableSetOf<String>()
+                ZipInputStream(jarFile.inputStream()).use { jarZipInputStream ->
+                    var zipEntry = jarZipInputStream.nextEntry
+                    while (zipEntry != null) {
+                        if (!zipEntry.name.startsWith("META-INF/")) {
+                            written += zipEntry.name
+                            jarZipOutputStream.putNextEntry(ZipEntry(zipEntry.name))
+                            jarZipInputStream.copyTo(jarZipOutputStream)
                         }
-                        jarZipOutputStream.closeEntry()
+                        zipEntry = jarZipInputStream.nextEntry
+                    }
+                }
+                ZipInputStream(apkFile.inputStream()).use { zipInputStream ->
+                    var zipEntry = zipInputStream.nextEntry
+                    while (zipEntry != null) {
+                        if (zipEntry.name.startsWith("assets/") && !zipEntry.isDirectory) {
+                            val name = assetName(zipEntry.name)
+                            if (written.add(name)) {
+                                jarZipOutputStream.putNextEntry(ZipEntry(name))
+                                zipInputStream.copyTo(jarZipOutputStream)
+                                jarZipOutputStream.closeEntry()
+                            }
+                        }
+                        zipEntry = zipInputStream.nextEntry
                     }
                 }
             }
+
+            jarFile.deleteIfExists()
+            tempJarFile.copyTo(jarFile)
+        } finally {
+            tempJarFile.deleteIfExists()
         }
+    }
 
-        jarFile.deleteIfExists()
-        tempJarFile.copyTo(jarFile)
-        tempJarFile.deleteExisting()
-
-        assetsFolder.deleteRecursively()
+    // Madoyomi: an asset's name in the jar, with forward slashes; one with a ".." part refuses the APK
+    private fun assetName(name: String): String {
+        val normal = name.replace('\\', '/')
+        if (normal.split('/').any { it == ".." }) {
+            throw MadoyomiException(ErrorCode.INSTALL_FAILED, "The APK has a file with a path that isn't allowed: $name")
+        }
+        return normal
     }
 
     private fun extractAndParseAndroidManifest(jar: Path): AndroidManifestParser.AndroidManifest =
