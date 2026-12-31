@@ -16,8 +16,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * [MpvCommand]: the S4 header forms, subtitles and audio tracks, the source's `mpvArgs` with the
- * reserved ones left out, and only our own values on the command line. The include file is read back with mpv's
+ * [MpvCommand]: the S4 header forms, subtitles and audio tracks, the source's `mpvArgs` with only
+ * the allowed ones kept, and only our own values on the command line. The include file is read back with mpv's
  * fixed-length quoting (`name=%<bytes>%value`), so a value comes back exactly as the source gave it.
  */
 class MpvCommandTest {
@@ -37,6 +37,7 @@ class MpvCommandTest {
         subtitles: List<String> = emptyList(),
         audio: List<String> = emptyList(),
         mpvArgs: List<Pair<String, String>> = emptyList(),
+        ownFiles: Boolean = false,
     ) = EpisodeVideo(
         index = 0,
         videoTitle = "1080p",
@@ -51,6 +52,7 @@ class MpvCommandTest {
         audioTracks = audio.map { VideoTrack(it, "Japanese") },
         timestamps = emptyList(),
         mpvArgs = mpvArgs.map { VideoHeader(it.first, it.second) },
+        ownFiles = ownFiles,
     )
 
     /** The include file's options, decoded as mpv decodes `%n%` (n = the value's length in UTF-8 bytes). */
@@ -128,7 +130,7 @@ class MpvCommandTest {
         val built =
             MpvCommand.build(
                 video(
-                    subtitles = listOf("https://subs/en,1.vtt", "C:\\Users\\me\\subs\\ep 1.ass", " "),
+                    subtitles = listOf("https://subs/en,1.vtt", "https://subs/ep 1.ass", " "),
                     audio = listOf("https://audio/ja.m4a"),
                 ),
                 options,
@@ -137,7 +139,7 @@ class MpvCommandTest {
         assertEquals(
             listOf(
                 MpvCommand.Track(MpvCommand.Track.Kind.SUBTITLE, "https://subs/en,1.vtt", "English"),
-                MpvCommand.Track(MpvCommand.Track.Kind.SUBTITLE, "C:\\Users\\me\\subs\\ep 1.ass", "English"),
+                MpvCommand.Track(MpvCommand.Track.Kind.SUBTITLE, "https://subs/ep 1.ass", "English"),
                 MpvCommand.Track(MpvCommand.Track.Kind.AUDIO, "https://audio/ja.m4a", "Japanese"),
             ),
             built.tracks,
@@ -151,8 +153,60 @@ class MpvCommandTest {
         assertEquals(listOf("subtitle track English: no usable URL"), built.dropped)
     }
 
+    private val notWeb =
+        listOf(
+            "C:\\Videos\\ep 1.mkv",
+            "\\\\server\\share\\ep 1.mkv",
+            "//server/share/ep 1.mkv",
+            "file:///C:/Videos/ep%201.mkv",
+            "av://lavfi:testsrc",
+            "edl://a.mkv",
+            "memory://x",
+            "data:text/vtt,x",
+            "https:/one-slash",
+            "https:///no-host",
+            "xhttps://cdn.example.org/a",
+            "-",
+        )
+
     @Test
-    fun `the source's mpvArgs are applied, except the options Madoyomi keeps for itself`() {
+    fun `a source's video must be a web address`() {
+        for (url in notWeb) {
+            assertFailsWith<IllegalArgumentException>(url) { MpvCommand.build(video(url = url), options) }
+        }
+        for (url in listOf("http://127.0.0.1:8080/a.m3u8", "HTTPS://cdn.example.org/a.mp4", " https://cdn.example.org/a ")) {
+            assertEquals(url.trim(), MpvCommand.build(video(url = url), options).args.last())
+        }
+    }
+
+    @Test
+    fun `a source's track that isn't a web address is left out, and the video still plays`() {
+        for (url in notWeb) {
+            val built = MpvCommand.build(video(subtitles = listOf(url, "https://subs/en.vtt"), audio = listOf(url)), options)
+            assertEquals(listOf("https://subs/en.vtt"), built.tracks.map { it.url }, url)
+            assertEquals(
+                listOf("subtitle track English: not a web address", "audio track Japanese: not a web address"),
+                built.dropped,
+                url,
+            )
+        }
+    }
+
+    @Test
+    fun `the files Madoyomi found itself play by their paths, tracks included`() {
+        val path = "C:\\Videos\\ep 1.mkv"
+        val built =
+            MpvCommand.build(
+                video(url = path, subtitles = listOf("C:\\Videos\\ep 1.ass"), audio = listOf("C:\\Videos\\ep 1.m4a"), ownFiles = true),
+                options,
+            )
+        assertEquals(path, built.args.last())
+        assertEquals(listOf("C:\\Videos\\ep 1.ass", "C:\\Videos\\ep 1.m4a"), built.tracks.map { it.url })
+        assertEquals(emptyList(), built.dropped)
+    }
+
+    @Test
+    fun `the source's mpvArgs are applied when they are on the list, and left out otherwise`() {
         val built =
             MpvCommand.build(
                 video(
@@ -160,30 +214,62 @@ class MpvCommandTest {
                         listOf(
                             "demuxer-max-bytes" to "50M",
                             "--cache" to "yes",
-                            "input-ipc-server" to "\\\\.\\pipe\\other",
-                            "scripts-append" to "evil.lua",
-                            "script-opts-append" to "a=b",
-                            "ytdl" to "yes",
-                            "--config-dir" to "C:/elsewhere",
-                            "o" to "C:/out.mkv",
+                            "sub-ass-override" to "force",
+                            "input-ipc-server" to "x",
+                            "scripts-append" to "x",
+                            "--config-dir" to "x",
+                            "stream-dump" to "x",
+                            "vo-image-outdir" to "x",
+                            "ao-pcm-file" to "x",
+                            "an-option-of-a-later-mpv" to "x",
                             "Not An Option" to "x",
+                            "cache-secs" to "1\n2",
                         ),
                 ),
                 options,
             )
-        assertEquals(listOf("demuxer-max-bytes" to "50M", "cache" to "yes"), decode(built.include).drop(1))
+        assertEquals(
+            listOf("demuxer-max-bytes" to "50M", "cache" to "yes", "sub-ass-override" to "force"),
+            decode(built.include).drop(1),
+        )
         assertEquals(
             listOf(
-                "mpv option input-ipc-server (reserved)",
-                "mpv option scripts-append (reserved)",
-                "mpv option script-opts-append (reserved)",
-                "mpv option ytdl (reserved)",
-                "mpv option config-dir (reserved)",
-                "mpv option o (reserved)",
+                "mpv option input-ipc-server (not allowed)",
+                "mpv option scripts-append (not allowed)",
+                "mpv option config-dir (not allowed)",
+                "mpv option stream-dump (not allowed)",
+                "mpv option vo-image-outdir (not allowed)",
+                "mpv option ao-pcm-file (not allowed)",
+                "mpv option an-option-of-a-later-mpv (not allowed)",
                 "mpv option with an invalid name",
+                "mpv option cache-secs: line break in the value",
             ),
             built.dropped,
         )
+    }
+
+    @Test
+    fun `the demuxer options a source may pass on are a list too`() {
+        val kept =
+            listOf(
+                "demuxer-lavf-o" to "force_mpegts=1",
+                "demuxer-lavf-o" to "force_mpegts=1,extension_picky=0",
+                "demuxer-lavf-o-append" to "seg_max_retry=3",
+            )
+        val built = MpvCommand.build(video(mpvArgs = kept), options)
+        assertEquals(kept, decode(built.include).drop(1))
+        assertEquals(emptyList(), built.dropped)
+
+        for (value in listOf(
+            "protocol_whitelist=x",
+            "force_mpegts=1,protocol_whitelist=x",
+            "force_mpegts=\"1,protocol_whitelist=x\"",
+            "",
+        )) {
+            val other = MpvCommand.build(video(mpvArgs = listOf("demuxer-lavf-o" to value)), options)
+            assertEquals(emptyList(), decode(other.include).drop(1), value)
+            assertEquals(listOf("mpv option demuxer-lavf-o: a value that isn't allowed"), other.dropped, value)
+        }
     }
 
     @Test
@@ -234,18 +320,21 @@ class MpvCommandTest {
             ),
             built.args,
         )
-        // the source's osc and bindings are in the include, and lose to ours after it; its wid never gets anywhere
-        assertEquals(listOf("osc" to "yes", "input-default-bindings" to "yes"), decode(built.include).drop(1))
-        assertEquals(listOf("mpv option wid (reserved)", "mpv option wid-append (reserved)"), built.dropped)
+        // the controls, the bindings and the window are never the source's to set
+        assertEquals(emptyList(), decode(built.include).drop(1))
+        assertEquals(
+            listOf("osc", "wid", "wid-append", "input-default-bindings").map { "mpv option $it (not allowed)" },
+            built.dropped,
+        )
     }
 
     @Test
-    fun `in a separate window the command line is the one it always was, and wid stays reserved`() {
+    fun `in a separate window the command line is the one it always was, and wid stays ours`() {
         val separate = MpvCommand.build(video(mpvArgs = listOf("wid" to "99")), options.copy(window = LaunchWindow.Separate("why")))
         val default = MpvCommand.build(video(mpvArgs = listOf("wid" to "99")), options)
         assertEquals(default.args, separate.args)
         assertFalse(separate.args.any { it.startsWith("--wid") || it.startsWith("--osc") || (it.startsWith("--input-") && "ipc" !in it) })
-        assertEquals(listOf("mpv option wid (reserved)"), separate.dropped)
+        assertEquals(listOf("mpv option wid (not allowed)"), separate.dropped)
     }
 
     @Test

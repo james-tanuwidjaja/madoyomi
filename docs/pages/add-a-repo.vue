@@ -6,8 +6,10 @@
   </p>
   <Callout type="warning" title="Only add repos you trust.">
     <p>
-      Adding a repo trusts its signing key, so its extensions can be installed and run without
-      another prompt, and an extension runs on your PC with your rights.
+      Adding a repo trusts its signing key: all of its extensions, now and later, can be installed
+      and run without another prompt. An extension is a program with full access to this PC, so a
+      harmful one could read, change or delete your files. Madoyomi doesn't check repos or their
+      extensions: only add a repo if you know who runs it.
     </p>
   </Callout>
   <p>Madoyomi doesn't list, recommend or link to repos, and this guide can't help you find them.</p>
@@ -44,6 +46,20 @@
     refreshed.
   </p>
   <Shot src="/screenshots/repos-added.png" alt="The repo added, under Anime repos" />
+
+  <Heading id="http-addresses">Addresses that start with http</Heading>
+  <p>
+    An address that starts with <code>http</code> instead of <code>https</code> isn't protected:
+    someone on the same network, like a public Wi-Fi, could change the repo's list on its way to
+    you. Madoyomi asks before it adds one. <Ui>Don't add it</Ui> is the safe choice;
+    <Ui>Add anyway</Ui> isn't recommended, but it's yours to decide.
+  </p>
+  <p>
+    A repo you already have at such an address keeps working and is marked
+    <Ui>Not recommended</Ui>. Click <Ui>Move to https</Ui> to use the same address with
+    <code>https</code>. It only moves if the repo answers there with the same signing key; otherwise
+    it stays as it was.
+  </p>
 
   <Heading id="keep-repos-up-to-date">Keep repos up to date</Heading>
   <ul>

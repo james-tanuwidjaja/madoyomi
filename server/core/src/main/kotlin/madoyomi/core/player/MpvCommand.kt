@@ -6,6 +6,7 @@ package madoyomi.core.player
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import madoyomi.core.anime.AnimeVideos.EpisodeVideo
+import madoyomi.core.anime.AnimeVideos.isWebUrl
 import java.io.File
 import java.util.Locale
 
@@ -25,14 +26,16 @@ import java.util.Locale
  * Subtitles and audio tracks are not in the file: the session adds them over IPC with their labels ([Track]).
  * `--ytdl=no` always: otherwise mpv's ytdl hook retries a failed URL through yt-dlp with a browser User-Agent.
  *
- * A header with an invalid name or a line break, and an `mpvArgs` option that would take control away from Madoyomi
- * ([DENIED_OPTIONS]: the IPC pipe, config and script loading, files it would write) are left out and listed in
- * [Built.dropped].
+ * mpv opens much more than web addresses (files, network shares, devices), so a source's video and
+ * tracks must be `http` or `https`; only the files Madoyomi found itself ([EpisodeVideo.ownFiles]) are played by path.
+ *
+ * A header with an invalid name or a line break, and an `mpvArgs` option that isn't one of [ALLOWED_OPTIONS] (what a
+ * source needs for its stream, its subtitles or the picture) are left out and listed in [Built.dropped].
  *
  * The window ([Options.window]): in a window of its own the command line is the one Madoyomi always had; in the app's
  * window ([LaunchWindow.Embedded]) mpv draws into the shell's video window (`--wid`) as a picture only: no on-screen
- * controller, no key or mouse bindings of its own (the app draws the controls and drives mpv over IPC). These come
- * after the include file, so a source's `mpvArgs` can't turn them back on; `wid` itself is reserved in both windows.
+ * controller, no key or mouse bindings of its own (the app draws the controls and drives mpv over IPC). None of these
+ * is an option a source may set, and they come after the include file, so they win in any case.
  */
 object MpvCommand {
     data class Options(
@@ -97,7 +100,7 @@ object MpvCommand {
         video: EpisodeVideo,
         options: Options,
     ): Built {
-        val url = playableUrl(video.videoUrl)
+        val url = playableUrl(video.videoUrl, video.ownFiles)
         val dropped = mutableListOf<String>()
         val include = StringBuilder("# Madoyomi playback session: generated, deleted when mpv exits\n")
 
@@ -130,12 +133,14 @@ object MpvCommand {
         for (track in video.subtitleTracks) {
             when {
                 track.url.isBlank() || hasLineBreak(track.url) -> dropped += "subtitle track ${track.lang}: no usable URL"
+                !video.ownFiles && !isWebUrl(track.url) -> dropped += "subtitle track ${track.lang}: not a web address"
                 else -> tracks += Track(Track.Kind.SUBTITLE, track.url.trim(), track.lang.trim())
             }
         }
         for (track in video.audioTracks) {
             when {
                 track.url.isBlank() || hasLineBreak(track.url) -> dropped += "audio track ${track.lang}: no usable URL"
+                !video.ownFiles && !isWebUrl(track.url) -> dropped += "audio track ${track.lang}: not a web address"
                 else -> tracks += Track(Track.Kind.AUDIO, track.url.trim(), track.lang.trim())
             }
         }
@@ -143,8 +148,9 @@ object MpvCommand {
             val name = arg.name.trim().removePrefix("--")
             when {
                 !OPTION_NAME.matches(name) -> dropped += "mpv option with an invalid name"
-                denied(name) -> dropped += "mpv option $name (reserved)"
+                name.replace(LIST_SUFFIX, "") !in ALLOWED_OPTIONS -> dropped += "mpv option $name (not allowed)"
                 hasLineBreak(arg.value) -> dropped += "mpv option $name: line break in the value"
+                !allowedValue(name, arg.value) -> dropped += "mpv option $name: a value that isn't allowed"
                 else -> option(name, arg.value)
             }
         }
@@ -189,66 +195,89 @@ object MpvCommand {
 
     /**
      * The URL as one safe argument: no line breaks or NUL, and `"` percent-encoded (Java doesn't escape it on Windows;
-     * `%22` is the same URL).
+     * `%22` is the same URL). A web address, unless it is one of Madoyomi's [ownFiles].
      */
-    fun playableUrl(url: String): String {
+    fun playableUrl(
+        url: String,
+        ownFiles: Boolean = false,
+    ): String {
         val trimmed = url.trim()
         require(trimmed.isNotEmpty()) { "The video has no URL" }
         require(!hasLineBreak(trimmed) && '\u0000' !in trimmed) { "The video URL has a line break" }
+        require(ownFiles || isWebUrl(trimmed)) { "The video URL isn't a web address" }
         return trimmed.replace("\"", "%22")
     }
 
-    /** Options a source's `mpvArgs` may not set: Madoyomi's control of mpv, code and config loading, written files. */
-    val DENIED_OPTIONS =
+    /**
+     * The options a source's `mpvArgs` may set; every other one is left out. They tune how the stream is read and what is
+     * shown. None of them writes or loads a file, runs something, or changes how Madoyomi drives mpv, and an option added
+     * here must not either.
+     */
+    val ALLOWED_OPTIONS =
         setOf(
-            "input-ipc-server",
-            "input-ipc-client",
-            "config",
-            "config-dir",
-            "include",
-            "use-filedir-conf",
-            "profile",
-            "ytdl",
-            "ytdl-format",
-            "ytdl-raw-options",
-            "script",
-            "scripts",
-            "load-scripts",
-            "script-opts",
-            "input-conf",
-            "input-file",
-            "input-commands",
-            "log-file",
-            "dump-stats",
-            "o",
-            "of",
-            "ofopts",
-            "oac",
-            "oacopts",
-            "ovc",
-            "ovcopts",
-            "stream-record",
-            "record-file",
-            "screenshot-directory",
-            "screenshot-dir",
-            "screenshot-template",
-            "watch-later-directory",
-            "watch-later-dir",
-            "save-position-on-quit",
-            "idle",
-            "player-operation-mode",
-            "playlist",
-            "start",
-            "force-media-title",
-            // the app's window is Madoyomi's to give (the shell's video window), never a source's
-            "wid",
+            // the stream
+            "cache",
+            "cache-pause",
+            "cache-pause-initial",
+            "cache-pause-wait",
+            "cache-secs",
+            "demuxer-lavf-analyzeduration",
+            "demuxer-lavf-o",
+            "demuxer-lavf-probe-info",
+            "demuxer-lavf-probesize",
+            "demuxer-max-back-bytes",
+            "demuxer-max-bytes",
+            "demuxer-readahead-secs",
+            "demuxer-seekable-cache",
+            "force-seekable",
+            "hls-bitrate",
+            "network-timeout",
+            // the tracks
+            "aid",
+            "alang",
+            "audio-delay",
+            "sid",
+            "slang",
+            "sub-ass-override",
+            "sub-auto",
+            "sub-codepage",
+            "sub-delay",
+            "sub-fix-timing",
+            "sub-font-size",
+            "sub-pos",
+            "sub-scale",
+            "sub-visibility",
+            // the picture
+            "deinterlace",
+            "hwdec",
+            "video-aspect-override",
+            "video-rotate",
         )
 
-    private fun denied(name: String): Boolean {
-        // list options take suffixes (`-append`, `-add`, `-set`, …): `scripts-append` is `scripts`
-        val base = name.replace(LIST_SUFFIX, "")
-        return name in DENIED_OPTIONS || base in DENIED_OPTIONS || name.startsWith("script-")
-    }
+    /** What `demuxer-lavf-o` may pass on to FFmpeg's demuxer. */
+    val ALLOWED_DEMUXER_OPTIONS =
+        setOf(
+            "allowed_segment_extensions",
+            "analyzeduration",
+            "extension_picky",
+            "fflags",
+            "force_mpegts",
+            "http_multiple",
+            "http_persistent",
+            "http_seekable",
+            "live_start_index",
+            "max_reload",
+            "m3u8_hold_counters",
+            "probesize",
+            "seg_max_retry",
+        )
+
+    private fun allowedValue(
+        name: String,
+        value: String,
+    ): Boolean =
+        name.replace(LIST_SUFFIX, "") != "demuxer-lavf-o" ||
+            value.split(',').all { it.substringBefore('=').trim() in ALLOWED_DEMUXER_OPTIONS }
 
     private fun hasLineBreak(value: String) = value.any { it == '\n' || it == '\r' }
 
@@ -261,5 +290,7 @@ object MpvCommand {
     // RFC 9110 token
     private val HEADER_NAME = Regex("^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
     private val OPTION_NAME = Regex("^[a-z0-9][a-z0-9-]*$")
-    private val LIST_SUFFIX = Regex("-(append|add|set|pre|clr|remove|del|toggle)$")
+
+    // a list option can be set whole or by entry (`demuxer-lavf-o-append`)
+    private val LIST_SUFFIX = Regex("-(append|add|set)$")
 }

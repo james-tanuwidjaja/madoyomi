@@ -13,6 +13,8 @@ import com.expediagroup.graphql.server.extensions.getValueFromDataLoader
 import graphql.schema.DataFetchingEnvironment
 import madoyomi.core.extension.SignatureTrust
 import madoyomi.core.graphql.ExtensionCompatIssueType
+import madoyomi.core.repo.ExtensionHome
+import madoyomi.core.repo.ExtensionOffer
 import madoyomi.exthost.ExtensionKind
 import org.jetbrains.exposed.v1.core.ResultRow
 import suwayomi.tachidesk.graphql.server.primitives.Cursor
@@ -57,6 +59,8 @@ class ExtensionType(
     val signatureHash: String?,
     val isLoaded: Boolean,
     val isTorrent: Boolean,
+    @GraphQLDescription("hasUpdate is for this version of another repo: updating to it needs moveTo. Null: the extension's own repo")
+    val updateOffer: ExtensionOffer? = null, // Madoyomi
 ) : Node {
     constructor(row: ResultRow) : this(
         storeIndexUrl = row[ExtensionTable.storeIndexUrl],
@@ -75,12 +79,13 @@ class ExtensionType(
         isNsfw = row[ExtensionTable.contentWarning] >= ContentWarning.MIXED.ordinal,
         contentWarning = ContentWarning.valueOf(row[ExtensionTable.contentWarning]),
         isInstalled = row[ExtensionTable.isInstalled],
-        hasUpdate = row[ExtensionTable.hasUpdate],
+        hasUpdate = row[ExtensionTable.hasUpdate] || offerOf(row) != null, // Madoyomi: or another repo has a newer version
         isObsolete = row[ExtensionTable.isObsolete],
         type = row[ExtensionTable.type], // Madoyomi: the four fields above
         signatureHash = row[ExtensionTable.signatureHash],
         isLoaded = row[ExtensionTable.isLoaded],
         isTorrent = row[ExtensionTable.isTorrent],
+        updateOffer = offerOf(row), // Madoyomi
     )
 
     // Madoyomi: whether signatureHash is in TRUSTED_SIGNATURE (only an extension with a trusted hash is ever loaded)
@@ -99,6 +104,15 @@ class ExtensionType(
     fun extensionStore(dataFetchingEnvironment: DataFetchingEnvironment): CompletableFuture<ExtensionStoreType?> =
         dataFetchingEnvironment.getValueFromDataLoader<String, ExtensionStoreType?>("ExtensionStoreDataLoader", storeIndexUrl.orEmpty())
 }
+
+// Madoyomi
+private fun offerOf(row: ResultRow): ExtensionOffer? =
+    ExtensionHome.offerFor(
+        row[ExtensionTable.pkgName],
+        row[ExtensionTable.isInstalled],
+        row[ExtensionTable.hasUpdate],
+        row[ExtensionTable.versionCode],
+    )
 
 data class ExtensionNodeList(
     override val nodes: List<ExtensionType>,

@@ -98,6 +98,7 @@ describe("backup operations", () => {
       mode: "REPLACE" as const,
       library: true,
       settings: false,
+      pcSettings: false,
       repos: ["https://r"],
       certificates: [],
       extensions: ["a.b"],

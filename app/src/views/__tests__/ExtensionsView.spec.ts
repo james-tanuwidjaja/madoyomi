@@ -16,6 +16,7 @@ const ops = vi.hoisted(() => ({
   fetchExtensionStores: vi.fn(),
   updateExtension: vi.fn(),
   trustExtension: vi.fn(),
+  setRefuseRisky: vi.fn(),
 }));
 
 vi.mock("../../api/operations", async (importOriginal) => ({
@@ -284,5 +285,144 @@ describe("ExtensionsView", () => {
     await mountExtensions();
 
     expect(wrapper.find('[data-testid="extensions-empty"]').text()).toContain("add a repo");
+  });
+
+  describe("questions before an install or update", () => {
+    const dialog = () => document.body.querySelector<HTMLElement>('[data-testid="risk-dialog"]');
+    const button = (action: string) =>
+      dialog()!.querySelector<HTMLButtonElement>(`[data-action="${action}"]`)!;
+    const press = async (action: string) => {
+      button(action).click();
+      await flushPromises();
+    };
+    const risky = (refused = false) =>
+      new ApiError({
+        kind: "graphql",
+        code: "RISKY_EXTENSION",
+        message: "unusual code",
+        details: {
+          pkgName: flv.pkgName,
+          findings: ["STARTS_PROGRAMS", "SOMETHING_NEW"],
+          fileHash: "f1",
+          refused,
+        },
+      });
+    const install = async () => {
+      await row(flv.pkgName).find('[data-action="install"]').trigger("click");
+      await flushPromises();
+    };
+
+    it("names what the scan found, and installs only after the user's yes to that file", async () => {
+      ops.updateExtension.mockRejectedValueOnce(risky()).mockResolvedValueOnce(installed(flv));
+      await mountExtensions();
+      await install();
+
+      expect(dialog()!.textContent).toContain("Install Amber Anime?");
+      const findings = dialog()!.querySelector('[data-testid="findings"]')!.textContent!;
+      expect(findings).toContain("start other programs");
+      expect(findings).toContain("SOMETHING_NEW");
+      expect(dialog()!.textContent).toContain("Why refuse it?");
+      expect(button("safe").textContent).toContain("Refuse");
+      expect(button("safe").classList).toContain("btn-accent");
+      expect(document.activeElement).toBe(button("safe"));
+      expect(button("risky").textContent).toContain("Not recommended");
+
+      await press("risky");
+      expect(ops.updateExtension).toHaveBeenLastCalledWith(flv.pkgName, "install", {
+        riskyFile: "f1",
+      });
+      expect(dialog()).toBeNull();
+      expect(ops.setRefuseRisky).not.toHaveBeenCalled();
+    });
+
+    it("refuses, and from then on without asking when ticked", async () => {
+      ops.updateExtension.mockRejectedValue(risky());
+      ops.setRefuseRisky.mockResolvedValue(true);
+      await mountExtensions();
+      await install();
+
+      dialog()!.querySelector<HTMLInputElement>('[data-testid="always-refuse"]')!.click();
+      await flushPromises();
+      expect(button("risky").disabled).toBe(true);
+      await press("safe");
+      expect(ops.setRefuseRisky).toHaveBeenCalledExactlyOnceWith(true);
+      expect(ops.updateExtension).toHaveBeenCalledOnce();
+      expect(row(flv.pkgName).find('[data-testid="extension-error"]').text()).toContain(
+        "it wasn't installed",
+      );
+    });
+
+    it("doesn't ask when the setting refuses", async () => {
+      ops.updateExtension.mockRejectedValue(risky(true));
+      await mountExtensions();
+      await install();
+      expect(dialog()).toBeNull();
+      expect(row(flv.pkgName).find('[data-testid="extension-error"]').exists()).toBe(true);
+    });
+
+    it("shows both repos and certificates before an update from another repo", async () => {
+      const offered = {
+        ...outdated,
+        signatureHash: "aa".repeat(32),
+        updateOffer: {
+          indexUrl: "https://example.org/other/index.pb",
+          repoName: "Juniper",
+          signatureHash: "bb".repeat(32),
+          versionName: "14.9",
+        },
+      };
+      list = [offered];
+      ops.updateExtension.mockResolvedValue(offered);
+      await mountExtensions();
+      await openTab("updates");
+      expect(row(offered.pkgName).find('[data-testid="badge-offer"]').exists()).toBe(true);
+      const update = async () => {
+        await row(offered.pkgName).find('[data-action="update"]').trigger("click");
+        await flushPromises();
+      };
+
+      await update();
+      const repos = dialog()!.querySelector('[data-testid="question-repos"]')!.textContent!;
+      for (const s of ["Yarrow Anime", "aa".repeat(32), "Juniper", "bb".repeat(32)]) {
+        expect(repos).toContain(s);
+      }
+      expect(dialog()!.textContent).toContain("14.9");
+      await press("safe");
+      expect(ops.updateExtension).not.toHaveBeenCalled();
+
+      await update();
+      await press("risky");
+      expect(ops.updateExtension).toHaveBeenCalledExactlyOnceWith(offered.pkgName, "update", {
+        moveTo: { indexUrl: offered.updateOffer.indexUrl, signatureHash: "bb".repeat(32) },
+      });
+    });
+
+    it("asks about an update signed by someone else, and keeps earlier answers", async () => {
+      ops.updateExtension
+        .mockRejectedValueOnce(
+          new ApiError({
+            kind: "graphql",
+            code: "SIGNATURE_CHANGED",
+            message: "another certificate",
+            details: { oldHash: "a1", newHash: "b2", trusted: true },
+          }),
+        )
+        .mockRejectedValueOnce(risky())
+        .mockResolvedValueOnce(outdated);
+      await mountExtensions();
+      await openTab("updates");
+      await row(outdated.pkgName).find('[data-action="update"]').trigger("click");
+      await flushPromises();
+      expect(dialog()!.textContent).toContain("Update Outdated from someone else?");
+      await press("risky");
+      const moveTo = { indexUrl: ANIME_STORE_URL, signatureHash: "b2" };
+      expect(ops.updateExtension).toHaveBeenLastCalledWith(outdated.pkgName, "update", { moveTo });
+
+      await press("risky");
+      expect(ops.updateExtension).toHaveBeenLastCalledWith(outdated.pkgName, "update", {
+        moveTo,
+        riskyFile: "f1",
+      });
+    });
   });
 });

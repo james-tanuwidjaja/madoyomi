@@ -26,7 +26,8 @@ The config dir holds `mpv.conf`, `input.conf` and `scripts/madoyomi-window.lua`,
 windows) (a
 source's `mpvArgs` can't turn scripts off, see below). The script works around mpv 0.41 on Windows putting a maximized
 window back at the wrong size when it leaves fullscreen (the title bar above the screen, the taskbar covered): it
-un-maximizes the window as it goes fullscreen and maximizes it again when it comes back. It sends nothing over IPC.
+un-maximizes the window as it goes fullscreen and maximizes it again when it comes back. The bundled mpv (0.42) no
+longer needs it, but the player settings can name another one. It sends nothing over IPC.
 
 ## The window
 
@@ -79,6 +80,10 @@ can't turn mpv's own controller or keys back on):
 - `--ytdl=no` always: otherwise mpv's ytdl hook retries a failed URL through yt-dlp with a browser User-Agent, which
   hides header bugs and leaks requests (found in the early mpv spike).
 - A `"` in the URL is sent as `%22` (Java doesn't escape it on Windows); a URL with a line break isn't played.
+- An address of a source that isn't `http` or `https` (the video's, a subtitle's or an audio track's) is only opened
+  after the user's yes: `playEpisode` is `NOT_A_WEB_ADDRESS` and lists the addresses, and the app asks and calls it
+  again with them (`allowAddresses`), or without such tracks (`skipOtherTracks`). The files Madoyomi found itself
+  (downloads, the user's own videos) are played by their paths.
 - mpv's output goes to `<data dir>/logs/mpv.log` (the last session's). mpv gets the backend's environment without
   `MADOYOMI_TOKEN`.
 
@@ -94,17 +99,17 @@ arrives verbatim (quotes, commas, semicolons, non-ASCII). The file is deleted wh
 | header `User-Agent` | `user-agent` |
 | header `Referer` | `referrer` |
 | every other header | one `http-header-fields-append=Name: value` each (never the comma-joined `http-header-fields`, which splits a value at `,`; found in the early mpv spike) |
-| `Video.mpvArgs` (lib 16) | `<name>=<value>`, except the reserved options below |
+| `Video.mpvArgs` (lib 16) | `<name>=<value>`, for the allowed options below |
 
 The external subtitle and audio tracks are not in this file: they are added over IPC once the file is open, so they
 get the source's label as their title (see below).
 
 Left out (and logged as a warning): a header with an invalid name or a line break in its value, a track without a
-URL, and an `mpvArgs` option that would take control away from Madoyomi: the IPC options, `config`, `config-dir`,
-`include`, `profile`, `ytdl*`, `script*`, `load-scripts`, `input-conf`/`input-file`/`input-commands`, `log-file`,
-encoding outputs (`o`, `of`, `oac`, `ovc` and their options), `stream-record`, `record-file`, `screenshot-*`,
-`watch-later-*`, `save-position-on-quit`, `idle`, `playlist`, `start`, `force-media-title` and `wid` (the window mpv
-draws into is Madoyomi's to give, in both windows), with any list suffix (`-append`, `-add`, …).
+URL, and an `mpvArgs` option that isn't one of `MpvCommand.ALLOWED_OPTIONS`: the ones that tune how the stream is read
+(`cache*`, `demuxer-*`, `network-timeout`, `hls-bitrate`, ...), pick or show tracks (`alang`, `slang`, `sub-*`, ...) or
+change the picture (`hwdec`, `deinterlace`, `video-aspect-override`, `video-rotate`). `demuxer-lavf-o` may only set the
+entries in `ALLOWED_DEMUXER_OPTIONS`. No option on the list writes or loads a file, runs something or changes how
+Madoyomi drives mpv; one that is added must not either.
 
 Why a file rather than arguments: Java's `ProcessBuilder` on Windows doesn't escape a `"` inside an argument, so a
 header such as `sec-ch-ua: "Chromium";v="130"` would be cut, and a crafted value could add options. Other processes

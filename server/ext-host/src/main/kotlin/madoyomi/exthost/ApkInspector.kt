@@ -7,6 +7,7 @@ package madoyomi.exthost
 
 import com.android.apksig.ApkVerifier
 import net.dongliu.apk.parser.ApkFile
+import org.w3c.dom.Document
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import java.nio.file.Path
@@ -56,14 +57,14 @@ data class ApkInspection(
  * trust.
  */
 object ApkInspector {
-    fun inspect(apk: Path): ApkInspection {
-        val signature = verify(apk)
-        return ApkFile(apk.toFile()).use { parsed ->
+    /** Reads the manifest of [apk]; [signature] is what [verify] said about it (check it first: a manifest is data). */
+    fun inspect(
+        apk: Path,
+        signature: ApkSignatureInfo = verify(apk),
+    ): ApkInspection =
+        ApkFile(apk.toFile()).use { parsed ->
             val meta = parsed.apkMeta
-            val doc =
-                parsed.manifestXml.byteInputStream().use {
-                    DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(it)
-                }
+            val doc = parseManifest(parsed.manifestXml)
             val application = doc.getElementsByTagName("application").item(0)
             val metaData =
                 application
@@ -89,6 +90,15 @@ object ApkInspector {
                 signature = signature,
             )
         }
+
+    /**
+     * A manifest as apk-parser prints it. Its names and values come from the APK as they are, so a document type (which
+     * no manifest has, and which could name files and addresses for the parser to read) is refused.
+     */
+    fun parseManifest(xml: String): Document {
+        val factory = DocumentBuilderFactory.newInstance()
+        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+        return xml.byteInputStream().use { factory.newDocumentBuilder().parse(it) }
     }
 
     fun verify(apk: Path): ApkSignatureInfo {

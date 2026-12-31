@@ -71,6 +71,7 @@ import { BACKUP_INTERVALS, BACKUP_KEEP, backupFileText, restoreStatusText } from
 import ErrorNotice from "../components/ErrorNotice.vue";
 import DownloadsFolderRow from "../components/DownloadsFolderRow.vue";
 import LocalVideosSettings from "../components/LocalVideosSettings.vue";
+import { useRefuseRisky, useSetExtensionSafety } from "../composables/useExtensions";
 import SourceBrowserControl from "../components/SourceBrowserControl.vue";
 import ExportLogs from "../components/ExportLogs.vue";
 import NewBadge from "../components/NewBadge.vue";
@@ -111,8 +112,8 @@ import VersionButton from "../components/VersionButton.vue";
  *
  * Local videos: the folders of the user's own videos (LocalVideosSettings).
  *
- * Sources: the hidden browser some sources need (SourceBrowserControl; off until downloaded, the user's decision), and
- * the current kind's sources that have settings.
+ * Sources: whether an extension with unusual code is refused without asking, the hidden browser some sources need
+ * (SourceBrowserControl; off until downloaded, the user's decision), and the current kind's sources that have settings.
  *
  * Backup: Back up now, the schedule (off by default, the user's decision; daily or weekly, keeping
  * the last N), the folder with Show in Explorer, the backup files (Restore…, Show, Delete with a second click), a file
@@ -538,6 +539,8 @@ const status = computed(() => backend.status);
 const managed = computed(() => backend.mode === "tauri");
 
 const kind = computed(() => mediaKind.kind);
+const refuseRisky = useRefuseRisky();
+const setExtensionSafety = useSetExtensionSafety();
 const sources = useSources(kind);
 
 /** The current kind's shortcuts first: the reader's own link leads here. */
@@ -1661,6 +1664,35 @@ const unknown = computed(
         {{ unknown === 1 ? "its settings aren't" : "their settings aren't" }} known.
         <RouterLink to="/extensions">Extensions</RouterLink> shows why.
       </p>
+      <h2>Installing extensions</h2>
+      <div class="card">
+        <div class="row">
+          <div class="text">
+            <span id="settings-refuse-risky">Refuse extensions with unusual code</span>
+            <span class="summary">
+              Before it installs an extension, Madoyomi looks for things a normal one doesn't need,
+              like starting other programs. On: it refuses such an extension without asking. Off: it
+              tells you what it found, and you decide. The check is only a help and can miss things.
+            </span>
+          </div>
+          <SwitchRoot
+            :model-value="refuseRisky.data.value ?? false"
+            class="switch"
+            aria-labelledby="settings-refuse-risky"
+            data-testid="refuse-risky-switch"
+            :disabled="refuseRisky.data.value === undefined"
+            @update:model-value="(v: boolean) => setExtensionSafety.mutate(v)"
+          >
+            <SwitchThumb class="switch-thumb" />
+          </SwitchRoot>
+        </div>
+        <ErrorNotice
+          v-if="setExtensionSafety.error.value || refuseRisky.error.value"
+          class="row"
+          title="Couldn't change or read this setting"
+          :error="setExtensionSafety.error.value ?? refuseRisky.error.value"
+        />
+      </div>
       <h2>Hidden browser</h2>
       <div class="card">
         <div class="row" data-testid="source-browser-row">

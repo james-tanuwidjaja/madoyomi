@@ -27,11 +27,14 @@ class ExtensionStoreMutation {
     data class AddExtensionStoreInput(
         val clientMutationId: String? = null,
         val indexUrl: String,
-        // Madoyomi: the repo kind (null: MANGA, as upstream) and the index format (null: AUTO, upstream's sniffing)
+        // Madoyomi: the repo kind (null: MANGA, as upstream), the index format (null: AUTO, upstream's sniffing) and
+        // whether a plain http address is fine
         @GraphQLDescription("The repo kind; MANGA when omitted")
         val type: ExtensionKind? = null,
         @GraphQLDescription("How to read the index; AUTO (detect, follow repo.json index_v2) when omitted")
         val format: RepoIndexFormat? = null,
+        @GraphQLDescription("The user agreed to a plain http address; without it such a repo is HTTP_REPO")
+        val allowHttp: Boolean? = null,
     )
 
     data class AddExtensionStorePayload(
@@ -42,11 +45,17 @@ class ExtensionStoreMutation {
     @RequireAuth
     @RequirePermissions(UserPermission.MANAGE_EXTENSION_STORES)
     fun addExtensionStore(input: AddExtensionStoreInput): CompletableFuture<AddExtensionStorePayload?> {
-        val (clientMutationId, indexUrl, type, format) = input
+        val (clientMutationId, indexUrl, type, format, allowHttp) = input
         return future {
             // Madoyomi: added through RepoService, which checks the packages against the kind, trusts its signing key,
             // lists its extensions and syncs the setting (upstream: fetch + upsert + syncDbToPrefs + re-select)
-            val row = RepoService.default.add(indexUrl, type ?: ExtensionKind.MANGA, format ?: RepoIndexFormat.AUTO)
+            val row =
+                RepoService.default.add(
+                    indexUrl,
+                    type ?: ExtensionKind.MANGA,
+                    format ?: RepoIndexFormat.AUTO,
+                    allowHttp = allowHttp == true,
+                )
 
             AddExtensionStorePayload(
                 clientMutationId = clientMutationId,

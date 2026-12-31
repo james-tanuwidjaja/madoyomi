@@ -53,6 +53,14 @@ object TestApks {
 
     fun apk(glob: String) = Apk(find(glob))
 
+    /** Every APK there is here, also those of the compatibility run (`tools/compat-test/apks/`). */
+    fun all(): List<Apk> {
+        val dirs = listOf(dir, dir.resolve("../compat-test/apks").normalize())
+        val found = dirs.filter { it.isDirectory() }.flatMap { it.listDirectoryEntries("*.apk") }.distinctBy { it.name }
+        assumeTrue(found.isNotEmpty(), "No APKs in $dirs: run tools/fetch-test-apks.ps1")
+        return found.map(::Apk)
+    }
+
     /**
      * Loads and links every class of [jar] (`getDeclaredMethods` forces linking, which runs the bytecode verifier) and
      * returns the `VerifyError`s. Other linkage errors are printed, not returned (an anime class may reference an

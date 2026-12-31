@@ -30,6 +30,7 @@ export const stores = [
     lastRefreshedAt: sec(NOW - 2 * HOUR),
     lastError: null,
     contactWebsite: "",
+    isPlainHttp: false,
     extensions: { totalCount: 8 },
   },
 ];
@@ -53,6 +54,7 @@ function ext(pkg, name, type, overrides = {}) {
     signatureHash: null,
     isTrusted: false,
     compatIssues: [],
+    updateOffer: null,
     ...overrides,
   };
 }
@@ -807,7 +809,14 @@ export function backupReport(name) {
     mangaHistory: 5,
     mangaCategories: 2,
     repos: [
-      { indexUrl: REPO_URL, kind: "ANIME", name: "Sample Repo", signingKey: HASH_A, added: true },
+      {
+        indexUrl: REPO_URL,
+        kind: "ANIME",
+        name: "Sample Repo",
+        signingKey: HASH_A,
+        added: true,
+        isPlainHttp: false,
+      },
     ],
     certificates: [
       { hash: HASH_A, trusted: true },
@@ -828,6 +837,7 @@ export function backupReport(name) {
       })),
     missingSources: [],
     settingsFiles: ["player", "reader", "downloads", "updates"],
+    pcSettings: ["Downloads folder (Settings, Downloads): D:\\Madoyomi"],
     sourcePreferences: 3,
   };
 }

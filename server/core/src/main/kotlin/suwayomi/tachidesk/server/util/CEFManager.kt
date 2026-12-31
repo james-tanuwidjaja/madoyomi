@@ -5,7 +5,6 @@ import com.jetbrains.cef.JCefAppConfig
 import eu.kanade.tachiyomi.network.ProgressListener
 import eu.kanade.tachiyomi.network.awaitSuccess
 import eu.kanade.tachiyomi.network.newCachelessCallWithProgress
-import eu.kanade.tachiyomi.network.parseAs
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -14,13 +13,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
+import madoyomi.core.webview.BrowserDownload
 import madoyomi.core.webview.SourceBrowser
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.Response
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
 import org.cef.CefApp
@@ -33,7 +29,6 @@ import suwayomi.tachidesk.server.generated.BuildConfig
 import suwayomi.tachidesk.server.serverConfig
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import uy.kohesive.injekt.injectLazy
 import xyz.nulldev.androidcompat.webkit.CefHelper
 import java.io.BufferedOutputStream
 import java.io.IOException
@@ -293,7 +288,12 @@ object CEFManager {
         installDir: Path,
         onPercent: (Int) -> Unit = {},
     ) {
-        logger.info { "Downloading CEF from Github (${BuildConfig.JCEF_JBR_RELEASE})" }
+        // Madoyomi: one known file, checked before it is unpacked (upstream: the file the release's description on GitHub
+        // links to for this platform)
+        val download =
+            BrowserDownload.of(BuildConfig.JCEF_JBR_RELEASE)
+                ?: throw CefException("The hidden browser is only available on 64-bit Windows")
+        logger.info { "Downloading CEF (${download.release})" }
         installDir.deleteRecursively()
 
         if (!runCatching { installDir.createDirectories() }.isSuccess) {
@@ -301,18 +301,6 @@ object CEFManager {
         }
 
         val client = OkHttpClient.Builder().followRedirects(true).build()
-        val request =
-            Request
-                .Builder()
-                .url("https://api.github.com/repos/JetBrains/JetBrainsRuntime/releases/tags/${BuildConfig.JCEF_JBR_RELEASE}")
-                .addHeader("Content-Type", GithubReleaseTransform.GITHUB_JSON)
-                .build()
-
-        val downloadUrl =
-            client.newCall(request).awaitSuccess().use { response ->
-                if (!response.isSuccessful) throw IOException("Unexpected code $response")
-                GithubReleaseTransform.transform(response)
-            }
 
         val tempDownload = createTempDirectory("cef")
         try {
@@ -320,7 +308,7 @@ object CEFManager {
             val downloadRequest =
                 Request
                     .Builder()
-                    .url(downloadUrl)
+                    .url(download.url)
                     .build()
 
             downFile.outputStream().use { output ->
@@ -349,6 +337,7 @@ object CEFManager {
                     }
             }
 
+            download.check(downFile) // Madoyomi
             logger.debug { "Extracting CEF..." }
             TarGzExtractor.extract(
                 installDir,
@@ -366,93 +355,6 @@ object CEFManager {
     class CefException(
         msg: String,
     ) : Exception(msg)
-
-    // based on https://github.com/DatL4g/KCEF/blob/master/kcef/src/main/kotlin/dev/datlag/kcef/KCEFBuilder.kt
-    private object GithubReleaseTransform {
-        private val json: Json by injectLazy()
-        private val urlRegex = "(https?://|www.)[-a-zA-Z0-9+&@#/%?=~_|!:.;]*[-a-zA-Z0-9+&@#/%=~_|]".toRegex()
-        const val GITHUB_JSON = "application/vnd.github+json"
-
-        fun transform(initialResponse: Response): String {
-            val release = with(json) { initialResponse.parseAs<GitHubRelease>() }
-
-            val packageUrlList =
-                urlRegex
-                    .findAll(release.body)
-                    .toList()
-                    .map { it.value }
-                    .filterNot {
-                        it.isBlank() || it.endsWith(".checksum", true)
-                    }.filter {
-                        it.contains("jcef", true)
-                    }
-
-            val platform = Platform.current
-            val osPackageList =
-                packageUrlList
-                    .filter { url ->
-                        platform.os.aliases.any { os ->
-                            url.contains(os, true)
-                        }
-                    }.ifEmpty {
-                        release.assets
-                            .filter { asset ->
-                                platform.os.aliases.any { os ->
-                                    asset.name.contains(os, true) || asset.downloadUrl.contains(os, true)
-                                } && asset.downloadUrl.isNotBlank()
-                            }.filter { asset ->
-                                platform.arch.aliases.any { arch ->
-                                    asset.name.contains(arch, ignoreCase = true) ||
-                                        asset.downloadUrl.contains(
-                                            arch,
-                                            true,
-                                        )
-                                } && asset.downloadUrl.isNotBlank()
-                            }.map { it.downloadUrl }
-                    }
-            val platformPackageList =
-                osPackageList.filter { url ->
-                    platform.arch.aliases.any { arch ->
-                        url.contains(arch, true)
-                    }
-                }
-
-            if (platformPackageList.isEmpty()) {
-                throw CefException("Platform not supported by CEF (${platform.os},${platform.arch})")
-            }
-
-            val sortedPackageList =
-                platformPackageList.sortedWith(
-                    compareBy<String> {
-                        if (it.contains("sdk", true)) {
-                            1
-                        } else {
-                            0
-                        }
-                    }.thenBy {
-                        if (it.endsWith(".tar.gz", true)) {
-                            0
-                        } else {
-                            1
-                        }
-                    },
-                )
-
-            return sortedPackageList.first()
-        }
-
-        @Serializable
-        private data class GitHubRelease(
-            val body: String,
-            val assets: List<Asset> = emptyList(),
-        ) {
-            @Serializable
-            data class Asset(
-                val name: String = "",
-                @SerialName("browser_download_url") val downloadUrl: String = "",
-            )
-        }
-    }
 
     // based on https://github.com/DatL4g/KCEF/blob/master/kcef/src/main/kotlin/dev/datlag/kcef/step/extract/TarGzExtractor.kt
     internal data object TarGzExtractor {

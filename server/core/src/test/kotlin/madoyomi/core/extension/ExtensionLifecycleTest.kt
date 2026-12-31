@@ -27,6 +27,7 @@ import madoyomi.core.repo.RepoIndexFormat
 import madoyomi.core.repo.RepoService
 import madoyomi.core.repo.StubRepoHttp
 import madoyomi.exthost.ExtensionKind
+import madoyomi.exthost.ExtensionScan
 import org.jetbrains.exposed.v1.core.DatabaseConfig
 import org.jetbrains.exposed.v1.core.ExperimentalKeywordApi
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -48,6 +49,7 @@ import org.objectweb.asm.Opcodes
 import suwayomi.tachidesk.graphql.types.DatabaseType
 import suwayomi.tachidesk.manga.impl.Search
 import suwayomi.tachidesk.manga.impl.Source
+import suwayomi.tachidesk.manga.impl.extension.Extension
 import suwayomi.tachidesk.manga.impl.util.ChildFirstURLClassLoader
 import suwayomi.tachidesk.manga.impl.util.PackageTools
 import suwayomi.tachidesk.manga.impl.util.source.GetSource
@@ -77,6 +79,7 @@ import kotlin.io.path.isDirectory
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.moveTo
 import kotlin.io.path.outputStream
+import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -591,6 +594,65 @@ class ExtensionLifecycleTest {
         )
     }
 
+    // --- assets ---
+
+    private fun zip(
+        file: Path,
+        vararg entries: Pair<String, String>,
+    ) = ZipOutputStream(file.outputStream()).use { out ->
+        for ((name, text) in entries) {
+            out.putNextEntry(ZipEntry(name))
+            out.write(text.toByteArray())
+            out.closeEntry()
+        }
+    }
+
+    private fun unzip(file: Path): Map<String, String> =
+        java.util.zip.ZipFile(file.toFile()).use { zip ->
+            zip.entries().toList().associate { it.name to zip.getInputStream(it).readBytes().decodeToString() }
+        }
+
+    @Test
+    fun `an APK's assets go into the jar, and nothing else is written`() {
+        val apk = tmp.resolve("a/ext.apk").also { it.parent.createDirectories() }
+        val jar = tmp.resolve("b/ext.jar").also { it.parent.createDirectories() }
+        zip(apk, "classes.dex" to "dex", "assets/i18n/en.properties" to "a=b", "assets/x..y.txt" to "dots", "A.class" to "apk")
+        zip(jar, "A.class" to "jar", "META-INF/MANIFEST.MF" to "m")
+
+        Extension.extractAssetsFromApk(apk, jar)
+
+        assertEquals(mapOf("A.class" to "jar", "assets/i18n/en.properties" to "a=b", "assets/x..y.txt" to "dots"), unzip(jar))
+        assertEquals(listOf(apk), apk.parent.listDirectoryEntries())
+        assertEquals(listOf(jar), jar.parent.listDirectoryEntries())
+    }
+
+    @Test
+    fun `an APK whose asset names lead out of the assets folder is refused, and nothing is written`() {
+        for (name in listOf("assets/../../out.txt", "assets/a/../../../out.txt", "assets/..\\..\\out.txt")) {
+            val dir = tmp.resolve(UUID.randomUUID().toString())
+            val apk = dir.resolve("a/ext.apk").also { it.parent.createDirectories() }
+            val jar = dir.resolve("b/ext.jar").also { it.parent.createDirectories() }
+            zip(apk, "assets/a.txt" to "a", name to "out")
+            zip(jar, "A.class" to "jar")
+
+            val e = assertFailsWith<MadoyomiException>(name) { Extension.extractAssetsFromApk(apk, jar) }
+
+            assertEquals(ErrorCode.INSTALL_FAILED, e.code, name)
+            assertEquals(mapOf("A.class" to "jar"), unzip(jar), name)
+            assertEquals(
+                setOf(apk, jar),
+                dir
+                    .toFile()
+                    .walk()
+                    .filter { it.isFile }
+                    .map { it.toPath() }
+                    .toSet(),
+                name,
+            )
+        }
+        assertFalse(tmp.resolve("out.txt").exists())
+    }
+
     // --- sideloads ---
 
     @Test
@@ -678,16 +740,133 @@ class ExtensionLifecycleTest {
     }
 
     @Test
-    fun `an update signed with another trusted certificate goes through`() {
+    fun `an update signed with another trusted certificate needs the user's yes to that certificate`() {
         val apk = TestApks.apk(TestApks.ANIMEGG)
-        addRepo(repo(ExtensionKind.ANIME, apk.hash), TestRepo.Entry(apk))
+        val repo = repo(ExtensionKind.ANIME, apk.hash)
+        addRepo(repo, TestRepo.Entry(apk))
         run { lifecycle.install(apk.pkg, ExtensionKind.ANIME) }
-        pretendOlderInstall(apk, ExtensionKind.ANIME, OTHER_KEY)
+        val oldJar = pretendOlderInstall(apk, ExtensionKind.ANIME, OTHER_KEY)
 
-        val result = run { lifecycle.update(apk.pkg, ExtensionKind.ANIME) }
+        val e = failure { lifecycle.update(apk.pkg, ExtensionKind.ANIME) }
+        assertEquals(ErrorCode.SIGNATURE_CHANGED, e.code)
+        assertEquals(true, e.details["trusted"])
+        assertEquals(apk.hash, e.details["newHash"])
+        assertTrue(oldJar.exists())
+        // a yes to another certificate isn't one to this
+        val other = ExtensionConsent(moveTo = ExtensionMove(repo.repoUrl, "2".repeat(64)))
+        assertEquals(ErrorCode.SIGNATURE_CHANGED, failure { lifecycle.update(apk.pkg, ExtensionKind.ANIME, other) }.code)
+
+        val yes = ExtensionConsent(moveTo = ExtensionMove(repo.repoUrl, apk.hash))
+        val result = run { lifecycle.update(apk.pkg, ExtensionKind.ANIME, yes) }
 
         assertTrue(result.trusted)
         assertEquals(apk.hash, row(apk.pkg)!![ExtensionTable.signatureHash])
+    }
+
+    @Test
+    fun `an update comes from the extension's own repo, and from another one only when the user agreed`() {
+        val apk = TestApks.apk(TestApks.ANIMEGG)
+        val home = repo(ExtensionKind.ANIME, OTHER_KEY)
+        addRepo(home, TestRepo.Entry(apk))
+        run { lifecycle.install(apk.pkg, ExtensionKind.ANIME) }
+        pretendOlderInstall(apk, ExtensionKind.ANIME, OTHER_KEY)
+        home.serve(TestRepo.Entry(apk, versionCode = apk.inspection.versionCode - 1, versionName = "0.1"))
+        val other = repo(ExtensionKind.ANIME, apk.hash)
+        addRepo(other, TestRepo.Entry(apk))
+        run { repos.refreshAll() }
+        assertEquals(home.repoUrl, row(apk.pkg)!![ExtensionTable.storeIndexUrl])
+
+        assertEquals(ErrorCode.INSTALL_FAILED, failure { lifecycle.update(apk.pkg, ExtensionKind.ANIME) }.code)
+
+        val yes = ExtensionConsent(moveTo = ExtensionMove(other.repoUrl, apk.hash))
+        assertTrue(run { lifecycle.update(apk.pkg, ExtensionKind.ANIME, yes) }.trusted)
+        val row = row(apk.pkg)!!
+        assertEquals(other.repoUrl, row[ExtensionTable.storeIndexUrl], "it belongs to the other repo now")
+        assertEquals(apk.inspection.versionCode, row[ExtensionTable.versionCode])
+        run { repos.refreshAll() }
+        assertEquals(other.repoUrl, row(apk.pkg)!![ExtensionTable.storeIndexUrl])
+    }
+
+    // --- the scan ---
+
+    /** [apk] signed as it is, but with the scan told to find [findings] (no real extension here has any). */
+    private fun <T> withFindings(
+        vararg findings: ExtensionScan.Finding,
+        block: () -> T,
+    ): T {
+        lifecycle.scan = { findings.toSet() }
+        return try {
+            block()
+        } finally {
+            lifecycle.scan = ExtensionScan::scan
+        }
+    }
+
+    @Test
+    fun `an extension with findings is installed only when the user accepts that file`() {
+        val apk = TestApks.apk(TestApks.ANIMEGG)
+        addRepo(repo(ExtensionKind.ANIME, apk.hash), TestRepo.Entry(apk))
+        withFindings(ExtensionScan.Finding.STARTS_PROGRAMS) {
+            val e = failure { lifecycle.install(apk.pkg, ExtensionKind.ANIME) }
+            assertEquals(ErrorCode.RISKY_EXTENSION, e.code)
+            assertEquals(listOf("STARTS_PROGRAMS"), e.details["findings"])
+            assertEquals(false, e.details["refused"])
+            assertFalse(row(apk.pkg)!![ExtensionTable.isInstalled])
+            assertFalse(ExtensionFiles.jarPath(ExtensionKind.ANIME, apk.pkg, apk.inspection.versionName).exists())
+
+            val other = ExtensionConsent(riskyFile = "0".repeat(64))
+            assertEquals(ErrorCode.RISKY_EXTENSION, failure { lifecycle.install(apk.pkg, ExtensionKind.ANIME, other) }.code)
+
+            val yes = ExtensionConsent(riskyFile = e.details["fileHash"] as String)
+            assertTrue(run { lifecycle.install(apk.pkg, ExtensionKind.ANIME, yes) }.loaded)
+        }
+    }
+
+    @Test
+    fun `the setting refuses an extension with findings, also with a yes`() {
+        val apk = TestApks.apk(TestApks.ANIMEGG)
+        addRepo(repo(ExtensionKind.ANIME, apk.hash), TestRepo.Entry(apk))
+        ExtensionSafetyStore.set(ExtensionSafetySettings(refuseRisky = true))
+        try {
+            withFindings(ExtensionScan.Finding.NATIVE_CODE) {
+                val e = failure { lifecycle.install(apk.pkg, ExtensionKind.ANIME) }
+                assertEquals(true, e.details["refused"])
+                val yes = ExtensionConsent(riskyFile = e.details["fileHash"] as String)
+                assertEquals(ErrorCode.RISKY_EXTENSION, failure { lifecycle.install(apk.pkg, ExtensionKind.ANIME, yes) }.code)
+            }
+            // one without findings isn't affected
+            assertTrue(run { lifecycle.install(apk.pkg, ExtensionKind.ANIME) }.loaded)
+        } finally {
+            ExtensionSafetyStore.set(ExtensionSafetySettings())
+        }
+    }
+
+    @Test
+    fun `an update with findings keeps the installed version until the user accepts it`() {
+        val apk = TestApks.apk(TestApks.ANIMEGG)
+        addRepo(repo(ExtensionKind.ANIME, apk.hash), TestRepo.Entry(apk))
+        run { lifecycle.install(apk.pkg, ExtensionKind.ANIME) }
+        val oldJar = pretendOlderInstall(apk, ExtensionKind.ANIME, apk.hash)
+        withFindings(ExtensionScan.Finding.OWN_CONNECTIONS) {
+            assertEquals(ErrorCode.RISKY_EXTENSION, failure { lifecycle.update(apk.pkg, ExtensionKind.ANIME) }.code)
+        }
+        assertTrue(oldJar.exists())
+        assertEquals("0.1", row(apk.pkg)!![ExtensionTable.versionName])
+        assertTrue(row(apk.pkg)!![ExtensionTable.isInstalled])
+    }
+
+    @Test
+    fun `the real extensions have no findings`() {
+        val apks = TestApks.all()
+        val found =
+            apks.associate { apk ->
+                val jar = tmp.resolve("${apk.fileName}.jar")
+                val copy = tmp.resolve(apk.fileName).also { it.writeBytes(apk.bytes) }
+                PackageTools.dex2jar(copy, jar)
+                apk.fileName to ExtensionScan.scan(jar)
+            }
+        println("scanned ${found.size} extensions")
+        assertEquals(emptyMap(), found.filterValues { it.isNotEmpty() })
     }
 
     @Test
@@ -712,9 +891,11 @@ class ExtensionLifecycleTest {
         assertFalse(ExtensionFiles.jarPath(ExtensionKind.ANIME, apk.pkg, apk.inspection.versionName).exists())
         assertNull(trustRow(apk.hash))
 
-        // trusting the new certificate lets the update through
+        // trusting the new certificate and agreeing to it for this extension lets the update through
         run { lifecycle.trustSignature(apk.hash) }
-        assertTrue(run { lifecycle.update(apk.pkg, ExtensionKind.ANIME) }.trusted)
+        assertEquals(true, failure { lifecycle.update(apk.pkg, ExtensionKind.ANIME) }.details["trusted"])
+        val yes = ExtensionConsent(moveTo = ExtensionMove(row(apk.pkg)!![ExtensionTable.storeIndexUrl]!!, apk.hash))
+        assertTrue(run { lifecycle.update(apk.pkg, ExtensionKind.ANIME, yes) }.trusted)
     }
 
     @Test

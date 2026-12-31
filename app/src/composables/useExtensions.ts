@@ -12,8 +12,11 @@ import {
   addRepo,
   fetchExtensionStores,
   fetchExtensions,
+  fetchRefuseRisky,
+  moveRepoToHttps,
   refreshRepos,
   removeRepo,
+  setRefuseRisky,
   trustExtension,
   updateExtension,
 } from "../api/operations";
@@ -21,6 +24,7 @@ import { isApiError } from "../api/client";
 import type {
   Extension,
   ExtensionAction,
+  ExtensionConsent,
   ExtensionStore,
   MediaKind,
   RepoIndexFormat,
@@ -94,6 +98,8 @@ export interface AddRepoRequest {
   /** `"auto"`: detected (a guess from the URL, then the other kind if the server says it's wrong). */
   kind: MediaKind | "auto";
   format?: RepoIndexFormat;
+  /** The user agreed to a plain http address (`HTTP_REPO`). */
+  allowHttp?: boolean;
 }
 
 export interface AddRepoOutcome {
@@ -132,6 +138,7 @@ export async function addRepoDetectingKind(
 ): Promise<AddRepoOutcome> {
   const indexUrl = request.indexUrl.trim();
   const detected = request.kind === "auto";
+  const { format, allowHttp } = request;
   const first: MediaKind = request.kind === "auto" ? guessRepoKind(indexUrl) : request.kind;
   const finish = (store: ExtensionStore): AddRepoOutcome => ({
     store,
@@ -140,11 +147,11 @@ export async function addRepoDetectingKind(
     existed: existingUrls.includes(store.indexUrl),
   });
   try {
-    return finish(await addRepo({ indexUrl, kind: first, format: request.format }));
+    return finish(await addRepo({ indexUrl, kind: first, format, allowHttp }));
   } catch (e) {
     if (!detected || !isPackageKindMismatch(e)) throw e;
     const other: MediaKind = first === "anime" ? "manga" : "anime";
-    return finish(await addRepo({ indexUrl, kind: other, format: request.format }));
+    return finish(await addRepo({ indexUrl, kind: other, format, allowHttp }));
   }
 }
 
@@ -161,6 +168,16 @@ export function useAddRepo() {
       );
     },
     onSuccess: (outcome) => invalidateKind(queryClient, outcome.kind),
+  });
+}
+
+/** Moves a repo from its http address to https (it stays as it is when that doesn't work). */
+export function useMoveRepoToHttps() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (store: Pick<ExtensionStore, "indexUrl" | "type">) =>
+      moveRepoToHttps(store.indexUrl),
+    onSuccess: (_data, store) => invalidateKind(queryClient, mediaKindOf(store.type)),
   });
 }
 
@@ -185,6 +202,8 @@ export interface ExtensionActionRequest {
   pkgName: string;
   kind: MediaKind;
   action: ExtensionAction;
+  /** What the user agreed to, on a try again after a question. */
+  consent?: ExtensionConsent;
 }
 
 /**
@@ -198,7 +217,9 @@ export function useExtensionAction() {
   return useMutation({
     mutationKey: EXTENSION_ACTION_KEY,
     mutationFn: (request: ExtensionActionRequest) =>
-      updateExtension(request.pkgName, request.action),
+      request.consent
+        ? updateExtension(request.pkgName, request.action, request.consent)
+        : updateExtension(request.pkgName, request.action),
     onMutate: (request) => events.clearInstall(request.pkgName),
     onSettled: (_data, _error, request) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.extensions(request.kind) });
@@ -249,5 +270,32 @@ export function useTrustExtension() {
     mutationFn: (extension: Pick<Extension, "pkgName" | "type">) =>
       trustExtension(extension.pkgName),
     onSuccess: (_data, extension) => invalidateKind(queryClient, mediaKindOf(extension.type)),
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The install scan's setting
+
+/** Whether an extension the install scan flags is refused without asking (Settings, Sources). */
+export function useRefuseRisky() {
+  const backend = useBackendStore();
+  return useQuery({
+    queryKey: queryKeys.extensionSafety(),
+    queryFn: ({ signal }) => fetchRefuseRisky(signal),
+    enabled: computed(() => backend.ready),
+  });
+}
+
+export function useSetExtensionSafety() {
+  const queryClient = useQueryClient();
+  const key = queryKeys.extensionSafety();
+  return useMutation({
+    mutationFn: async (refuseRisky: boolean) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      return setRefuseRisky(refuseRisky);
+    },
+    scope: { id: "extensionSafety" },
+    onSuccess: (value) => queryClient.setQueryData<boolean>(key, value),
+    onError: () => void queryClient.invalidateQueries({ queryKey: key }),
   });
 }

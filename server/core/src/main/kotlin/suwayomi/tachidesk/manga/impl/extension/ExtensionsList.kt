@@ -11,6 +11,7 @@ import eu.kanade.tachiyomi.source.local.LocalSource
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import madoyomi.core.repo.ExtensionHome
 import madoyomi.core.repo.RepoService
 import madoyomi.exthost.ExtensionKind
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -113,14 +114,41 @@ object ExtensionsList {
                 val extensionsToInsert = mutableListOf<ExtensionInfo>()
                 // Madoyomi: nothing is missing unless the caller has every store's list (upstream: installedExtensions.filter)
                 val prunable = if (prune) installedExtensions else emptyMap()
+                // Madoyomi: an installed extension stays with its own repo and certificate (upstream: the highest version of
+                // any store takes it over); another repo's newer version is an offer the user is asked about
+                val stores = ExtensionHome.stores()
+                val storeKeys = ExtensionHome.keysOf(stores)
+                val choices =
+                    foundExtensions
+                        .groupBy { it.pkgName }
+                        .mapNotNull { (pkgName, listings) ->
+                            installedExtensions[pkgName]
+                                ?.takeIf { it[ExtensionTable.isInstalled] }
+                                ?.let { pkgName to ExtensionHome.choose(it, listings, storeKeys) }
+                        }.toMap()
+                installedExtensions.filter { it.value[ExtensionTable.isInstalled] }.keys.forEach { pkgName ->
+                    val offer = choices[pkgName]?.offer
+                    // without every store's list, one that isn't there may only not have been asked
+                    if (offer != null || prune) ExtensionHome.setOffer(pkgName, offer, stores)
+                }
+
                 val extensionsToDelete =
                     prunable.filter { it.value[ExtensionTable.storeIndexUrl] != null }.mapNotNull { (pkgName, extension) ->
-                        extension.takeUnless { uniqueExtensions.any { it.pkgName == pkgName } }
+                        extension.takeUnless {
+                            // Madoyomi: an installed one is obsolete when its own repo doesn't list it
+                            if (extension[ExtensionTable.isInstalled]) {
+                                choices[pkgName]?.home != null
+                            } else {
+                                uniqueExtensions.any { it.pkgName == pkgName }
+                            }
+                        }
                     }
 
                 uniqueExtensions.forEach {
                     val extension = installedExtensions[it.pkgName]
-                    if (extension != null) {
+                    if (extension != null && extension[ExtensionTable.isInstalled]) {
+                        choices[it.pkgName]?.home?.let { home -> extensionsToUpdate.add(home to extension) } // Madoyomi
+                    } else if (extension != null) {
                         extensionsToUpdate.add(it to extension)
                     } else {
                         extensionsToInsert.add(it)

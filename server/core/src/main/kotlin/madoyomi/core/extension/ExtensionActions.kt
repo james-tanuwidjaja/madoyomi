@@ -17,20 +17,22 @@ object ExtensionActions {
     suspend fun install(
         pkg: String,
         kind: ExtensionKind,
+        consent: ExtensionConsent = ExtensionConsent(),
     ) {
         when (kind) {
-            ExtensionKind.MANGA -> Extension.installExtension(pkg)
-            ExtensionKind.ANIME -> ExtensionLifecycle.default.install(pkg, kind)
+            ExtensionKind.MANGA -> Extension.installExtension(pkg, consent = consent)
+            ExtensionKind.ANIME -> ExtensionLifecycle.default.install(pkg, kind, consent)
         }
     }
 
     suspend fun update(
         pkg: String,
         kind: ExtensionKind,
+        consent: ExtensionConsent = ExtensionConsent(),
     ) {
         when (kind) {
-            ExtensionKind.MANGA -> Extension.updateExtension(pkg)
-            ExtensionKind.ANIME -> ExtensionLifecycle.default.update(pkg, kind)
+            ExtensionKind.MANGA -> Extension.updateExtension(pkg, consent)
+            ExtensionKind.ANIME -> ExtensionLifecycle.default.update(pkg, kind, consent)
         }
     }
 

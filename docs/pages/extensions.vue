@@ -32,6 +32,34 @@
     <Ui>Browse</Ui>.
   </p>
 
+  <Heading id="unusual-code">When Madoyomi asks before installing</Heading>
+  <p>
+    Before it installs or updates an extension, Madoyomi looks through its code for things a normal
+    extension doesn't need: starting other programs, code it can't look into, internet connections
+    of its own, or reaching into Madoyomi itself. If it finds some, it tells you what and why that
+    can be a risk.
+  </p>
+  <Shot
+    src="/screenshots/extension-question.png"
+    alt="The question before installing an extension with unusual code"
+  />
+  <ul>
+    <li><Ui>Refuse</Ui> is the safe choice: nothing is installed or changed.</li>
+    <li>
+      <Ui>Install anyway</Ui> isn't recommended. Only choose it if you know who made the extension
+      and why it needs this.
+    </li>
+    <li>
+      Tick <Ui>Always refuse extensions like this, without asking</Ui> to never be asked again. To
+      be asked again later, turn off <Ui>Refuse extensions with unusual code</Ui> under
+      <Ui>Settings &rarr; Sources</Ui>.
+    </li>
+  </ul>
+  <p>
+    The check is only a help and can miss things. An extension without this question isn't proven to
+    be safe, so what counts most is that you trust the repo.
+  </p>
+
   <Heading id="the-trust-prompt">The trust prompt</Heading>
   <p>
     Before an extension runs, Madoyomi checks who signed it. An extension signed with the key of a
@@ -72,6 +100,13 @@
     <li>
       The <Ui>Updates</Ui> tab lists installed extensions with a newer version in their repo. Click
       <Ui>Update</Ui> on each.
+    </li>
+    <li>
+      An extension stays with the repo it came from. If another of your repos has a newer version,
+      the row says <Ui>Update in another repo</Ui>, and <Ui>Update&hellip;</Ui> shows you both repos
+      and their certificates first. <Ui>Keep the one I have</Ui> is the safe choice;
+      <Ui>Switch repos</Ui> only if you know and trust the other one. An update signed with another
+      certificate asks the same way.
     </li>
     <li>
       <Ui>Uninstall</Ui> removes an extension and its sources. Your library entries from it stay,

@@ -385,6 +385,20 @@ class ExtensionApiIntegrationTest : ApiGraphQLTest() {
     }
 
     @Test
+    fun `an http repo and extensions with unusual code are the user's decision`() {
+        val http = "http://example.invalid/index.min.json"
+        val refused = graphql("mutation { addExtensionStore(input: {indexUrl: \"$http\"}) { extensionStore { name } } }")
+        assertEquals("HTTP_REPO", refused.errorCode, "asked before anything is fetched")
+
+        fun refuses() = graphql("{ extensionSafety { refuseRisky } }").assertNoErrors().dataPath("extensionSafety", "refuseRisky")
+        assertEquals(false, refuses(), "the user is asked by default")
+        for (on in listOf(true, false)) {
+            graphql("mutation { setExtensionSafety(input: {refuseRisky: $on}) { settings { refuseRisky } } }").assertNoErrors()
+            assertEquals(on, refuses())
+        }
+    }
+
+    @Test
     fun `uninstalling an anime extension removes its ANIME_SOURCE rows`() {
         val apk = TestApks.apk(TestApks.ANIMEGG)
         val listed = ListingSource(ANIMEGG_SOURCE, "AnimeGG", "en", "https://www.animegg.org")

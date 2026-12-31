@@ -54,6 +54,7 @@ function report(overrides: Partial<BackupReport> = {}): BackupReport {
         name: "Yarrow",
         signingKey: KEY,
         added: false,
+        isPlainHttp: false,
       },
       {
         indexUrl: "https://other.example/index.pb",
@@ -61,6 +62,7 @@ function report(overrides: Partial<BackupReport> = {}): BackupReport {
         name: "Keystone",
         signingKey: KEY,
         added: true,
+        isPlainHttp: false,
       },
     ],
     certificates: [{ hash: CERT, trusted: false }],
@@ -93,6 +95,7 @@ function report(overrides: Partial<BackupReport> = {}): BackupReport {
     ],
     settingsFiles: ["player-settings.json", "reader-settings.json"],
     sourcePreferences: 2,
+    pcSettings: [],
     ...overrides,
   };
 }
@@ -176,6 +179,7 @@ describe("BackupRestoreDialog", () => {
       mode: "REPLACE",
       library: true,
       settings: false,
+      pcSettings: false,
       repos: [],
       certificates: [CERT],
       extensions: ["eu.kanade.tachiyomi.animeextension.en.kestrelanime"],
@@ -245,8 +249,22 @@ describe("BackupRestoreDialog", () => {
         format: "TACHIYOMI",
         createdAt: null,
         repos: [
-          { indexUrl: LINK, kind: "MANGA", name: "Linked", signingKey: KEY, added: false },
-          { indexUrl: BAD, kind: "MANGA", name: "Changed", signingKey: "", added: false },
+          {
+            indexUrl: LINK,
+            kind: "MANGA",
+            name: "Linked",
+            signingKey: KEY,
+            added: false,
+            isPlainHttp: false,
+          },
+          {
+            indexUrl: BAD,
+            kind: "MANGA",
+            name: "Changed",
+            signingKey: "",
+            added: false,
+            isPlainHttp: false,
+          },
         ],
         certificates: [],
         extensions: [],
@@ -423,5 +441,29 @@ describe("BackupRestoreDialog", () => {
     expect(dialog()!.textContent).toContain("Couldn't read this backup");
     expect(dialog()!.textContent).toContain("it isn't gzipped");
     expect(q<HTMLButtonElement>('[data-action="confirm-restore"]')!.disabled).toBe(true);
+  });
+
+  it("takes the backup's programs and folders only when ticked, and says why not to", async () => {
+    const line = "mpv (Settings, Player): C:/theirs/mpv.exe";
+    ops.validateBackup.mockResolvedValue(report({ pcSettings: [line] }));
+    await open();
+    const box = q<HTMLInputElement>('[data-testid="restore-pc-settings-box"]')!;
+    const text = q('[data-testid="restore-pc-settings"]')!.textContent!;
+    expect(box.checked).toBe(false);
+    expect(text).toContain("Not recommended");
+    expect(text).toContain(line);
+    expect(text).toContain("start a program");
+    box.click();
+    await flushPromises();
+    q<HTMLButtonElement>('[data-action="confirm-restore"]')!.click();
+    await flushPromises();
+    expect(ops.restoreBackup).toHaveBeenCalledWith(expect.objectContaining({ pcSettings: true }));
+  });
+
+  it("marks a repo at an http address", async () => {
+    const [repo] = report().repos;
+    ops.validateBackup.mockResolvedValue(report({ repos: [{ ...repo!, isPlainHttp: true }] }));
+    await open();
+    expect(q('[data-testid="restore-http"]')!.textContent).toContain("isn't protected");
   });
 });

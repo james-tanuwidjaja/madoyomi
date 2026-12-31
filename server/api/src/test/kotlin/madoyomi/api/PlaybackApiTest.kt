@@ -19,7 +19,10 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import madoyomi.core.anime.AnimeVideos
 import madoyomi.core.anime.model.table.EpisodeTable
+import madoyomi.core.error.ErrorCode
+import madoyomi.core.error.MadoyomiException
 import madoyomi.core.player.FakeMpvServer
 import madoyomi.core.player.MpvCommand
 import madoyomi.core.player.MpvIpcClient
@@ -43,6 +46,7 @@ import java.util.Properties
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
@@ -188,11 +192,14 @@ class PlaybackApiTest : AnimeApiTest() {
     private fun play(
         episodeId: Int,
         start: Double? = null,
+        allow: List<String>? = null,
+        skipTracks: Boolean? = null,
     ) = graphql(
-        """mutation(${'$'}start: Float) {
-            playEpisode(input: {episodeId: $episodeId, hosterIndex: 0, videoIndex: 0, startSeconds: ${'$'}start}) {
+        """mutation(${'$'}start: Float, ${'$'}allow: [String!], ${'$'}skip: Boolean) {
+            playEpisode(input: {episodeId: $episodeId, hosterIndex: 0, videoIndex: 0, startSeconds: ${'$'}start,
+                allowAddresses: ${'$'}allow, skipOtherTracks: ${'$'}skip}) {
                 session { $sessionFields } } }""",
-        mapOf("start" to start),
+        mapOf("start" to start, "allow" to allow, "skip" to skipTracks),
     )
 
     private fun currentSession() = graphql("query { playbackSession { $sessionFields } }").assertNoErrors().dataPath("playbackSession")
@@ -270,6 +277,61 @@ class PlaybackApiTest : AnimeApiTest() {
 
         assertEquals(id, currentSession().path("id"))
         assertEquals("RUNNING", currentSession().path("state"))
+    }
+
+    @Test
+    fun `a video that isn't at a web address needs the user's yes to that address, and what plays goes on`() {
+        val playing = play(episode(PlaySource())).assertNoErrors().dataPath("playEpisode", "session", "id") as String
+        recordOf(playing)
+        val url = "file:///C:/Videos/a.mkv"
+        val episodeId = episode(UrlSource(url))
+
+        for (response in listOf(
+            play(episodeId),
+            play(episodeId, allow = listOf("file:///C:/other.mkv")),
+            play(episodeId, skipTracks = true),
+        )) {
+            assertEquals("NOT_A_WEB_ADDRESS", response.errorCode)
+        }
+        assertEquals(playing, currentSession().path("id"))
+        assertEquals("RUNNING", currentSession().path("state"))
+
+        val id = play(episodeId, allow = listOf(url)).assertNoErrors().dataPath("playEpisode", "session", "id") as String
+        assertEquals(url, recordOf(id).first.last())
+    }
+
+    @Test
+    fun `a track that isn't at a web address is asked about, and the video can play without it`() {
+        val video =
+            AnimeVideos.EpisodeVideo(
+                index = 0,
+                videoTitle = "",
+                videoUrl = "https://v/a.m3u8",
+                videoPageUrl = "",
+                resolution = null,
+                bitrate = null,
+                headers = emptyList(),
+                preferred = false,
+                initialized = true,
+                subtitleTracks = listOf(AnimeVideos.VideoTrack("C:/a.ass", "x"), AnimeVideos.VideoTrack("https://s/b.vtt", "y")),
+                audioTracks = emptyList(),
+                timestamps = emptyList(),
+                mpvArgs = emptyList(),
+            )
+        val e = assertFailsWith<MadoyomiException> { PlaybackSessions.checkAddresses(video, emptySet(), skipTracks = false) }
+        assertEquals(ErrorCode.NOT_A_WEB_ADDRESS, e.code)
+        assertEquals(mapOf("video" to null, "tracks" to listOf("C:/a.ass")), e.details)
+        assertEquals(
+            2,
+            PlaybackSessions
+                .checkAddresses(video, setOf("C:/a.ass"), skipTracks = false)
+                .also {
+                    assertTrue(it.ownFiles)
+                }.subtitleTracks.size,
+        )
+        assertFalse(PlaybackSessions.checkAddresses(video, emptySet(), skipTracks = true).ownFiles)
+        val both = PlaybackSessions.checkAddresses(video.copy(videoUrl = "C:/a.mkv"), setOf("C:/a.mkv"), skipTracks = true)
+        assertEquals(listOf("https://s/b.vtt"), both.subtitleTracks.map { it.url })
     }
 
     @Test

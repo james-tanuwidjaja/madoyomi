@@ -2,12 +2,15 @@
 
 package suwayomi.tachidesk.graphql.mutations
 
+import com.expediagroup.graphql.generator.annotations.GraphQLDescription
 import com.expediagroup.graphql.generator.annotations.GraphQLIgnore
 import eu.kanade.tachiyomi.source.local.LocalSource
 import io.javalin.http.UploadedFile
 import madoyomi.core.error.ErrorCode
 import madoyomi.core.error.MadoyomiException
 import madoyomi.core.extension.ExtensionActions
+import madoyomi.core.extension.ExtensionConsent
+import madoyomi.core.extension.ExtensionMove
 import madoyomi.core.repo.RepoService
 import madoyomi.exthost.ExtensionKind
 import org.jetbrains.exposed.v1.core.eq
@@ -34,6 +37,11 @@ class ExtensionMutation {
         val install: Boolean? = null,
         val update: Boolean? = null,
         val uninstall: Boolean? = null,
+        // Madoyomi: what the user agreed to for this install or update (updateExtension only)
+        @GraphQLDescription("The APK (RISKY_EXTENSION's fileHash) the user accepted although its code does unusual things")
+        val riskyFile: String? = null,
+        @GraphQLDescription("The other repo (updateOffer) and certificate the user agreed to update from")
+        val moveTo: ExtensionMove? = null,
     )
 
     data class UpdateExtensionPayload(
@@ -72,7 +80,8 @@ class ExtensionMutation {
 
         // Madoyomi: both kinds; each action goes to the extension's kind (upstream: Extension.*, manga only)
         if (patch.update == true) {
-            extensions.filter { it.hasUpdate }.forEach {
+            // an update from another repo needs the user's yes, so it is left to updateExtension
+            extensions.filter { it.hasUpdate && it.updateOffer == null }.forEach {
                 ExtensionActions.update(it.pkgName, it.type)
             }
         }
@@ -106,8 +115,9 @@ class ExtensionMutation {
                     ?.let { ExtensionType(it) }
             }
                 ?: throw MadoyomiException(ErrorCode.NOT_FOUND, "No extension $id", mapOf("pkgName" to id))
-        if (patch.update == true) ExtensionActions.update(id, extension.type)
-        if (patch.install == true) ExtensionActions.install(id, extension.type)
+        val consent = ExtensionConsent(patch.riskyFile, patch.moveTo)
+        if (patch.update == true) ExtensionActions.update(id, extension.type, consent)
+        if (patch.install == true) ExtensionActions.install(id, extension.type, consent)
         if (patch.uninstall == true) ExtensionActions.uninstall(id, extension.type)
     }
 
@@ -240,6 +250,9 @@ class ExtensionMutation {
     data class InstallExternalExtensionInput(
         val clientMutationId: String? = null,
         val extensionFile: UploadedFile,
+        // Madoyomi
+        @GraphQLDescription("The file (RISKY_EXTENSION's fileHash) the user accepted although its code does unusual things")
+        val riskyFile: String? = null,
     )
 
     data class InstallExternalExtensionPayload(
@@ -250,10 +263,10 @@ class ExtensionMutation {
     @RequireAuth
     @RequirePermissions(UserPermission.INSTALL_EXTERNAL_EXTENSIONS)
     fun installExternalExtension(input: InstallExternalExtensionInput): CompletableFuture<InstallExternalExtensionPayload?> {
-        val (clientMutationId, extensionFile) = input
+        val (clientMutationId, extensionFile, riskyFile) = input
 
         return future {
-            val pkgName = Extension.installExternalExtension(extensionFile.content(), extensionFile.filename())
+            val pkgName = Extension.installExternalExtension(extensionFile.content(), extensionFile.filename(), ExtensionConsent(riskyFile))
 
             val dbExtension =
                 transaction { ExtensionTable.selectAll().where { ExtensionTable.pkgName eq pkgName }.first() }

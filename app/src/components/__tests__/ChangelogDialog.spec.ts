@@ -276,6 +276,11 @@ describe("the new design's notice", () => {
     await update();
     await click("ask-go-back");
     expect(notice()?.textContent).toContain(`Go back to ${OLD_VERSION}?`);
+    expect(notice()?.textContent).toContain(`${OLD_VERSION} gets no security fixes`);
+    const button = (a: string) => notice()!.querySelector(`[data-action='${a}']`)!;
+    expect(button("keep-new-design").classList).toContain("btn-accent");
+    expect(button("go-back").classList).not.toContain("btn-accent");
+    expect(button("go-back").textContent).toContain("Not recommended");
     await click("keep-new-design");
     expect(notice()?.textContent).toContain("Madoyomi has a new design");
     expect(goBackCalls()).toHaveLength(0);

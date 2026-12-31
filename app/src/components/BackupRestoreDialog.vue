@@ -54,6 +54,8 @@ const loading = ref(false);
 const mode = ref<RestoreMode>("MERGE");
 const library = ref(true);
 const settings = ref(true);
+/** Also the programs and folders the backup names: only when the user asks for it. */
+const pcSettings = ref(false);
 const repos = ref(new Set<string>());
 const certificates = ref(new Set<string>());
 const extensions = ref(new Set<string>());
@@ -76,6 +78,7 @@ watch(
     mode.value = "MERGE";
     library.value = true;
     settings.value = true;
+    pcSettings.value = false;
     try {
       const r = await validateBackup(name);
       if (props.name !== name) return;
@@ -190,6 +193,7 @@ async function confirm() {
       mode: mode.value,
       library: library.value,
       settings: settings.value,
+      pcSettings: settings.value && pcSettings.value,
       repos: [...repos.value],
       certificates: [...certificates.value],
       extensions: [...extensions.value],
@@ -283,6 +287,28 @@ async function confirm() {
                 >Settings (player, reader, updates, downloads, backups) and source settings</span
               >
             </label>
+            <label
+              v-if="isMadoyomi && report.pcSettings.length"
+              class="choice"
+              data-testid="restore-pc-settings"
+            >
+              <input
+                v-model="pcSettings"
+                type="checkbox"
+                :disabled="!settings"
+                data-testid="restore-pc-settings-box"
+              />
+              <span>
+                Programs and folders named in the backup
+                <span class="badge warn">Not recommended</span>
+                <span v-for="line in report.pcSettings" :key="line" class="hint">{{ line }}</span>
+                <span class="hint"
+                  >Left as they are on this PC unless you tick this. A backup from someone else
+                  could make Madoyomi start a program or use a folder you didn't choose, so only
+                  tick it for a backup you made yourself.</span
+                >
+              </span>
+            </label>
           </fieldset>
 
           <fieldset v-if="hasTrust || canSearch" class="choices" data-testid="restore-trust">
@@ -308,6 +334,11 @@ async function confirm() {
               />
               <span>
                 Add the {{ mediaKindOf(r.kind) }} repo <strong>{{ r.name || r.indexUrl }}</strong>
+                <span v-if="r.isPlainHttp" class="badge warn">Not recommended</span>
+                <span v-if="r.isPlainHttp" class="hint warn" data-testid="restore-http"
+                  >Its address starts with http, which isn't protected: someone on your network
+                  could change its list on the way and give you a harmful extension.</span
+                >
                 <span class="hint" :title="r.signingKey"
                   >{{ r.indexUrl }} &middot; {{ repoKeyText(r) }}</span
                 >
@@ -478,6 +509,10 @@ legend {
   color: var(--color-text-secondary);
   font-size: var(--font-size-caption);
   overflow-wrap: anywhere;
+}
+
+.hint.warn {
+  color: var(--color-warning);
 }
 
 .problem {

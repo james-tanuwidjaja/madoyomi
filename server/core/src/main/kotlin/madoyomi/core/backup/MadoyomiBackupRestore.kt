@@ -20,8 +20,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import madoyomi.core.anime.AnimeCategories
 import madoyomi.core.anime.model.table.AnimeCategoryAnimeTable
 import madoyomi.core.anime.model.table.AnimeCategoryTable
@@ -95,6 +98,8 @@ data class RestoreRequest(
     val mode: RestoreMode = RestoreMode.MERGE,
     val library: Boolean = true,
     val settings: Boolean = true,
+    /** With [settings]: also the programs and folders the backup names ([MadoyomiBackupRestore.pcSettingsOf]). */
+    val pcSettings: Boolean = false,
     val repos: List<String> = emptyList(),
     val certificates: List<String> = emptyList(),
     val extensions: List<String> = emptyList(),
@@ -191,7 +196,7 @@ object MadoyomiBackupRestore {
         try {
             if (request.settings) {
                 step(RestoreStep.SETTINGS, backup.settingsFiles.size)
-                restoreSettingsFiles(backup.settingsFiles, problems)
+                restoreSettingsFiles(backup.settingsFiles, request.pcSettings, problems)
             }
             val repoUrls = restoreRepos(backup, request, problems)
             restoreCertificates(backup, request)
@@ -233,8 +238,73 @@ object MadoyomiBackupRestore {
 
     // --- settings ---
 
+    /**
+     * The settings that name a program or a folder on this PC. A backup's are only taken over when the user asks for it
+     * (a backup can come from another PC, or from someone else): otherwise this PC's stay, and the restore lists the ones
+     * it left out.
+     */
+    private val pcSettings =
+        mapOf(
+            PlayerSettingsStore.FILE_NAME to mapOf("mpvPath" to "mpv (Settings, Player)"),
+            DownloadSettingsStore.FILE_NAME to
+                mapOf(
+                    "ffmpegPath" to "ffmpeg (Settings, Downloads)",
+                    "ytDlpPath" to "yt-dlp (Settings, Downloads)",
+                    "folder" to "Downloads folder (Settings, Downloads)",
+                ),
+            LocalVideoFolders.FILE_NAME to mapOf("folders" to "Folders of your own videos (Settings, Local videos)"),
+        )
+
+    /** What [backup]'s settings name on a PC and this one has otherwise, one line each: `mpv (Settings, Player): C:\\...`. */
+    fun pcSettingsOf(backup: MadoyomiBackup): List<String> {
+        val targets = MadoyomiBackupExport.settingsFiles()
+        return backup.settingsFiles.flatMap { file ->
+            val theirs = runCatching { json.parseToJsonElement(file.json) as? JsonObject }.getOrNull().orEmpty()
+            val here = targets[file.name]?.let(::settingsIn).orEmpty()
+            pcSettings[file.name].orEmpty().mapNotNull { (key, label) ->
+                pathsOf(theirs[key])
+                    .takeIf { it.isNotEmpty() && it != pathsOf(here[key]) }
+                    ?.let { "$label: ${it.joinToString().take(MAX_SHOWN)}" }
+            }
+        }
+    }
+
+    private fun settingsIn(file: File): JsonObject? =
+        file.takeIf { it.isFile }?.let { runCatching { json.parseToJsonElement(it.readText()) as? JsonObject }.getOrNull() }
+
+    /** The backup's settings [file] with this PC's values, from [target], for the [pcSettings]. */
+    private fun withPcSettings(
+        name: String,
+        file: JsonObject,
+        target: File,
+        problems: MutableList<String>,
+    ): JsonObject {
+        val keys = pcSettings[name] ?: return file
+        val here = settingsIn(target).orEmpty()
+        for ((key, label) in keys) {
+            val theirs = pathsOf(file[key])
+            if (theirs.isNotEmpty() && theirs != pathsOf(here[key])) {
+                problems += "$label: this PC's was kept, the backup's isn't used (${theirs.joinToString().take(MAX_SHOWN)})"
+            }
+        }
+        val empty = file.filterKeys { it in keys }.mapValues { (_, v) -> if (v is JsonArray) JsonArray(emptyList()) else JsonPrimitive("") }
+        return JsonObject(file + empty + here.filterKeys { it in keys })
+    }
+
+    /** The paths in a [pcSettings] value: a string, or the `path` of each folder in a list. */
+    private fun pathsOf(value: JsonElement?): List<String> =
+        when (value) {
+            is JsonPrimitive -> listOfNotNull(value.contentOrNull?.takeIf { it.isNotBlank() })
+            is JsonArray -> value.flatMap(::pathsOf)
+            is JsonObject -> pathsOf(value["path"])
+            null -> emptyList()
+        }
+
+    private const val MAX_SHOWN = 300
+
     private fun restoreSettingsFiles(
         files: List<SettingsFileBackup>,
+        withPrograms: Boolean,
         problems: MutableList<String>,
     ) {
         val targets = MadoyomiBackupExport.settingsFiles()
@@ -246,7 +316,8 @@ object MadoyomiBackupRestore {
                 problems += "Settings ${file.name}: not readable"
                 return@forEachIndexed
             }
-            write(target, prettyJson.encodeToString(JsonObject.serializer(), parsed))
+            val settings = if (withPrograms) parsed else withPcSettings(file.name, parsed, target, problems)
+            write(target, prettyJson.encodeToString(JsonObject.serializer(), settings))
         }
         PlayerSettingsStore.reload()
         ReaderSettingsStore.reload()
@@ -291,7 +362,8 @@ object MadoyomiBackupRestore {
                 val store =
                     RepoService.findAdded(stores, repo.indexUrl, kind, repo.signingKey) ?: run {
                         val format = RepoIndexFormat.entries.firstOrNull { it.name == repo.format } ?: RepoIndexFormat.AUTO
-                        repoService().add(repo.indexUrl, kind, format, expectedKey = repo.signingKey)
+                        // picking a repo with an http address, which the dialog marks, is the user's yes to it
+                        repoService().add(repo.indexUrl, kind, format, expectedKey = repo.signingKey, allowHttp = true)
                     }
                 stored[kind to repo.indexUrl] = store[ExtensionStoreTable.indexUrl]
             } catch (e: Exception) {

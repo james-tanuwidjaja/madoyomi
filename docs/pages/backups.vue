@@ -47,7 +47,9 @@
     another PC you choose your folders again, and the titles are back by themselves, but unwatched.
     To keep what you watched and where you stopped, turn on <Ui>Include local videos</Ui>. Backups
     made after that also hold the folders, the titles and your progress, but never the video files.
-    Restoring a backup without them, <Ui>Replace</Ui> too, leaves the local videos here as they are.
+    After restoring one on another PC, tick the backup's folders or choose them again under
+    <Ui>Settings &rarr; Local videos</Ui>. Restoring a backup without them, <Ui>Replace</Ui> too,
+    leaves the local videos here as they are.
   </p>
   <Heading id="restore-a-backup">Restore a backup</Heading>
   <Steps>
@@ -82,6 +84,12 @@
     >
   </Steps>
   <Shot src="/screenshots/backup-restore.png" alt="The restore dialog" />
+  <p>
+    A restore keeps the programs and folders chosen on this PC: mpv, ffmpeg, yt-dlp, the downloads
+    folder and the folders of your own videos. If the backup has other ones, the dialog lists them
+    under <Ui>Programs and folders named in the backup</Ui>. Only tick that for a backup you made
+    yourself.
+  </p>
   <Callout type="warning" title="Extensions are programs with full access to this PC.">
     <p>
       The restore asks again before it adds a repo or trusts a certificate. Keep ticked only what

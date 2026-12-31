@@ -26,6 +26,8 @@ data class InstalledPackage(
             ApkParsers.getMetaInfo(apk).toPackageInfo(apk).also {
                 val parsed = ApkFile(apk)
                 val dbFactory = DocumentBuilderFactory.newInstance()
+                // Madoyomi: a document type in the manifest is refused (upstream: the parser's defaults)
+                dbFactory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
                 val dBuilder = dbFactory.newDocumentBuilder()
                 val doc =
                     parsed.manifestXml.byteInputStream().use {

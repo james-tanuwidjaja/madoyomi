@@ -75,9 +75,13 @@ class StubRepoHttp(
     /** URLs that fail as if the network were down. */
     val failing = mutableSetOf<String>()
 
-    override suspend fun get(url: String): ByteArray {
+    override suspend fun get(
+        url: String,
+        maxBytes: Int,
+    ): ByteArray {
         requested += url
         if (url in failing) throw IOException("connection reset ($url)")
-        return routes[url] ?: throw IOException("HTTP 404 ($url)")
+        val body = routes[url] ?: throw IOException("HTTP 404 ($url)")
+        return body.inputStream().use { it.readAtMost(maxBytes) }
     }
 }

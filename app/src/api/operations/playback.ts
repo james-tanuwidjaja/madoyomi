@@ -104,6 +104,8 @@ export const PLAY_EPISODE_MUTATION = /* GraphQL */ `
     $hosterIndex: Int!
     $videoIndex: Int!
     $startSeconds: Float
+    $allowAddresses: [String!]
+    $skipOtherTracks: Boolean
   ) {
     playEpisode(
       input: {
@@ -111,6 +113,8 @@ export const PLAY_EPISODE_MUTATION = /* GraphQL */ `
         hosterIndex: $hosterIndex
         videoIndex: $videoIndex
         startSeconds: $startSeconds
+        allowAddresses: $allowAddresses
+        skipOtherTracks: $skipOtherTracks
       }
     ) {
       session {
@@ -221,6 +225,10 @@ export interface PlayRequest {
   videoIndex: number;
   /** Seconds; omitted or 0 starts at the beginning. */
   startSeconds?: number | null;
+  /** The addresses that aren't web addresses (`NOT_A_WEB_ADDRESS`) the user agreed to open. */
+  allowAddresses?: string[];
+  /** Play without the subtitles and audio that aren't at a web address. */
+  skipOtherTracks?: boolean;
 }
 
 /** Starts the video in mpv (the backend resolves it first) and replaces the session that was playing. */

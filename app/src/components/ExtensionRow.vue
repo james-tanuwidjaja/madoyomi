@@ -104,7 +104,16 @@ const issues = computed(() => props.extension.compatIssues ?? []);
         >
           Not loaded
         </span>
-        <span v-if="extension.isInstalled && extension.hasUpdate" class="badge ok">Update</span>
+        <span
+          v-if="extension.isInstalled && extension.updateOffer"
+          class="badge warn"
+          :title="`${extension.updateOffer.repoName} has version ${extension.updateOffer.versionName}, its own repo doesn't`"
+          data-testid="badge-offer"
+          >Update in another repo</span
+        >
+        <span v-else-if="extension.isInstalled && extension.hasUpdate" class="badge ok"
+          >Update</span
+        >
       </p>
       <p class="sub">
         <code>{{ extension.pkgName }}</code>
@@ -170,12 +179,12 @@ const issues = computed(() => props.extension.compatIssues ?? []);
           v-if="extension.hasUpdate"
           type="button"
           class="btn btn-small"
-          :class="{ 'btn-tonal': !untrusted }"
+          :class="{ 'btn-tonal': !untrusted && !extension.updateOffer }"
           data-action="update"
           :disabled="pending"
           @click="emit('action', 'update')"
         >
-          Update
+          {{ extension.updateOffer ? "Update\u2026" : "Update" }}
         </button>
         <button
           type="button"

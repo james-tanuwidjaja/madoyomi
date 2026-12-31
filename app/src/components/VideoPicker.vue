@@ -9,7 +9,9 @@ import {
   DialogRoot,
   DialogTitle,
 } from "reka-ui";
+import type { PlayRequest } from "../api/operations";
 import type { Episode, HosterChoice, PlaybackSession, VideoChoice } from "../api/types";
+import { isApiError } from "../api/client";
 import type { PickerFailure } from "../composables/useNextEpisode";
 import { noVideoError, useEpisodeVideos, usePlayEpisode } from "../composables/usePlayback";
 import {
@@ -35,6 +37,7 @@ import {
 } from "../utils/videos";
 import AppIcon from "./AppIcon.vue";
 import ErrorNotice from "./ErrorNotice.vue";
+import RiskDialog from "./RiskDialog.vue";
 
 /**
  * The video picker: Play on an episode opens it. It asks the source for the episode's hosters
@@ -52,6 +55,9 @@ import ErrorNotice from "./ErrorNotice.vue";
  * Opened because something failed (the video didn't play even after the videos were fetched again, or the
  * next episode couldn't auto-play), it shows that `failure` above the videos and preselects its `preselect` (the
  * next video in the source's order) instead of the remembered choice.
+ *
+ * A video, subtitles or audio that aren't at a web address (`NOT_A_WEB_ADDRESS`) are only opened after the user's yes to
+ * the addresses it shows; without a yes to its subtitles or audio, the video plays without them.
  */
 const props = defineProps<{
   episode: Episode | null;
@@ -172,7 +178,35 @@ async function loadHoster(hoster: HosterChoice) {
   }
 }
 
-async function playFrom(startSeconds: number) {
+// Addresses that aren't on the web
+const addressesOpen = ref(false);
+const addresses = ref<{ startSeconds: number; video: string | null; tracks: string[] } | null>(
+  null,
+);
+
+function askAboutAddresses(error: unknown, startSeconds: number) {
+  if (!isApiError(error) || error.code !== "NOT_A_WEB_ADDRESS") return;
+  const details = (error.details ?? {}) as { video?: string | null; tracks?: string[] };
+  addresses.value = { startSeconds, video: details.video ?? null, tracks: details.tracks ?? [] };
+  addressesOpen.value = true;
+}
+
+function openAddresses() {
+  const a = addresses.value;
+  if (!a) return;
+  const allowAddresses = [...(a.video ? [a.video] : []), ...a.tracks];
+  void playFrom(a.startSeconds, { allowAddresses });
+}
+
+function skipAddresses() {
+  const a = addresses.value;
+  if (a && !a.video) void playFrom(a.startSeconds, { skipOtherTracks: true });
+}
+
+async function playFrom(
+  startSeconds: number,
+  answer: Pick<PlayRequest, "allowAddresses" | "skipOtherTracks"> = {},
+) {
   const episode = props.episode;
   const pick = chosen.value;
   if (!episode || !pick) return;
@@ -189,11 +223,13 @@ async function playFrom(startSeconds: number) {
         videoTitle: pick.video.videoTitle,
         resolution: pick.video.resolution,
       },
+      ...answer,
     });
     open.value = false;
     emit("started", session);
-  } catch {
+  } catch (e) {
     // shown below, from play.error
+    askAboutAddresses(e, startSeconds);
   } finally {
     startingFrom.value = null;
   }
@@ -394,6 +430,40 @@ const busy = computed(() => play.isPending.value);
             {{ busy ? "Starting…" : "Play" }}
           </button>
         </div>
+        <RiskDialog
+          v-if="addresses"
+          v-model:open="addressesOpen"
+          :title="
+            addresses.video ? 'Open something that isn\'t on the web?' : 'Open these files too?'
+          "
+          :description="
+            addresses.video
+              ? 'The source gave an address for this video that isn\'t a web address.'
+              : 'The video is on the web, but the source gave other addresses for its subtitles or audio.'
+          "
+          :why-title="addresses.video ? 'Why not open it?' : 'Why play without them?'"
+          :safe-label="addresses.video ? 'Don\'t open it' : 'Play without them'"
+          risky-label="Open anyway"
+          @safe="skipAddresses"
+          @risky="openAddresses"
+        >
+          <ul class="addresses" data-testid="addresses">
+            <li v-if="addresses.video">
+              <code>{{ addresses.video }}</code>
+            </li>
+            <li v-for="t in addresses.tracks" :key="t">
+              <code>{{ t }}</code>
+            </li>
+          </ul>
+          <template #why>
+            <p>
+              Sources normally play videos from a website. An address like this can open a file on
+              this PC, or connect to another computer that you don't know. A harmful extension could
+              use that to learn things about you or your PC.
+            </p>
+            <p>Only open it if you know what it is, like a video on your own network.</p>
+          </template>
+        </RiskDialog>
       </DialogContent>
     </DialogPortal>
   </DialogRoot>
@@ -407,6 +477,14 @@ const busy = computed(() => play.isPending.value);
 .failure {
   display: grid;
   gap: var(--space-2);
+}
+
+.addresses {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-5);
+  overflow-wrap: anywhere;
 }
 
 .muted {

@@ -51,6 +51,9 @@ import madoyomi.core.extension.TestRepo
 import madoyomi.core.extension.TrustedSignatureTable
 import madoyomi.core.library.LibraryUpdateSettings
 import madoyomi.core.library.LibraryUpdateSettingsStore
+import madoyomi.core.local.LocalVideoFolders
+import madoyomi.core.player.PlayerSettings
+import madoyomi.core.player.PlayerSettingsStore
 import madoyomi.core.reader.ReaderSettings
 import madoyomi.core.reader.ReaderSettingsStore
 import madoyomi.core.repo.ListingSource
@@ -131,11 +134,13 @@ class BackupRestoreApiTest : AnimeApiTest() {
             { LibraryUpdateSettingsStore.fileOverride = null },
             { DownloadSettingsStore.fileOverride = null },
             { BackupSettingsStore.fileOverride = null },
+            { LocalVideoFolders.fileOverride = null },
         ).forEach { it() }
         ReaderSettingsStore.reload()
         LibraryUpdateSettingsStore.reload()
         DownloadSettingsStore.reload()
         BackupSettingsStore.reload()
+        LocalVideoFolders.reload()
         BackupScheduler.stop()
         sourcePrefs(MANGAPILL_SOURCE).edit().clear().apply()
         dir.deleteRecursively()
@@ -149,10 +154,12 @@ class BackupRestoreApiTest : AnimeApiTest() {
         LibraryUpdateSettingsStore.fileOverride = File(settings, LibraryUpdateSettingsStore.FILE_NAME)
         DownloadSettingsStore.fileOverride = File(settings, DownloadSettingsStore.FILE_NAME)
         BackupSettingsStore.fileOverride = File(settings, BackupSettingsStore.FILE_NAME)
+        LocalVideoFolders.fileOverride = File(settings, LocalVideoFolders.FILE_NAME)
         ReaderSettingsStore.reload()
         LibraryUpdateSettingsStore.reload()
         DownloadSettingsStore.reload()
         BackupSettingsStore.reload()
+        LocalVideoFolders.reload()
     }
 
     /** A new empty database with every migration, nothing loaded, no extension files, default settings files. */
@@ -600,11 +607,12 @@ class BackupRestoreApiTest : AnimeApiTest() {
         certificates: List<String> = emptyList(),
         extensions: List<String> = emptyList(),
         matches: List<Map<String, String>> = emptyList(),
+        pcSettings: Boolean = false,
     ): madoyomi.core.backup.RestoreStatus {
         graphql(
             """mutation(${'$'}n: String!, ${'$'}r: [String!], ${'$'}c: [String!], ${'$'}e: [String!], ${'$'}m: [MadoyomiBackupMatchInput!]) {
                 restoreMadoyomiBackup(
-                    input: {name: ${'$'}n, mode: $mode, repos: ${'$'}r, certificates: ${'$'}c, extensions: ${'$'}e, matches: ${'$'}m}
+                    input: {name: ${'$'}n, mode: $mode, pcSettings: $pcSettings, repos: ${'$'}r, certificates: ${'$'}c, extensions: ${'$'}e, matches: ${'$'}m}
                 ) {
                     status { state }
                 }
@@ -754,6 +762,66 @@ class BackupRestoreApiTest : AnimeApiTest() {
             )
         }
         assertTrue(listOf(parent, other).isNotEmpty())
+    }
+
+    @Test
+    fun `the programs and folders in a backup's settings aren't taken over, and the restore lists them`() {
+        fun set(
+            mpv: String,
+            tools: String,
+            videos: String,
+            parallel: Int,
+        ) {
+            PlayerSettingsStore.update(PlayerSettings.Patch(mpvPath = mpv, volume = parallel * 10))
+            DownloadSettingsStore.file().writeText(
+                """{"maxParallel": $parallel, "ffmpegPath": "$tools", "ytDlpPath": "$tools", "folder": "$tools"}""",
+            )
+            DownloadSettingsStore.reload()
+            LocalVideoFolders.file().writeText("""{"folders": [{"key": "Videos", "path": "$videos"}], "removed": ["Videos/$parallel"]}""")
+            LocalVideoFolders.reload()
+        }
+        BackupSettingsStore.update(
+            madoyomi.core.backup.BackupSettings
+                .Patch(includeLocalVideos = true),
+        )
+        set("C:/theirs/mpv.exe", "C:/theirs", "C:/theirs/videos", 2)
+        val name = create()
+
+        // here, other ones
+        set("C:/mine/mpv.exe", "C:/mine", "C:/mine/videos", 5)
+        val status = restore(name)
+        assertEquals(RestoreState.SUCCESS, status.state, "problems: ${status.problems}")
+        assertEquals(PlayerSettings(mpvPath = "C:/mine/mpv.exe", volume = 20), PlayerSettingsStore.current())
+        assertEquals(
+            DownloadSettings(maxParallel = 2, ffmpegPath = "C:/mine", ytDlpPath = "C:/mine", folder = "C:/mine"),
+            DownloadSettingsStore.current(),
+        )
+        assertEquals(listOf("C:/mine/videos"), LocalVideoFolders.list().map { it.path })
+        assertEquals(listOf("Videos/2"), LocalVideoFolders.settings().removed, "the rest is the backup's")
+        val listed = graphql("query { validateMadoyomiBackup(name: \"$name\") { pcSettings } }").assertNoErrors()
+        assertEquals(5, listed.dataPath("validateMadoyomiBackup", "pcSettings").asList.size)
+        assertEquals(5, status.problems.size, "${status.problems}")
+        assertTrue(status.problems.all { "C:/theirs" in it }, "${status.problems}")
+
+        // on a new PC: none, so Madoyomi finds its own
+        useFreshSettingsFiles()
+        PlayerSettingsStore.file().delete()
+        PlayerSettingsStore.reload()
+        assertEquals(5, restore(name).problems.size)
+        assertEquals("", PlayerSettingsStore.current().mpvPath)
+        assertEquals(DownloadSettings(maxParallel = 2), DownloadSettingsStore.current())
+        assertEquals(emptyList(), LocalVideoFolders.list())
+
+        // the same ones here as in the backup: nothing to list
+        set("C:/theirs/mpv.exe", "C:/theirs", "C:/theirs/videos", 5)
+        assertEquals(emptyList(), restore(name).problems)
+
+        // asked for: the backup's are used
+        set("C:/mine/mpv.exe", "C:/mine", "C:/mine/videos", 5)
+        assertEquals(emptyList(), restore(name, pcSettings = true).problems)
+        assertEquals("C:/theirs/mpv.exe", PlayerSettingsStore.current().mpvPath)
+        assertEquals("C:/theirs", DownloadSettingsStore.current().folder)
+        assertEquals(listOf("C:/theirs/videos"), LocalVideoFolders.list().map { it.path })
     }
 
     @Test

@@ -11,6 +11,8 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.protobuf.ProtoBuf
 import madoyomi.core.error.ErrorCode
 import madoyomi.core.error.MadoyomiException
+import madoyomi.core.repo.TooLargeException
+import madoyomi.core.repo.readAtMost
 import suwayomi.tachidesk.server.ApplicationDirs
 import uy.kohesive.injekt.injectLazy
 import java.io.ByteArrayOutputStream
@@ -58,6 +60,9 @@ object BackupFiles {
     /** The largest file accepted (an upload, a file to restore): far above any real library. */
     const val MAX_BYTES = 256L * 1024 * 1024
 
+    /** The largest backup once unzipped, also far above any real library. */
+    const val MAX_UNZIPPED_BYTES = 512 * 1024 * 1024
+
     @OptIn(ExperimentalSerializationApi::class)
     private val protoBuf = ProtoBuf
 
@@ -75,14 +80,23 @@ object BackupFiles {
 
     /** Decodes a backup, or `BAD_REQUEST` when [bytes] aren't one. */
     @OptIn(ExperimentalSerializationApi::class)
-    fun decode(bytes: ByteArray): Pair<MadoyomiBackup, BackupFormat> {
+    fun decode(
+        bytes: ByteArray,
+        maxUnzippedBytes: Int = MAX_UNZIPPED_BYTES,
+    ): Pair<MadoyomiBackup, BackupFormat> {
         val notABackup = { why: String ->
             MadoyomiException(ErrorCode.BAD_REQUEST, "Not a backup file: $why", mapOf("reason" to why))
         }
         if (bytes.size < 2 || bytes[0] != 0x1f.toByte() || bytes[1] != 0x8b.toByte()) throw notABackup("it isn't gzipped")
         val raw =
             try {
-                GZIPInputStream(bytes.inputStream()).use { it.readBytes() }
+                GZIPInputStream(bytes.inputStream()).use { it.readAtMost(maxUnzippedBytes) }
+            } catch (e: TooLargeException) {
+                throw MadoyomiException(
+                    ErrorCode.BAD_REQUEST,
+                    "The backup is too large: unzipped, ${e.message}",
+                    mapOf("reason" to "size"),
+                )
             } catch (e: ZipException) {
                 throw notABackup("it can't be unzipped (${e.message})")
             } catch (e: java.io.EOFException) {

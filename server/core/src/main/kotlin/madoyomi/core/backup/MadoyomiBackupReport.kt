@@ -8,6 +8,7 @@ package madoyomi.core.backup
 import madoyomi.core.anime.model.table.AnimeSourceTable
 import madoyomi.core.extension.SignatureTrust
 import madoyomi.core.local.LocalVideoSource
+import madoyomi.core.repo.PlainHttp
 import madoyomi.core.repo.RepoService
 import madoyomi.exthost.ExtensionKind
 import org.jetbrains.exposed.v1.core.and
@@ -43,6 +44,8 @@ data class BackupReport(
     val missingSources: List<SourceReport>,
     val settingsFiles: List<String>,
     val sourcePreferences: Int,
+    /** The programs and folders the settings name and this PC has otherwise, one line each: only taken over when asked for. */
+    val pcSettings: List<String>,
 )
 
 data class RepoReport(
@@ -52,6 +55,8 @@ data class RepoReport(
     val signingKey: String,
     /** Already added in this install. */
     val added: Boolean,
+    /** At a plain http address ([PlainHttp]). */
+    val isPlainHttp: Boolean,
 )
 
 data class CertificateReport(
@@ -169,13 +174,14 @@ object MadoyomiBackupReport {
                     backup.repos.map {
                         val kind = kindOf(it.kind)
                         val added = RepoService.findAdded(stores, it.indexUrl, kind, it.signingKey) != null
-                        RepoReport(it.indexUrl, kind, it.name, it.signingKey, added)
+                        RepoReport(it.indexUrl, kind, it.name, it.signingKey, added, PlainHttp.isPlain(it.indexUrl))
                     },
                 certificates = backup.trustedCertificates.map { CertificateReport(it.hash, it.hash in trusted) },
                 extensions = extensions,
                 missingSources = missing.sortedWith(compareBy({ it.kind }, { it.name })),
                 settingsFiles = backup.settingsFiles.map { it.name },
                 sourcePreferences = backup.sourcePreferences.size,
+                pcSettings = MadoyomiBackupRestore.pcSettingsOf(backup),
             )
         }
 

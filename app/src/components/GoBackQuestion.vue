@@ -40,8 +40,15 @@ async function goBack() {
       </template>
       Your library, history, progress and downloads stay as they are.
     </p>
+    <div class="callout warn" role="note" data-testid="go-back-security">
+      <p class="warning-title">{{ OLD_VERSION }} gets no security fixes.</p>
+      <p>
+        Problems found since then stay open in it, so a harmful extension, repo or backup can do
+        more damage there than in this version. That's why Madoyomi doesn't recommend going back.
+      </p>
+    </div>
     <p>
-      {{ OLD_VERSION }} won't get new features or fixes. To come back to the new design, use
+      {{ OLD_VERSION }} won't get new features or fixes either. To come back to the new design, use
       Settings &rarr; General &rarr; Check now.
     </p>
     <div>
@@ -86,11 +93,17 @@ async function goBack() {
         Restart Madoyomi
       </button>
       <template v-else>
-        <button type="button" class="btn btn-accent" data-action="go-back" @click="goBack">
-          {{ canGoBack ? `Go back to ${OLD_VERSION}` : "Open the release page" }}
-        </button>
-        <button type="button" class="btn" data-action="keep-new-design" @click="emit('keep')">
+        <button
+          type="button"
+          class="btn btn-accent"
+          data-action="keep-new-design"
+          @click="emit('keep')"
+        >
           Keep the new design
+        </button>
+        <button type="button" class="btn" data-action="go-back" @click="goBack">
+          {{ canGoBack ? `Go back to ${OLD_VERSION}` : "Open the release page" }}
+          <span class="tag">Not recommended</span>
         </button>
       </template>
     </div>
@@ -112,6 +125,17 @@ ul {
   gap: var(--space-1);
   margin: var(--space-1) 0 0;
   padding-left: 20px;
+}
+
+.warning-title {
+  margin-bottom: var(--space-1);
+  color: var(--color-warning);
+  font-weight: var(--font-weight-semibold);
+}
+
+.tag {
+  color: var(--color-warning);
+  font-size: var(--font-size-caption);
 }
 
 .error {

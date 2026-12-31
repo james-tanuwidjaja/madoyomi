@@ -145,6 +145,11 @@ class MadoyomiBackupMutation {
         val library: Boolean? = null,
         @GraphQLDescription("The settings files and the sources' preferences (default true)")
         val settings: Boolean? = null,
+        @GraphQLDescription(
+            "With settings: also use the programs and folders the backup names (the report's pcSettings) instead of this " +
+                "PC's (default false)",
+        )
+        val pcSettings: Boolean? = null,
         @GraphQLDescription("The backup's repos to add, by index URL: adding one trusts its signing key")
         val repos: List<String>? = null,
         @GraphQLDescription("The backup's certificates to trust, by hash")
@@ -207,6 +212,7 @@ class MadoyomiBackupMutation {
                         mode = input.mode ?: RestoreMode.MERGE,
                         library = input.library ?: true,
                         settings = input.settings ?: true,
+                        pcSettings = input.pcSettings ?: false,
                         repos = input.repos.orEmpty(),
                         certificates = input.certificates.orEmpty(),
                         extensions = input.extensions.orEmpty(),
